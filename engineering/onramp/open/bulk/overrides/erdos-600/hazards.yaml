@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 2 ≤ r
+  justification: '`2 ≤ r` is the problem''s own range: the docstring says ''Let r ≥ 2'' and asks whether e(n, r+1) - e(n, r) → ∞.'

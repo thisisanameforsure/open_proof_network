@@ -732,6 +732,17 @@ def registry_namespaces(fc: Path) -> frozenset[str]:
     return frozenset(out)
 
 
+def drop_namespaces(line: str, names: set[str]) -> str:
+    """An `open` line without the namespaces in `names`, or "" when none is left. A line with a
+    selection or a renaming (`open Nat (factorial)`, `hiding`, `renaming`) is kept whole."""
+    words = line.split()
+    if not names or "(" in line or {"hiding", "renaming"} & set(words):
+        return line
+    head = words[:2] if len(words) > 1 and words[1] == "scoped" else words[:1]
+    kept = [w for w in words[len(head) :] if w not in names]
+    return " ".join([*head, *kept]) if kept else ""
+
+
 def opened_namespaces(text: str) -> set[str]:
     """The namespaces a file's `open` lines name (`open Filter Topology`, `open scoped X in`,
     `open Nat (factorial)`): where a bare helper name in the file's own definitions can resolve."""
@@ -1417,9 +1428,14 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
         return draft
     # An `open … in` prefix on the theorem is the theorem's: opened plainly here, never with the
     # `in`, which would swallow the statement's next line (erdos-883 on the pilot, F14-T21).
+    # The file's own `open` of a namespace it encloses the theorem in falls under the same rule
+    # (F14-T37: erdos-108's `namespace Erdos108` then `open Erdos108`): lifted out with nothing of
+    # it ported, the namespace does not exist and the open is refused.
+    empty = set(enclosing_namespaces(text, str(row["decl"]))) - declared
+    own_opens = (drop_namespaces(re.sub(r"\s+in$", "", o), empty) for o in _OPEN_RE.findall(text))
     opens = "\n".join(
         [
-            *(re.sub(r"\s+in$", "", o) for o in _OPEN_RE.findall(text)),
+            *(o for o in own_opens if o),
             *(f"open {ns}" for ns in opens_namespaces),
         ]
     )

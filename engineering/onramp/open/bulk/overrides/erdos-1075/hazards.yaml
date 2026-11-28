@@ -1,3 +1,6 @@
 - checker: div-zero
   location: ↑n / ↑r
-  justification: "`n / r` is the problem's (n/r) in the edge bound (1+ε)(n/r)^r, because the statement is under the hypothesis `3 ≤ r`, so the real denominator r is at least 3 and never zero."
+  justification: '`n / r` is the problem''s (n/r) in the edge bound (1+ε)(n/r)^r, because the statement is under the hypothesis `3 ≤ r`, so the real denominator r is at least 3 and never zero.'
+- checker: off-by-one-range
+  location: 3 ≤ r
+  justification: '`3 ≤ r` is the problem''s own range: the docstring says ''Let r ≥ 3'' for r-uniform hypergraphs.'

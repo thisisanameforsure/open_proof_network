@@ -39,6 +39,8 @@ NEW = {
         " : ∀ n ≥ 3, (fun d : ℕ ↦ d + n) 0 = n",
         before="variable {d : ℕ}\n\n",
     ),
+    # erdos-108 (run 5): the file opens its own namespace, which holds nothing a port carries.
+    7043: registry_file(7043, " : ∀ n : ℕ, n ≤ n + 1", before="open Erdos7043\n\n"),
 }
 
 #: p-ne-n-p: the theorem sits in the namespace the helper library declares its name in, and the
@@ -136,6 +138,15 @@ def test_a_namespace_no_port_declares_is_not_opened(tmp_path: Path) -> None:
     """erdos-7042 has no port: `open Erdos7042` would name a namespace that does not exist."""
     out = run(tmp_path)
     assert "open Erdos7042" not in statement(out, "erdos-7042")
+
+
+def test_the_files_own_open_of_a_namespace_no_port_declares_is_dropped(tmp_path: Path) -> None:
+    """erdos-108, infinitely-many-mersenne-primes (run 5): `namespace Erdos108` then `open
+    Erdos108` in the file; lifted out with nothing ported, the open names no namespace."""
+    out = run(tmp_path)
+    text = statement(out, "erdos-7043")
+    assert "open Erdos7043" not in text
+    assert "open scoped Pointwise\n" in text  # the file's other opens stay
 
 
 def test_a_hand_witness_opens_what_its_statement_opens(tmp_path: Path) -> None:

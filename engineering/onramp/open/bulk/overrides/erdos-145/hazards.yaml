@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: 1 / x
+  justification: The limit is along atTop in x, so only large x matter; for x > 0 the factor 1/x is the docstring's (1/x)·Σ. The junk value 1/0 = 0 at x = 0 cannot affect whether the limit exists.
