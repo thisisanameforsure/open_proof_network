@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: 1 / ↑n
+  justification: '1/n is the docstring''s loneliness distance for n runners. At n = 0 there is no runner r : Fin 0, so the statement is vacuous there; for n ≥ 1 the divisor is positive.'

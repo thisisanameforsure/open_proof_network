@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: k ≥ 2
+  justification: '`k ≥ 2` is the problem''s own range: the docstring says ''For every r ≥ 4 and k ≥ 2''.'
+- checker: off-by-one-range
+  location: r ≥ 4
+  justification: '`r ≥ 4` is the problem''s own range: the docstring says ''For every r ≥ 4 and k ≥ 2''.'

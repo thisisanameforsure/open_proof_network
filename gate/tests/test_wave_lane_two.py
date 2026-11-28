@@ -41,6 +41,13 @@ NEW = {
     ),
     # erdos-108 (run 5): the file opens its own namespace, which holds nothing a port carries.
     7043: registry_file(7043, " : ∀ n : ℕ, n ≤ n + 1", before="open Erdos7043\n\n"),
+    # finrank-adjoin-triple-le (run 6): `∀ (K : Type*) [Field K] (n : Nat)` rebinds the section's
+    # `n` after an instance group, which has no colon.
+    7044: registry_file(
+        7044,
+        " : ∀ (α : Type) [Inhabited α] (n : ℕ), n ≤ n + 1",
+        before="variable {n : ℕ}\n\n",
+    ),
 }
 
 #: p-ne-n-p: the theorem sits in the namespace the helper library declares its name in, and the
@@ -125,6 +132,13 @@ def test_a_section_variable_the_theorem_rebinds_is_not_a_binder(tmp_path: Path) 
 def test_a_section_variable_the_statement_binds_under_fun_is_not_a_binder(tmp_path: Path) -> None:
     out = run(tmp_path)
     assert "theorem Opn.erdos_7042 :\n    ∀ n ≥ 3," in statement(out, "erdos-7042")
+
+
+def test_a_section_variable_rebound_after_an_instance_group_is_not_a_binder(
+    tmp_path: Path,
+) -> None:
+    text = statement(run(tmp_path), "erdos-7044")
+    assert "theorem Opn.erdos_7044 :\n    ∀ (α : Type) [Inhabited α]" in text
 
 
 def test_the_namespace_a_ported_name_lives_in_is_opened(tmp_path: Path) -> None:

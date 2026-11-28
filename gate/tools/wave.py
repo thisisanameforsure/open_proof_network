@@ -681,8 +681,11 @@ def bound_names(prop: str) -> set[str]:
         bound.update(_TOKEN_RE.findall(m.group(1).split(" in ")[0]))
     # A parenthesised `(x y : T)` is a binder group only right after a binder keyword or another
     # group; elsewhere it is a type ascription, `(sumRep A n : Real)`, whose names are not bound.
-    group = r"[(\{⦃\[]\s*([A-Za-z_][A-Za-z0-9_' ]*?)\s*:[^)\}⦄\]]*[)\}⦄\]]"
-    for m in re.finditer(rf"(?:∀ᶠ|∃ᶠ|∀ᵉ|∃!|∀|∃|fun|λ)((?:\s*{group})+)", prop):
+    # An anonymous instance group, `[Field K]`, binds nothing but does not end the run
+    # (finrank-adjoin-triple-le: `∀ (K : Type*) [Field K] (n : Nat)`, F14-T37).
+    group = r"[(\{⦃\[]\s*([^\W\d][\w' ]*?)\s*:[^)\}⦄\]]*[)\}⦄\]]"
+    instance = r"\[[^\]:]*\]"
+    for m in re.finditer(rf"(?:∀ᶠ|∃ᶠ|∀ᵉ|∃!|∀|∃|fun|λ)((?:\s*(?:{group}|{instance}))+)", prop):
         for inner in re.finditer(group, m.group(1)):
             bound.update(_TOKEN_RE.findall(inner.group(1)))
     for m in re.finditer(

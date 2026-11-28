@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: ↑(q n) / ↑n ^ 2
+  justification: The claim is a limit along atTop (q n / n^2 → ∞), so only large n matter; the junk value at n = 0 cannot change whether the limit holds.
+- checker: nat-sub
+  location: q (n + 1) - q n
+  justification: 'q is strictly increasing (StrictMono q), so q (n + 1) > q n and q (n + 2) > q (n + 1): each subtraction is of a smaller number from a larger and never truncates.'
+- checker: nat-sub
+  location: q (n + 2) - q (n + 1)
+  justification: 'q is strictly increasing (StrictMono q), so q (n + 1) > q n and q (n + 2) > q (n + 1): each subtraction is of a smaller number from a larger and never truncates.'
