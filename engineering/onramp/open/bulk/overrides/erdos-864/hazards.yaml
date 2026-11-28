@@ -1,3 +1,6 @@
 - checker: div-zero
   location: 2 / √3
   justification: 2 / √3 is the problem's constant 2/√3 in |A| ≤ (1+o(1))·(2/√3)·N^{1/2}; its divisor Real.sqrt 3 is a positive constant, so no x/0 arises.
+- checker: off-by-one-range
+  location: Finset.Icc 1 N
+  justification: '`Finset.Icc 1 N` is the docstring''s ''A ⊆ {1, ..., N}'', both endpoints included.'

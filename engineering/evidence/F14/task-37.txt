@@ -1,0 +1,111 @@
+F14-T37 — the second witness lane (2026-11-28)
+
+The input. Admission run 3 (45124135885, 16 shards) refused 203 of 486 drafts. Against the graph's
+origin/main on 2026-11-28 (459 targets), 131 of those are still not live
+(task-37/refused-rows.json, target id -> catalog key):
+
+  30 witness-elaboration      24 hazard-unacknowledged   13 defs-elaboration
+  22 witness-type-mismatch    28 statement-elaboration    4 defs-import
+   6 hazards.yaml unparseable (literal \uXXXX escapes)    3 acknowledged_hazards invalid
+   1 node id over 64 characters
+
+The 52 step-7 refusals, read against their drafts, were mostly not wrong witnesses:
+
+  - a section `variable` drafted beside the theorem's own binder of the same name:
+    burning-number-conjecture `{V : Type*} {V : Type}` (registry: `variable {V : Type*}` at
+    Paper/BurningNumberConjecture.lean:37, theorem binds `{V : Type}` at :73), and likewise
+    tuza, linear-arboricity, pebbling-number (`∃ V V inst G`);
+  - a section `variable` the statement only binds under `fun`: erdos-1088 `{d : ℕ}`
+    (ErdosProblems/1088.lean:33) beside `fun d : ℕ ↦ …` (`∃ d n, n ≥ 3`);
+  - a theorem lifted out of `namespace ComplexityTheory`, whose `P`/`NP`/`coNP`/`BPP` the library
+    declares there, drafted with no `open` because enclosing namespaces were opened only for a
+    local port: `P` was auto-bound (p-ne-n-p, n-p-ne-co-n-p, p-eq-b-p-p: `∃ α P NP, True`);
+  - a curator's hand Witness.lean copied without the statement's `open` lines, though step 7
+    compiles it as a module of its own that imports the statement: andrews-curtis
+    ("Function expected at RelatorTuple"), barker, bing-borsuk, crystals, edge-reconstruction ….
+
+Red first (gate/tests/test_wave_lane_two.py, a fixture row for each shape): 4 failed on the
+defects, 1 passed (the guard: a namespace no port declares is not opened, since Lean refuses
+`open` of a namespace that does not exist).
+
+The fix (gate/tools/wave.py):
+  - used_variables takes `own`, the names the theorem binds itself (its binder groups and
+    bound_names of the proposition); such a name is not the section's variable;
+  - every enclosing namespace a port (library, local or hand) declares is opened
+    (qualified_namespaces);
+  - every Witness.lean, hand or driver-written, starts with the statement's `open` lines.
+
+One existing test pinned the defect: test_hand_files_lift_the_witness_and_definition_refusals
+asserted the hand witness verbatim; restated to "the statement's opens, then the hand file
+verbatim".
+
+Green:
+62 passed in 3.98s
+
+Effect over the whole catalog (driver at min-score 0 with the committed overrides, registry at
+d8d031d, before vs after): 483 drafts both ways; 18 statements change, 16 of them the refused
+rows above, one live (latin-tableau-conjecture gains `open SimpleGraph`: the live statement
+elaborates and is immutable, nothing follows), and pi-normal-base-ten; 386 Witness.lean files
+gain the statement's opens (268 of them for targets already live, which are not imported again).
+
+The gate's verdict over the 131 rows with the fixed driver: the admission run below.
+
+----
+Admission run 5 (46145387519, from the fixed driver, 128 rows, 12 shards): 11 admitted,
+117 refused. Refusals by code: hazard-unacknowledged 29, statement-elaboration 28,
+witness-elaboration 24, defs-elaboration 13, witness-type-mismatch 10, yaml 6,
+defs-import 4, meta-invalid 3. Every admitted draft was read, then opened by
+gate/tools/wave_open.py and merged by the merge actor with no human: graph #2081–#2091
+(andrews-curtis, bing-borsuk, burning-number, crystals-components-unique, kourovka-1-40,
+linear-arboricity, n-p-ne-co-n-p, p-eq-b-p-p, p-ne-n-p, pi-normal-base-ten, tuza).
+
+The witness lane's second pass (f82da2c0), over the 74 rows whose refusal was the curator's
+to fix (witnesses, hazard files) or the driver's:
+  - four agents wrote 33 witnesses, plus cerny by the lead. Each was composed with its draft's
+    defs and checked through POST /check with a replica of step 7 (expectedWitnessType and the
+    gate's isDefEq), defeq true before it went in. The causes were universes (a `Type*`
+    statement needs `witness.{u_1, ...}` over the statement's own level names), binders
+    written against stale drafts, Decidable instances, and missing conjuncts;
+  - the 9 yaml/meta-invalid refusals were the hand files themselves: six hazards.yaml wrote
+    `"\↑d"` in a double-quoted YAML string (an escape YAML does not have), bloch did the same
+    with `\√`, and three justifications ran past meta/v2's 500 characters. The new
+    gate/tests/test_wave_override_files.py validates every hazards.yaml against meta/v2's
+    acknowledged_hazards. It was red on exactly those 10 files at HEAD and is green after;
+  - 35 acknowledgements over 29 rows, each read against the registry docstring;
+  - the driver drops a file's own `open X` of a namespace no port declares (erdos-108,
+    infinitely-many-mersenne-primes: `namespace Erdos108` then `open Erdos108`, lifted out
+    with nothing ported). Test test_the_files_own_open_of_a_namespace_no_port_declares_is_dropped,
+    red then green. Over all 486 drafts only those two statements change.
+
+Admission run 6 (46155460543, from f82da2c0, 74 rows, 8 shards): 52 admitted, 22 refused,
+all hazard-unacknowledged; no witness refusal is left. All 52 drafts were read (each
+statement is the registry's declaration; each witness exhibits its hypotheses, `True` where
+there are none), opened as graph #2092–#2143 and merged by the merge actor, no human.
+
+Run 6's refusals (92da4f00):
+  - 21 rows: 27 acknowledgements. Each is either the problem's own stated range (barker ≤ 13,
+    erdos-108 r ≥ 4 / k ≥ 2, reconstruction ≥ 3 vertices, ...), a divisor the hypotheses make
+    nonzero (erdos-143 by A ⊆ (1, ∞) in WellSeparatedSet, green-12 because a group is
+    nonempty, erdos-455's subtractions by StrictMono), or a junk value a limit at infinity or
+    a vacuous case cannot reach. Each was read against the docstring and, where it rests on
+    one, the definition;
+  - finrank-adjoin-triple-le was the driver's: bound_names ended a binder run at the instance
+    group `[Field K]` (no colon) and took ASCII names only, so the section's `{n : ℕ}` was
+    drafted beside the theorem's own `∀ ... (n : ℕ)`. A binder run now crosses an anonymous
+    instance group and names are Unicode. Test
+    test_a_section_variable_rebound_after_an_instance_group_is_not_a_binder: red on
+    `theorem Opn.erdos_7044 {n : ℕ} :`, green after (243 passed). Over all 486 drafts two
+    statements change: finrank, and erdos-274, whose bound `(P : Group.ExactCovering G ι)` had
+    been taken for ComplexityTheory.P and pulled in two unrelated complexity modules. The
+    finrank witness was rewritten for the corrected statement (replica: defeq true).
+
+Admission run 7 (46171896495, from 92da4f00, the 22 rows, 4 shards): 22 admitted, 0 refused.
+Read, then opened as graph #2144–#2165 for the merge actor.
+
+Over the lane's 131 rows: run 5 admitted 11, run 6 52, run 7 22, so 85 statements are on the
+record or in the actor's queue. The rest are the driver's refusals at statement or defs
+elaboration (28 + 13 + 4 defs-import in run 5), not witness work. The clusters: Mathlib
+drift (`chromaticCardinal`, `IsAsymptoticAddBasisOfOrder`), `?m.1[X]` in the polynomial
+rows (bunyakovsky, schinzel, dickson, lehmer, bateman), `𝔽₂` notation (green-32, green-40,
+f-eq-one, f-two), unported lemma names, "expected token" (erdos-1109, erdos-14,
+green-9-ii/iii), the cross-file `Erdos367.B`, and rows importing registry modules.

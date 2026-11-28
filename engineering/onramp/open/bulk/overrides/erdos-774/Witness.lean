@@ -25,9 +25,9 @@ theorem witness : ∃ (A : Set ℕ), A.Infinite ∧ A.IsProportionatelyDissociat
   have hSB : (↑S : Set ℕ) ⊆ Set.range (fun i : ℕ => 2 ^ i) := Set.Subset.trans hS hB
   have hS'B : (↑S' : Set ℕ) ⊆ Set.range (fun i : ℕ => 2 ^ i) := Set.Subset.trans hS' hB
   have hT : S.image (Nat.log 2) = S'.image (Nat.log 2) := by
-    have h1 := hsum S hSB
-    have h2 := hsum S' hS'B
-    have h3 := congrArg Nat.bitIndices ((h1.symm.trans h).trans h2)
-    rw [Nat.bitIndices_twoPowsum, Nat.bitIndices_twoPowsum] at h3
-    rw [← Finset.sort_toFinset (· ≤ ·) (S.image (Nat.log 2)), h3, Finset.sort_toFinset]
+    have h3 : ∑ i ∈ S.image (Nat.log 2), 2 ^ i = ∑ i ∈ S'.image (Nat.log 2), 2 ^ i :=
+      ((hsum S hSB).symm.trans h).trans (hsum S' hS'B)
+    have h4 := congrArg (fun n => n.bitIndices.toFinset) h3
+    simpa only [Finset.toFinset_bitIndices_twoPowSum] using h4
   rw [key S hSB, key S' hS'B, hT]
+

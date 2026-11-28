@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: k ≥ 4
+  justification: '`k ≥ 4` is the problem''s own range: the docstring says ''Let k ≥ 4 and r ≥ 1'', and asks for a graph of chromatic number k with these criticality properties.'
+- checker: off-by-one-range
+  location: r ≥ 1
+  justification: '`r ≥ 1` is the problem''s own range: the docstring says ''Let k ≥ 4 and r ≥ 1''; every critical edge set must have size > r.'

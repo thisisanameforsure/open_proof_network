@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: k ≥ 1
+  justification: '`k ≥ 1` is the problem''s own range: the docstring asks ''for every k ≥ 1'' whether F(N + k) ≤ F(N) + 1 for large N. k = 0 is trivial and excluded by the problem.'

@@ -1,3 +1,6 @@
 - checker: div-zero
   location: 1 / ↑k
   justification: '1 / ↑k is the problem''s exponent 1 + 1/k, and the divisor is positive because the hypothesis hk : 3 ≤ k gives (k : ℝ) ≥ 3 > 0.'
+- checker: off-by-one-range
+  location: 3 ≤ k
+  justification: '`3 ≤ k` is the problem''s own range: the docstring says ''Show that for k ≥ 3'', ex(n; C_2k) ≫ n^(1+1/k). The boundary k = 3 is included, as stated.'

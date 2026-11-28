@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: ↑(d n) / ↑n
+  justification: d n / n → 0 is a limit along atTop, so only large n matter; the junk value at n = 0 cannot change it. It is the docstring's d_n / n → 0.
+- checker: off-by-one-range
+  location: 1 ≤ d n
+  justification: '`1 ≤ d n` is the docstring''s ''d_n ≥ 1'', inclusive: at least one more worker than firms.'

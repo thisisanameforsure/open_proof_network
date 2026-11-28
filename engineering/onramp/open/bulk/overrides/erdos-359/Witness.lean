@@ -11,10 +11,11 @@ theorem witness : ∃ (A : ℕ → ℕ), IsGoodFor A 1 := by
     · intro a b hab
       have := Finset.sum_le_sum_of_subset (f := B) hab
       omega
+  have instP : ∀ (B : ℕ → ℕ) (j : ℕ), DecidablePred (P B j) := fun _ _ => Classical.decPred _
   let v : ℕ → (ℕ → ℕ) := fun n =>
-    Nat.rec (fun _ => 1) (fun k vk => Function.update vk (k + 1) (Nat.find (hex vk k))) n
+    Nat.rec (motive := fun _ => ℕ → ℕ) (fun _ => 1) (fun k (vk : ℕ → ℕ) => Function.update vk (k + 1) (Nat.find (hex vk k))) n
   have hv0 : v 0 = fun _ => 1 := rfl
-  have hvs : ∀ k, v (k + 1) = Function.update (v k) (k + 1) (Nat.find (hex (v k) k)) :=
+  have hvs : ∀ k : ℕ, v (k + 1) = Function.update (v k) (k + 1) (Nat.find (hex (v k) k)) :=
     fun k => rfl
   have hagree : ∀ j i, i ≤ j → v j i = v i i := by
     intro j

@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 3 ≤ Fintype.card V
+  justification: '`3 ≤ Fintype.card V` is the docstring''s ''on at least three vertices'', inclusive; graphs on two vertices are excluded because the conjecture fails there.'

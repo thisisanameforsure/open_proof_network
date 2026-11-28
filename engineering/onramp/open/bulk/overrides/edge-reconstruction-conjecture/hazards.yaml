@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 4 ≤ G.edgeSet.ncard
+  justification: '`4 ≤ G.edgeSet.ncard` is the docstring''s ''with at least four edges'', inclusive; small graphs with three edges are excluded because the conjecture fails there.'

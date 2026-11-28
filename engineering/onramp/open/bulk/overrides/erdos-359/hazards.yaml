@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: ↑(A k) / ↑k
+  justification: The claim is a limit along atTop (a_k / k → ∞), so only large k matter; the junk value A 0 / 0 = 0 at k = 0 cannot change whether the limit holds.
