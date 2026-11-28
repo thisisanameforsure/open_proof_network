@@ -624,13 +624,17 @@ def section_variables(text: str, decl: str) -> list[str]:
     return [g for frame in stack for g in frame]
 
 
-def used_variables(groups: list[str], statement_text: str) -> str:
+def used_variables(
+    groups: list[str], statement_text: str, *, own: frozenset[str] | set[str] = frozenset()
+) -> str:
     """The section variables a statement uses, as binders before its colon: a named group whose
     name occurs in the statement, and an instance group over a name so chosen (F14-T23: the
     registry states `minDegree` over `variable {alpha : Type*} [Fintype alpha]`, and a draft
     that drops the instance does not elaborate; an unused variable would be an unused binder,
-    F02)."""
-    tokens = set(_TOKEN_RE.findall(statement_text))
+    F02). A name in ``own``, one the theorem binds itself, is not the section's variable
+    (F14-T36: burning-number's `{V : Type}` beside `variable {V : Type*}`, erdos-1088's `fun d`
+    beside `variable {d : Nat}`, each drafted with both and refused at step 7)."""
+    tokens = set(_TOKEN_RE.findall(statement_text)) - set(own)
     chosen: list[str] = []
     names: set[str] = set()
     for group in groups:
@@ -686,6 +690,25 @@ def bound_names(prop: str) -> set[str]:
     ):
         bound.update(m.groups())
     return bound
+
+
+def qualified_namespaces(text: str) -> set[str]:
+    """Every namespace a file declares, by its full name (`namespace A` then `namespace B` declares
+    `A` and `A.B`)."""
+    out: set[str] = set()
+    stack: list[str] = []
+    for line in text.splitlines():
+        m = _NAMESPACE_RE.match(line)
+        if m is None:
+            continue
+        kind, name = m.group("kind"), m.group("name")
+        if kind in ("namespace", "section"):
+            stack.append(name if kind == "namespace" else "")
+            if kind == "namespace" and name:
+                out.add(".".join(n for n in stack if n))
+        elif stack:
+            stack.pop()
+    return out
 
 
 def declared_namespaces(text: str) -> list[str]:
@@ -1260,7 +1283,16 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
         draft.reasons.append(how)
         return draft
     # The section's `variable`s the statement uses come first among its binders (F14-T23).
-    section = used_variables(section_variables(text, str(row["decl"])), f"{binders} {prop}")
+    own = bound_names(prop) | {
+        n
+        for group in _GROUP_SPLIT_RE.findall(binders)
+        if not group.startswith("[")
+        for n in group[1:-1].split(":", 1)[0].split()
+        if _TOKEN_RE.fullmatch(n)
+    }
+    section = used_variables(
+        section_variables(text, str(row["decl"])), f"{binders} {prop}", own=own
+    )
     if section:
         binders = f"{section} {binders}".strip()
     shape = parse_refusal(prop)
@@ -1352,6 +1384,19 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
                     opens_namespaces = enclosing_namespaces(text, str(row["decl"]))
         except PortError as exc:
             draft.reasons.append(f"cannot port its definitions mechanically: {exc}")
+    # A theorem lifted out of a namespace a port declares reads that namespace's names bare, as it
+    # did inside it (F14-T36: p-ne-n-p's `P` is the library's `ComplexityTheory.P`, and with no
+    # local port nothing opened it, so `P` was auto-bound). A namespace no port declares is not
+    # opened: Lean refuses `open` of a namespace that does not exist.
+    declared = set().union(
+        *(qualified_namespaces(t) for t in ports.values()),
+        *(qualified_namespaces(p.read_text(encoding="utf-8")) for p in hand.defs),
+    )
+    opens_namespaces = [
+        ns
+        for ns in enclosing_namespaces(text, str(row["decl"]))
+        if ns in opens_namespaces or ns in declared
+    ]
     domains = {DOMAINS.get(a) for a in row.get("ams") or []}
     if not (domains - {None}):
         draft.reasons.append(f"no graph domain for AMS {', '.join(row.get('ams') or []) or 'none'}")
@@ -1413,10 +1458,18 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
     (directory / "Statement.lean").write_text(statement, encoding="utf-8")
     if draft.reasons:
         pass  # the witness is what is missing: nothing stands in for it
-    elif hand.witness is not None:
-        shutil.copyfile(hand.witness, directory / "Witness.lean")
     else:
-        (directory / "Witness.lean").write_text(witness_for(prop, binders), encoding="utf-8")
+        # The witness is a module of its own importing the statement, so the statement's `open`
+        # lines do not reach it; it opens what the statement opens (F14-T36: andrews-curtis's
+        # hand witness named `RelatorTuple`, which the statement reached by `open AndrewsCurtis`).
+        body = (
+            hand.witness.read_text(encoding="utf-8")
+            if hand.witness is not None
+            else witness_for(prop, binders)
+        )
+        (directory / "Witness.lean").write_text(
+            (f"{opens}\n\n" if opens else "") + body, encoding="utf-8"
+        )
     if hand.defs:
         (directory / "defs").mkdir(exist_ok=True)
         for port in hand.defs:

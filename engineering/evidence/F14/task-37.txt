@@ -1,0 +1,51 @@
+F14-T37 — the second witness lane (2026-11-28)
+
+The input. Admission run 3 (45124135885, 16 shards) refused 203 of 486 drafts. Against the graph's
+origin/main on 2026-11-28 (459 targets), 131 of those are still not live
+(task-37/refused-rows.json, target id -> catalog key):
+
+  30 witness-elaboration      24 hazard-unacknowledged   13 defs-elaboration
+  22 witness-type-mismatch    28 statement-elaboration    4 defs-import
+   6 hazards.yaml unparseable (literal \uXXXX escapes)    3 acknowledged_hazards invalid
+   1 node id over 64 characters
+
+The 52 step-7 refusals, read against their drafts, were mostly not wrong witnesses:
+
+  - a section `variable` drafted beside the theorem's own binder of the same name:
+    burning-number-conjecture `{V : Type*} {V : Type}` (registry: `variable {V : Type*}` at
+    Paper/BurningNumberConjecture.lean:37, theorem binds `{V : Type}` at :73), and likewise
+    tuza, linear-arboricity, pebbling-number (`∃ V V inst G`);
+  - a section `variable` the statement only binds under `fun`: erdos-1088 `{d : ℕ}`
+    (ErdosProblems/1088.lean:33) beside `fun d : ℕ ↦ …` (`∃ d n, n ≥ 3`);
+  - a theorem lifted out of `namespace ComplexityTheory`, whose `P`/`NP`/`coNP`/`BPP` the library
+    declares there, drafted with no `open` because enclosing namespaces were opened only for a
+    local port: `P` was auto-bound (p-ne-n-p, n-p-ne-co-n-p, p-eq-b-p-p: `∃ α P NP, True`);
+  - a curator's hand Witness.lean copied without the statement's `open` lines, though step 7
+    compiles it as a module of its own that imports the statement: andrews-curtis
+    ("Function expected at RelatorTuple"), barker, bing-borsuk, crystals, edge-reconstruction ….
+
+Red first (gate/tests/test_wave_lane_two.py, a fixture row for each shape): 4 failed on the
+defects, 1 passed (the guard: a namespace no port declares is not opened, since Lean refuses
+`open` of a namespace that does not exist).
+
+The fix (gate/tools/wave.py):
+  - used_variables takes `own`, the names the theorem binds itself (its binder groups and
+    bound_names of the proposition); such a name is not the section's variable;
+  - every enclosing namespace a port (library, local or hand) declares is opened
+    (qualified_namespaces);
+  - every Witness.lean, hand or driver-written, starts with the statement's `open` lines.
+
+One existing test pinned the defect: test_hand_files_lift_the_witness_and_definition_refusals
+asserted the hand witness verbatim; restated to "the statement's opens, then the hand file
+verbatim".
+
+Green:
+62 passed in 3.98s
+
+Effect over the whole catalog (driver at min-score 0 with the committed overrides, registry at
+d8d031d, before vs after): 483 drafts both ways; 18 statements change, 16 of them the refused
+rows above, one live (latin-tableau-conjecture gains `open SimpleGraph`: the live statement
+elaborates and is immutable, nothing follows), and pi-normal-base-ten; 386 Witness.lean files
+gain the statement's opens (268 of them for targets already live, which are not imported again).
+
+The gate's verdict over the 131 rows with the fixed driver: the admission run below.

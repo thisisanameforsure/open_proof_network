@@ -580,11 +580,13 @@ def test_hand_files_lift_the_witness_and_definition_refusals(tmp_path: Path) -> 
     parsed = layout.parse_statement(statement)
     assert isinstance(parsed, layout.Statement) and parsed.decl_name == "Opn.erdos_7005"
     witness = (out / "erdos-7005" / "Witness.lean").read_text(encoding="utf-8")
-    assert witness == (overrides / "erdos-7005" / "Witness.lean").read_text(encoding="utf-8")
+    # F14-T36: verbatim after the statement's `open` lines, which a module of its own lacks.
+    hand = (overrides / "erdos-7005" / "Witness.lean").read_text(encoding="utf-8")
+    assert witness == "open scoped Pointwise\n\n" + hand
     assert (
         (out / "erdos-7016" / "Witness.lean")
         .read_text(encoding="utf-8")
-        .startswith("theorem witness : ∃ A : Set ℕ, A.Infinite")
+        .startswith("open scoped Pointwise\n\ntheorem witness : ∃ A : Set ℕ, A.Infinite")
     )
     # A ported definition: the statement imports it after Mathlib, the port is copied verbatim,
     # and the import passes --defs.
