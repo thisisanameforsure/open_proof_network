@@ -97,3 +97,34 @@ arXiv:2505.00727v2 e-print source: main.tex 189 lines 7267 bytes, main.bbl, 00RE
 Alon, Choice numbers of graphs; a probabilistic approach: not on arXiv (API search au:Alon ti:"choice numbers" = 0 results; 0802.2157 is Gutner's)
 plby/lean-proofs: GitHub licence null; no licence or permission text in README.md, ErdosProblems/README.md or AGENTS.md at 8822f7dd
 frenzymath/FormalPantheon: Apache-2.0
+
+== Erdős 339 — run 46261309197, job 'probe (Erdős 339)', 2026-11-29
+x2515102083/erdos339-upper-density at 0efb66fc, after its bootstrap.py, moved from Lean 4.32.1 to the pin
+erdos339 0efb66fcc18ce26d38496e971a5d2b59d3dfa9b4  pin leanprover/lean4:v4.33.1 mathlib 0df444a360eaa60ab8c11dca51a86af692955474
+339: exit 0, wall 0:16.21, peak-rss 2286 MiB, errors 0
+339-audit: exit 0, wall 0:01.66, peak-rss 2160 MiB, errors 0
+'Erdos339.erdos_339' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos339.erdos_339_upperDensity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos339.upperDensity_nsmul_le_restrictedSums' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos339.erdos_339_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+== 339-audit.log
+def Set.IsAsymptoticAddBasisOfOrder.{u_1} : {M : Type u_1} → [AddCommMonoid M] → Set M → ℕ → Prop :=
+fun {M} [AddCommMonoid M] A r => ∀ᶠ (n : M) in Filter.cofinite, n ∈ r • A
+def Erdos339.restrictedSums : ℕ → Set ℕ → Set ℕ :=
+fun r A => {n | ∃ f, Function.Injective f ∧ (∀ (i : Fin r), f i ∈ A) ∧ ∑ i, f i = n}
+Erdos339.erdos_339 {A : Set ℕ} {r : ℕ} (hA : A.IsAsymptoticAddBasisOfOrder r) :
+  0 < (Erdos339.restrictedSums r A).lowerDensity
+Erdos339.erdos_339_upperDensity {A : Set ℕ} {r : ℕ} (h : 0 < (r • A).upperDensity) :
+  0 < (Erdos339.restrictedSums r A).upperDensity
+Erdos339.upperDensity_nsmul_le_restrictedSums {A : Set ℕ} {r : ℕ} (hA : A.Infinite) :
+  (r • A).upperDensity ≤
+    ↑(2 ^ r * (Fintype.card (Erdos339.EqPattern r) * (1 + r * (r + 1)) ^ r)) *
+      (Erdos339.restrictedSums r A).upperDensity
+Erdos339.erdos_339_complete :
+  (∀ (A : Set ℕ) (r : ℕ), A.IsAsymptoticAddBasisOfOrder r → 0 < (Erdos339.restrictedSums r A).lowerDensity) ∧
+    ∀ (A : Set ℕ) (r : ℕ), 0 < (r • A).upperDensity → 0 < (Erdos339.restrictedSums r A).upperDensity
+'Erdos339.erdos_339' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos339.erdos_339_upperDensity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos339.upperDensity_nsmul_le_restrictedSums' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos339.erdos_339_complete' depends on axioms: [propext, Classical.choice, Quot.sound]

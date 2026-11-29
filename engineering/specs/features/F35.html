@@ -249,7 +249,9 @@ from Mathlib&rsquo;s cache:</p>
     <td>20 min 28 s wall, 60 min CPU; slowest module 6 min 22 s</td><td>7.2 GiB</td><td>builds with the
     source&rsquo;s three patches; both statements proved by naming the theorems (6 s, peak 6.7 GiB); the
     same three axioms; 1.2 GiB of oleans</td></tr>
-  <tr><td>Erd&#337;s 339</td><td colspan="4">asked 2026-11-29 (Q11); job <code>probe339</code></td></tr>
+  <tr><td>Erd&#337;s 339</td><td>6 committed + 2 cut by its bootstrap</td><td>16 s</td><td>2.3 GiB</td><td>builds
+    at the pin with no change beyond its own bootstrap (written for 4.32.1); its audit prints all four
+    theorems with the same three axioms (run 46261309197)</td></tr>
 </table>
 <p>Two of these numbers break today&rsquo;s caps and are Q10: a node whose one-line proof imports Erd&#337;s
 964 peaks at 6.7 GiB against <code>step3_caps.memory_mib</code> of 4096, and its oleans are 1.2 GiB to
@@ -349,7 +351,7 @@ Erd&#337;s 339 (Hegyv&aacute;ri, Hennecart and Plagne, 2003). It is six small fi
 calls that upstream file its remaining limitation, because the file has no licence; the repository-level
 grant of Q3 removes it. What it needs that the first two do not: the import record must be able to say
 that a vendored file was <em>derived</em> from a source by a named script (R1&rsquo;s patches cover a diff,
-not a cut); whether it builds at 4.33.1 is job <code>probe339</code>; the three authors of the paper have
+not a cut); it builds at 4.33.1 unchanged (&sect;6); the three authors of the paper have
 not been asked; and the paper is a 2003 journal article, so Q12&rsquo;s gap applies to it too.</p>
 
 <h2>10. Status</h2>
