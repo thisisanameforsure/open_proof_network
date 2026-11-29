@@ -1,0 +1,214 @@
+# F35 probe: do two externally written, already-proved developments build at the network's pin,
+# and what does that cost? Evidence only (engineering/evidence/F35/); nothing is admitted, no
+# graph is touched. The job fails only when a question could not be asked.
+#
+#   Erdős 753: one file, Mathlib imports only (plby/lean-proofs).
+#   Erdős 964: 175 local modules plus the third-party BoundedGaps package (frenzymath/
+#              FormalPantheon, Apache-2.0, written at Lean 4.32.0) and the source repository's
+#              three compatibility patches for it.
+#
+# Each build is a step of its own with `if: always()`, so one failing leaves the other's answer.
+name: import-probe
+on:
+  # workflow_dispatch registers only once the file is on the default branch (2026-10-11), so the
+  # probe runs on the pull request that carries it.
+  pull_request:
+    paths:
+      - .github/workflows/import-probe.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: import-probe-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  SOURCE_REPO: https://github.com/plby/lean-proofs
+  SOURCE_SHA: 8822f7ddef30fadbd92e1c6ab4ed897af356af5e
+  BOUNDEDGAPS_REPO: https://github.com/frenzymath/FormalPantheon.git
+  BOUNDEDGAPS_SHA: ffbb65c21afc8a36ace67720f1b0df1c63d26bd1
+  # The live graph's pin (targets/*/gate-spec.json): Lean 4.33.1, Mathlib tag v4.33.1.
+  PIN_TOOLCHAIN: leanprover/lean4:v4.33.1
+  PIN_MATHLIB: 0df444a360eaa60ab8c11dca51a86af692955474
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - name: Make room (the runner's preinstalled toolchains are not needed)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+          nproc; free -m | sed -n 2p
+      - name: Install elan and the pinned toolchain
+        run: |
+          curl -sSfL https://github.com/leanprover/elan/releases/latest/download/elan-x86_64-unknown-linux-gnu.tar.gz | tar xz
+          ./elan-init -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$PIN_TOOLCHAIN"
+      - name: Fetch the source at its pinned commit (the two developments and the patches only)
+        run: |
+          git clone -q --filter=blob:none --no-checkout "$SOURCE_REPO" source
+          cd source
+          git sparse-checkout set --no-cone \
+            '/src/latest/patches/*' \
+            '/src/latest/ErdosProblems/Erdos964.lean' '/src/latest/ErdosProblems/Erdos964/**' \
+            '/src/latest/ErdosProblems/Erdos753.lean'
+          git checkout -q "$SOURCE_SHA"
+          find src/latest/ErdosProblems -name '*.lean' | wc -l
+      - name: Lay out a project at the network's pin
+        run: |
+          mkdir -p probe/OpnProbe out
+          cp -R source/src/latest/ErdosProblems probe/ErdosProblems
+          cd probe
+          echo "$PIN_TOOLCHAIN" > lean-toolchain
+          # The source project's own leanOptions, less its linter set.
+          cat > lakefile.toml <<EOF
+          name = "opnprobe"
+          defaultTargets = ["ErdosProblems"]
+
+          [leanOptions]
+          relaxedAutoImplicit = false
+          maxSynthPendingDepth = 3
+
+          [[require]]
+          name = "mathlib"
+          git = "https://github.com/leanprover-community/mathlib4.git"
+          rev = "$PIN_MATHLIB"
+
+          [[require]]
+          name = "BoundedGaps"
+          git = "$BOUNDEDGAPS_REPO"
+          rev = "$BOUNDEDGAPS_SHA"
+          subDir = "BoundedGaps"
+
+          [[lean_lib]]
+          name = "ErdosProblems"
+
+          [[lean_lib]]
+          name = "OpnProbe"
+          EOF
+          cat lakefile.toml
+          # The statement the network would hold, written apart from the authors' namespace, and
+          # proved by naming their theorem: the whole of "does their theorem prove our statement".
+          cat > OpnProbe/E753.lean <<'EOF'
+          import ErdosProblems.Erdos753
+
+          namespace OpnProbe753
+
+          def IsKChoosable {V : Type*} (G : SimpleGraph V) (k : ℕ) : Prop :=
+            ∀ (L : V → Finset ℕ), (∀ v, (L v).card = k) →
+              ∃ f : G.Coloring ℕ, ∀ v, f v ∈ L v
+
+          noncomputable def listChromaticNumber {V : Type*} (G : SimpleGraph V) : ℕ :=
+            sInf {k : ℕ | IsKChoosable G k}
+
+          theorem root :
+              ¬∃ c : ℝ, c > 0 ∧ ∃ N : ℕ, ∀ n : ℕ, N ≤ n → ∀ (G : SimpleGraph (Fin n)),
+                  (n : ℝ) ^ ((1 : ℝ) / 2 + c) <
+                    ((listChromaticNumber G : ℝ) + (listChromaticNumber Gᶜ : ℝ)) :=
+            Erdos753.erdos_753_negation
+
+          end OpnProbe753
+
+          #print axioms OpnProbe753.root
+          EOF
+          cat > OpnProbe/E964.lean <<'EOF'
+          import ErdosProblems.Erdos964
+
+          namespace OpnProbe964
+
+          def tau (n : ℕ) : ℕ := (Nat.divisors n).card
+
+          def divisor_ratios : Set ℚ :=
+            { q | ∃ n : ℕ, n > 0 ∧ q = (tau (n + 1) : ℚ) / (tau n : ℚ) }
+
+          /-- The Erdős question: the ratios are dense in the positive reals. -/
+          theorem root :
+              Set.Ioi (0 : ℝ) ⊆ closure (Set.image (fun q : ℚ => (q : ℝ)) divisor_ratios) :=
+            Erdos964.erdos_964
+
+          /-- The paper's theorem: every positive rational is attained infinitely often. -/
+          theorem paper (q : ℚ) (hq : 0 < q) :
+              {n : ℕ | (tau (n + 1) : ℚ) / (tau n : ℚ) = q}.Infinite :=
+            Erdos964.R_set_contains_pos_rationals q hq Erdos964.goldston_graham_pintz_yildirim
+
+          end OpnProbe964
+
+          #print axioms OpnProbe964.root
+          #print axioms OpnProbe964.paper
+          EOF
+      - name: Resolve the packages, apply the source's patches, fetch Mathlib's oleans
+        working-directory: probe
+        run: |
+          lake update 2>&1 | tee ../out/update.log
+          for p in formalpantheon-v4.33.0.patch formalpantheon-v4.33.0-s2.patch boundedgaps-linter-v4.33.0.patch; do
+            git -C .lake/packages/BoundedGaps apply --verbose "$GITHUB_WORKSPACE/source/src/latest/patches/$p" 2>&1 | tail -3
+            echo "applied $p"
+          done | tee ../out/patches.log
+          git -C .lake/packages/BoundedGaps diff --shortstat | tee -a ../out/patches.log
+          git -C .lake/packages/mathlib rev-parse HEAD | tee ../out/mathlib-rev.txt
+          lake exe cache get 2>&1 | tail -5
+          df -h / | tail -1
+      - name: "753: build at the pin"
+        if: always()
+        working-directory: probe
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o ../out/753.time lake build ErdosProblems.Erdos753 2>&1 | tee ../out/753.log | tail -40
+      - name: "753: the network's statement, proved by the authors' theorem"
+        if: always()
+        working-directory: probe
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o ../out/753-statement.time lake build OpnProbe.E753 2>&1 | tee ../out/753-statement.log | tail -20
+      - name: "964: build BoundedGaps' share at the pin"
+        if: always()
+        working-directory: probe
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o ../out/964-gpy.time lake build ErdosProblems.Erdos964.GGPYUnconditional 2>&1 | tee ../out/964-gpy.log | tail -60
+      - name: "964: build the main file at the pin"
+        if: always()
+        working-directory: probe
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o ../out/964.time lake build ErdosProblems.Erdos964 2>&1 | tee ../out/964.log | tail -40
+      - name: "964: the network's two statements, proved by the authors' theorems"
+        if: always()
+        working-directory: probe
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o ../out/964-statement.time lake build OpnProbe.E964 2>&1 | tee ../out/964-statement.log | tail -20
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "source $SOURCE_SHA  boundedgaps $BOUNDEDGAPS_SHA  pin $PIN_TOOLCHAIN mathlib $PIN_MATHLIB"
+            echo "runner: $(nproc) cpu, $(free -m | awk 'NR==2{print $2}') MiB"
+            for t in 753 753-statement 964-gpy 964 964-statement; do
+              f="out/$t.time"
+              if [ -f "$f" ]; then
+                echo "$t: exit $(awk -F': ' '/Exit status/{print $2}' "$f")," \
+                     "wall $(awk -F'): ' '/Elapsed/{print $2}' "$f")," \
+                     "cpu-user $(awk -F': ' '/User time/{print $2}' "$f") s," \
+                     "peak-rss $(awk -F': ' '/Maximum resident/{printf "%d MiB", $2/1024}' "$f")," \
+                     "errors $(grep -c '^error' "out/$t.log" || true)," \
+                     "built $(grep -cE '^(✔|⚠) \[' "out/$t.log" || true)"
+              else
+                echo "$t: not run"
+              fi
+            done
+            echo "--- axioms"
+            grep -hA2 "depends on axioms" out/*-statement.log || true
+            echo "--- first errors"
+            grep -hm5 -A6 '^error' out/753.log out/964-gpy.log out/964.log out/*-statement.log || true
+            echo "--- built oleans outside Mathlib"
+            du -sh probe/.lake/build probe/.lake/packages/BoundedGaps/BoundedGaps/.lake/build 2>/dev/null || true
+          } | tee out/summary.txt >> "$GITHUB_STEP_SUMMARY"
+          cat out/summary.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: import-probe
+          path: out/
+          if-no-files-found: error
