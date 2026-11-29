@@ -4094,6 +4094,64 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "source fetch-arxiv was given an arXiv identifier without its version (F35-R14).",
         "Name the version: 2505.00727v2, never 2505.00727.",
     ),
+    # --- F35-T4: the import build (D-38 v3.53; grouped, not in letter order) -------------------
+    "import-axiom-foreign": (
+        "gate",
+        None,
+        "The import build found that an entry theorem of an imported development depends on an "
+        "axiom outside the gate-spec's allowlist; the message names the theorem and the axiom.",
+        "The development cannot be attested as it is. Take a version of the source whose "
+        "theorem rests on the listed axioms only, vendor it as a new import name, and build "
+        "that.",
+    ),
+    "import-build-failed": (
+        "gate",
+        None,
+        "A module of an imported development did not compile at the target's pinned toolchain "
+        "and Mathlib with the options its record names, or the build left no compiled module "
+        "for it; the details name the module and Lean's messages.",
+        "Check the record's options against the source's own build file and the pin against "
+        "the Lean the source was written for. A source that needs changes to build at the pin "
+        "is vendored again under a new import name, with each change recorded as a patch.",
+    ),
+    "import-declarations-failed": (
+        "gate",
+        None,
+        "The import build could not read the declaration index from the development's "
+        "compiled modules.",
+        "Read the output in the details; a module compiled with Lean's module system is not "
+        "read yet. Nothing was attested.",
+    ),
+    "import-entry-missing": (
+        "gate",
+        None,
+        "An entry theorem the import's record names is declared by no module of the import.",
+        "Correct entry_theorems in a new import record (the full name, namespaces included).",
+    ),
+    "import-module-reserved": (
+        "gate",
+        None,
+        "An import's module root is a name the gate keeps for a library it trusts as built "
+        "(Mathlib, Lean, Std and the like) or for the graph's own modules (Nodes, Defs).",
+        "An import cannot supply modules under those names; leave the library to the pin and "
+        "vendor only the development's own module roots.",
+    ),
+    "import-replay-failed": (
+        "gate",
+        None,
+        "The kernel replay (leanchecker, one process per module) rejected a compiled module of "
+        "the import, or did not answer for every module.",
+        "The development does not pass the kernel as built; read the output in the details. "
+        "Nothing was attested.",
+    ),
+    "import-sorry": (
+        "gate",
+        None,
+        "An entry theorem of an imported development rests on sorry: a sorry or an admit is "
+        "somewhere in what it uses. The message names the theorem.",
+        "An import is a finished proof. Take a version of the source with no sorry under the "
+        "entry theorem and vendor it as a new import name.",
+    ),
 }
 
 CATALOG: dict[str, Code] = {code: Code(*row) for code, row in _ROWS.items()}

@@ -186,6 +186,9 @@ def pull_image(ref: str, *, docker: str = "docker") -> str:
 class SandboxToolchain(LocalToolchain):
     """The seam inside the container. ``resolve`` never installs: the image holds the pin."""
 
+    #: F35-T4: every call is a container of its own, so its memory cgroup is the call's.
+    cgroup_accounting = True
+
     def __init__(
         self,
         image: str,

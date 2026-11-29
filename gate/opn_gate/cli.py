@@ -45,6 +45,7 @@ from opn_gate import (
     fidelity,
     footprints,
     glosses,
+    import_build,
     intake,
     layout,
     ledger,
@@ -351,6 +352,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 — one statemen
         _add_intake_parsers,
         _add_qa_parsers,
         _add_cache_parsers,
+        _add_import_build_parser,
         _add_gloss_parsers,
     ):
         add_parsers(sub)
@@ -564,6 +566,38 @@ def _add_cache_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     pub.add_argument("--sandbox", action="store_true", help="build inside the step-3 image")
     pub.add_argument("--image", help="sandbox image tag (default: from the spec, or built)")
     pub.add_argument("--no-build", action="store_true", help="fail if the image is not present")
+
+
+def _add_import_build_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """``import-build`` (D-38 v3.53; F35-R4, R5): the gate owner's job for one import."""
+    ib = sub.add_parser(
+        "import-build",
+        help="build, replay and attest one imported development, and index its declarations",
+    )
+    ib.add_argument("--graph", required=True, type=Path, help="path to the graph checkout")
+    ib.add_argument("--target", required=True, help="the target that holds the import")
+    ib.add_argument("--name", required=True, help="the import's name under imports/")
+    ib.add_argument("--commit", default="HEAD", help="the graph commit the attestation names")
+    ib.add_argument("--out", type=Path, help="work directory (default: a fresh temp dir)")
+    ib.add_argument("--install", action="store_true", help="let elan install the pinned toolchain")
+    ib.add_argument("--sandbox", action="store_true", help="build and judge inside the image")
+    ib.add_argument("--image", help="sandbox image (default: the one the target's spec pins)")
+    ib.add_argument("--no-build", action="store_true", help="fail if the image is not present")
+    # R4: the job is not bound by the target's step3_caps; these are its own (§6).
+    ib.add_argument("--wallclock-s", type=int, default=import_build.DEFAULT_WALLCLOCK_S)
+    ib.add_argument("--memory-mib", type=int, default=import_build.DEFAULT_MEMORY_MIB)
+    ib.add_argument("--cpu", type=float, default=import_build.DEFAULT_CPU)
+    ib.add_argument(
+        "--no-write", action="store_true", help="leave the checkout as it is; report only"
+    )
+    ib.add_argument("--bucket", help="the S3 bucket of the olean cache (omit: pack only)")
+    ib.add_argument("--prefix", default="", help="key prefix inside the bucket")
+    ib.add_argument(
+        "--upload",
+        type=Path,
+        metavar="DIR",
+        help="build nothing: upload the cache an earlier run packed under DIR (needs --bucket)",
+    )
 
 
 def _add_import_parser(acts: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -1074,6 +1108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "products": run_products,
         "sign": run_sign,
         "cache": run_cache,
+        "import-build": run_import_build,
     }
     try:
         return commands[args.command](args, settings)
@@ -2776,9 +2811,14 @@ def run_sign(args: argparse.Namespace, settings: config.Settings) -> int:
         msg = "OPN_GATE_SIGNING_KEY is not set"
         raise CliError(msg)
     doc = schemas.load_json(args.attestation)
-    # F28-T9: a closure record is signed the same way, in the same step (C8: one reader).
-    if doc.get("schema") not in (*attestation.ACCEPTED_SCHEMAS, closure.SCHEMA):
-        msg = f"not an attestation or a closure record: schema {doc.get('schema')!r}"
+    # F28-T9: a closure record is signed the same way, in the same step (C8: one reader); so
+    # is an import attestation (F35-R4).
+    signable = (*attestation.ACCEPTED_SCHEMAS, closure.SCHEMA, import_build.SCHEMA)
+    if doc.get("schema") not in signable:
+        msg = (
+            "not an attestation, a closure record or an import attestation: "
+            f"schema {doc.get('schema')!r}"
+        )
         raise CliError(msg)
     public_key = args.public_key.read_text(encoding="utf-8")
     s = signer.SshKeygenSigner()
@@ -2794,6 +2834,140 @@ def run_sign(args: argparse.Namespace, settings: config.Settings) -> int:
     args.out.write_bytes(schemas.canonical_json(signed))
     sys.stdout.write(json.dumps({"signed": str(args.out), "key_id": signed["signature"]["key_id"]}))
     sys.stdout.write("\n")
+    return EXIT_PASS
+
+
+def _import_seam(
+    args: argparse.Namespace,
+    settings: config.Settings,
+    spec: dict[str, Any],
+    caps: sandbox.Caps,
+) -> tuple[import_build.ImportSeam, str | None]:
+    """The seam ``import-build`` runs on and the image it is, if any: the step-3 image under the
+    job's own caps with ``--sandbox`` (every call narrows its mounts), else the local toolchain.
+    Tests replace this."""
+    if args.sandbox:
+        tag = args.image or ensure_image(spec, build=not args.no_build)
+        return sandbox.SandboxToolchain(tag, caps), tag
+    try:
+        return toolchain.LocalToolchain.from_settings(settings), None
+    except toolchain.ToolchainMissingError as exc:
+        raise CliError(str(exc)) from exc
+
+
+def run_import_build(args: argparse.Namespace, settings: config.Settings) -> int:
+    """F35-R4, R5: build every module of one import at the target's pin, replay each through the
+    kernel, refuse a sorry or a foreign axiom under an entry theorem, and write the unsigned
+    ``attestation.json`` and ``declarations.json`` beside the record; the oleans are packed under
+    the work directory and, with ``--bucket``, uploaded. Contributor Lean: ``--sandbox`` on the
+    job (C9). Exit 0 on a pass, 1 with the refusal named."""
+    if args.upload is not None:
+        return _import_upload(args)
+    graph, commit = _checkout_and_commit(args.graph, args.commit)
+    spec = _spec_for(graph, args.target)
+    directory = import_build.import_dir(graph, args.target, args.name)
+    if not (directory / import_build.RECORD_FILE).is_file():
+        msg = f"no import record at {directory / import_build.RECORD_FILE}"
+        raise CliError(msg)
+    caps = sandbox.Caps(cpu=args.cpu, memory_mib=args.memory_mib, wallclock_s=args.wallclock_s)
+    out_dir = _out_dir(args.out, "opn-import-build-")
+    seam, image = _import_seam(args, settings, spec, caps)
+    report: dict[str, Any] = {
+        "target": args.target,
+        "import": args.name,
+        "graph_commit": commit,
+        "sandboxed": bool(args.sandbox),
+        "caps": {"cpu": caps.cpu, "memory_mib": caps.memory_mib, "wallclock_s": caps.wallclock_s},
+    }
+    try:
+        outcome = import_build.run(
+            graph,
+            args.target,
+            args.name,
+            seam,
+            out_dir / "work",
+            spec=spec,
+            graph_commit=commit,
+            runner=settings.runner,
+            caps=caps,
+            image=image,
+            install=bool(args.install) and not args.sandbox,
+        )
+    except import_build.ImportBuildError as exc:
+        report.update(ok=False, refused=exc.diagnostic.as_dict(settings.diagnostic_max_bytes))
+        sys.stdout.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+        sys.stderr.write(f"opn-gate: import not attested: {exc.diagnostic.message}\n")
+        return EXIT_FAIL
+    except toolchain.ToolchainMissingError as exc:
+        raise CliError(str(exc)) from exc
+    doc = outcome.attestation
+    import_build.save_packed(out_dir / "cache", outcome.manifest, outcome.archives)
+    (out_dir / import_build.ATTESTATION_FILE).write_bytes(schemas.canonical_json(doc))
+    written: list[Path] = [] if args.no_write else import_build.write(graph, outcome)
+    report.update(
+        ok=True,
+        tree_sha256=doc["tree_sha256"],
+        modules=len(doc["modules"]),
+        entry_theorems=doc["entry_theorems"],
+        declarations=len(outcome.declarations["declarations"]),
+        statements_unprinted=outcome.unprinted,
+        wall_s=doc["wall_s"],
+        peak_memory_mib=doc["peak_memory_mib"],
+        peak_memory_source=outcome.peak_memory_source,
+        image_digest=doc["image_digest"],
+        written=[p.relative_to(graph).as_posix() for p in written],
+        cache={
+            "directory": str(out_dir / "cache"),
+            "prefix": outcome.cache_prefix,
+            "archives": sorted(outcome.archives),
+            "bytes": sum(len(a) for a in outcome.archives.values()),
+            "uploaded": False,
+        },
+    )
+    if args.bucket:
+        try:
+            store = objectstore.S3Store(args.bucket, prefix=args.prefix)
+            keys = import_build.upload(
+                store, outcome.cache_prefix, outcome.manifest, outcome.archives
+            )
+        except objectstore.ObjectStoreError as exc:
+            report["ok"] = False
+            report["error"] = str(exc)
+            sys.stdout.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+            sys.stderr.write(f"opn-gate: import attested but its oleans not uploaded: {exc}\n")
+            return EXIT_FAIL
+        report["cache"].update(uploaded=True, keys=keys)
+    sys.stdout.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    return EXIT_PASS
+
+
+def _import_upload(args: argparse.Namespace) -> int:
+    """``import-build --upload DIR --bucket B``: the upload alone, from what an earlier run packed
+    and held to its own manifest first. The workflow runs it in a step of its own, so the step
+    that builds contributor Lean is granted nothing (C8)."""
+    if not args.bucket:
+        msg = "--upload needs --bucket"
+        raise CliError(msg)
+    try:
+        manifest, raw, archives = import_build.load_packed(args.upload.resolve())
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        msg = f"cannot read the packed cache under {args.upload}: {exc}"
+        raise CliError(msg) from exc
+    if manifest.get("target") != args.target or manifest.get("import") != args.name:
+        msg = (
+            f"the packed cache is of {manifest.get('target')}/{manifest.get('import')}, "
+            f"not {args.target}/{args.name}"
+        )
+        raise CliError(msg)
+    prefix = import_build.cache_prefix(manifest)
+    try:
+        store = objectstore.S3Store(args.bucket, prefix=args.prefix)
+        keys = import_build.upload(store, prefix, raw, archives)
+    except objectstore.ObjectStoreError as exc:
+        sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}) + "\n")
+        sys.stderr.write(f"opn-gate: import oleans not uploaded: {exc}\n")
+        return EXIT_FAIL
+    sys.stdout.write(json.dumps({"ok": True, "uploaded": True, "keys": keys}, indent=2) + "\n")
     return EXIT_PASS
 
 
