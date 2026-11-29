@@ -414,6 +414,42 @@ runs the development is granted nothing.</p>
 <code>engineering/evidence/F35/import-build.draft.yml</code> carries four marked choices: who may dispatch,
 whether the job commits with the deploy key or opens a pull request, the pin for the artifact action, and
 whether the cache role&rsquo;s policy covers the new key prefix. It is installed at T10.</p>
+<p><strong>F35-Q21 &mdash; Readings taken in the service and the bundle (T8).</strong> Full text in
+<code>engineering/evidence/F35/task-8.txt</code>. <code>POST /groupings</code> takes a bearer and opens a
+pull request only after the gate&rsquo;s grouping check passes; <code>POST /groupings/signatures</code> takes
+a web session or a bearer with a GitHub login and signs with the approval key, mirroring
+<code>POST /approvals</code>; the MCP operations are <code>submit_grouping</code> and
+<code>sign_grouping</code>; D-35&rsquo;s plain-path table gained one row. <code>context/v12</code> adds two
+optional keys, <code>grouping</code> (a summary of the shown one: the first 100 groups with member counts,
+no summaries, quotes or differences) and <code>imports</code>; both builders read the shown grouping from
+<code>groupings.json</code>, so a stale product gives a stale choice, as with <code>graph.json</code>. A
+bundle names the imports its node declares and those the shown grouping covers; a reader cannot list a
+directory, so a node declaring none on a target with an import and no grouping carries none.
+<code>attested</code> in the bundle means a valid attestation for the record&rsquo;s tree is on the graph, not
+that its signature was verified. Groupings queue with building work, not in the words lane.</p>
+<p><strong>F35-Q22 &mdash; Readings taken at the node that names an import (T5).</strong> Full text in
+<code>engineering/evidence/F35/task-5.txt</code>. The import&rsquo;s checks run inside step 4 and refusals
+name step 4. <code>attestation/v9</code> adds one optional field, <code>imports</code> (name, tree hash,
+the attestation file&rsquo;s hash, and the constants used), absent for a node that lists none; an
+import&rsquo;s constants are not in <code>footprint</code>, which stays the closed record of graph nodes.
+The attestation is the authority and the cache manifest only a list of part names: each olean is hashed
+against the attestation before it is staged. A fifth code, <code>import-cache-missing</code>. No blank line
+inside the run of import and use lines. A target without Mathlib replays fresh, the import included; both
+first cases pin Mathlib. The post-merge olean cache leaves out a node that lists an import. An
+import&rsquo;s oleans are copied three times in a run (about 3.6 GiB for Erd&#337;s 964), unmeasured until
+T11.</p>
+<p><strong>F35-Q23 &mdash; The import attestation&rsquo;s signature is not verified in a node&rsquo;s run (open;
+the owner&rsquo;s).</strong> No gate step verifies a signature on a record it reads from the tree; the only
+verifier is <code>opn-gate sign</code> after signing, and <code>attestation.json</code> is a path no
+submission may write. So R6&rsquo;s &ldquo;verified attestation&rdquo; is today: schema-valid, of this target
+and import, its tree hash equal to the record&rsquo;s and to the tree recomputed, its toolchain and Mathlib
+commit equal to the gate-spec&rsquo;s. Verifying against <code>keys/gate.pub</code> in the node&rsquo;s run would
+be a new kind of check; whether to add it is the owner&rsquo;s call.</p>
+<p><strong>F35-Q24 &mdash; A proof with an import line cannot go through the service (accepted).</strong> The
+service&rsquo;s pre-flight calls the shape check without import roots, and the hosted fast checker has no
+copy of an import&rsquo;s compiled modules, so such a proof is refused before a pull request opens. An
+imported target&rsquo;s proofs are a curator&rsquo;s pull requests staged by <code>intake import-proof</code>
+(T6), which is the only place they arise; nothing is built for the service path.</p>
 
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, every question settled but the grants&rsquo; wording (Q13)
@@ -434,7 +470,15 @@ fetch-arxiv</code>; AC5, AC7 and the gate half of AC6; 97 tests, seven mutants;
 development, the signed CI step, a real upload; the graph workflow is a draft) &middot; <strong>T9 &#10003;
 2026-11-29</strong> (the grouping outline on the problem page, the imported mark,
 <code>docs/grouping_brief.md</code>; 20 tests; screenshots <code>task-9-*.png</code>; Q18) &middot; merged tree
-with T4: <code>make verify</code> 8535 passed &middot; T5 and T8 in progress &middot; T6, T10&ndash;T12 not
+with T4: <code>make verify</code> 8535 passed &middot; <strong>T5 built 2026-11-29, lean tier on the fixture</strong>
+(steps 2, 3, 4 and 8 for a node that names an import, <code>attestation/v9</code>, five codes; 25 fast tests
+red first, one real-toolchain run, ten mutants; <code>engineering/evidence/F35/task-5.txt</code>; Q22&ndash;Q24;
+<em>not shown</em>: the docker-tier test, written and unrun, and anything on Mathlib) &middot; <strong>T8 &#10003;
+2026-11-29</strong> (two routes, two MCP operations, <code>context/v12</code> from both builders, the guide
+section, D-35&rsquo;s row; 48 tests, seven mutants; <code>engineering/evidence/F35/task-8.txt</code>; Q21; the
+guide&rsquo;s graph copy is prepared on a local graph branch and not pushed) &middot; everything merged:
+<code>make verify</code> 8630 passed &middot; pilot groupings for both cases in
+<code>engineering/evidence/F35/pilot/</code> &middot; T6 in progress &middot; T10&ndash;T12 not
 started</div>
 
 <h2>Tasks</h2>
