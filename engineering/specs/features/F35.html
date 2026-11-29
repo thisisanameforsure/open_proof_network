@@ -389,6 +389,31 @@ request&rsquo;s base (F22-T11&rsquo;s reading). A difference&rsquo;s member must
 to its group. The product is <code>groupings/v1</code>, written only for a target that has a grouping, with
 coverage only where the target has imports. There is no <code>opn-gate grouping sign</code> command yet;
 the signing functions exist for T8.</p>
+<p><strong>F35-Q18 &mdash; Readings taken in the site&rsquo;s least (T9).</strong> The section sits after
+&ldquo;How it was proved&rdquo;, unnumbered, so a page without a grouping is unchanged byte for byte. Only the
+shown grouping is drawn and only its documents&rsquo; URLs join the link allowlist (F11-Q11). The fixed label
+is &ldquo;Commentary, unverified until signed&rdquo;, worn signed or not. An anchor is said as its label,
+lines, section and page; a label is not resolved to its environment&rsquo;s number, so &ldquo;Proposition
+2.1&rdquo; is the group&rsquo;s own title. Coverage is one line of counts; the unassigned declarations are in
+<code>groupings.json</code>. The <em>imported</em> mark shows where a target is shown proved, on the problem
+page&rsquo;s status row and the problems list, read from <code>target.yaml</code>; an imported target not yet
+proved wears none.</p>
+<p><strong>F35-Q19 &mdash; Readings taken in the import build (T4).</strong> The full text is in
+<code>engineering/evidence/F35/task-4.txt</code>. The ones that matter later: the build is one sandbox call
+and the replay one more, because the sandbox copies its mounts on every call and Erd&#337;s 964 is 1.2 GiB;
+<code>leanchecker</code> cannot replay exactly one module that has sub-modules, so a root such as
+<code>BoundedGaps</code> replays its whole subtree in one process, with memory nobody has measured; caps are
+command flags (5 h, 14 GiB, 4 CPU), since <code>import/v1</code> has no field for them; the record&rsquo;s
+options and no other are passed; the index lists what a person wrote and prints statements without the
+import&rsquo;s own notation, because using it would evaluate the import&rsquo;s code in a judging program;
+files that use Lean&rsquo;s module system are refused by the index (one hash per module in the attestation);
+library module roots are refused (<code>import-module-reserved</code>); <code>native_decide</code> under an
+entry theorem is a foreign axiom with no waiver; the cache upload is a job of its own, so the step that
+runs the development is granted nothing.</p>
+<p><strong>F35-Q20 &mdash; The graph&rsquo;s import-build workflow is a draft (T4; the owner&rsquo;s).</strong>
+<code>engineering/evidence/F35/import-build.draft.yml</code> carries four marked choices: who may dispatch,
+whether the job commits with the deploy key or opens a pull request, the pin for the artifact action, and
+whether the cache role&rsquo;s policy covers the new key prefix. It is installed at T10.</p>
 
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, every question settled but the grants&rsquo; wording (Q13)
@@ -403,7 +428,13 @@ in 4.8 s, 964 in 20 min 28 s, every statement proved by naming the authors&rsquo
 (groupings, signatures, <code>groupings.json</code>, the <code>source</code> mode, <code>source
 fetch-arxiv</code>; AC5, AC7 and the gate half of AC6; 97 tests, seven mutants;
 <code>engineering/evidence/F35/task-7.txt</code>; Q16, Q17; the fetch not yet run against the live host)
-&middot; merged tree: <code>make verify</code> 8491 passed &middot; T4 in progress &middot; T5, T6, T8&ndash;T12 not
+&middot; <strong>T4 built 2026-11-29, lean tier on a core-only fixture</strong> (<code>opn-gate import-build</code>,
+<code>opn-declarations</code>, nine codes, 44 fast and 6 real-toolchain tests, 18 mutants killed;
+<code>engineering/evidence/F35/task-4.txt</code>; Q19, Q20; <em>not shown</em>: the sandbox path, any Mathlib
+development, the signed CI step, a real upload; the graph workflow is a draft) &middot; <strong>T9 &#10003;
+2026-11-29</strong> (the grouping outline on the problem page, the imported mark,
+<code>docs/grouping_brief.md</code>; 20 tests; screenshots <code>task-9-*.png</code>; Q18) &middot; merged tree
+with T4: <code>make verify</code> 8535 passed &middot; T5 and T8 in progress &middot; T6, T10&ndash;T12 not
 started</div>
 
 <h2>Tasks</h2>
