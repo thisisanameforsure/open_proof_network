@@ -52,6 +52,7 @@ from opn_gate import (
     lemma_backfill,
     models,
     modes,
+    node_imports,
     objectstore,
     outline,
     outline_graph,
@@ -638,6 +639,102 @@ def _add_import_parser(acts: argparse._SubParsersAction[argparse.ArgumentParser]
     imp.add_argument("--network-commit", help="the network commit the catalog was read at")
 
 
+def _add_import_proof_parsers(
+    acts: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    """``intake import-proof`` and ``intake import-proof-file`` (F35-R7; D-6, D-38 v3.53)."""
+    imp = acts.add_parser(
+        "import-proof",
+        help="take in a target whose proof exists in Lean elsewhere: the intake, and the plan",
+    )
+    imp.add_argument("target_id", help="the new target's id")
+    imp.add_argument("--graph", required=True, type=Path, help="path to the graph checkout")
+    imp.add_argument("--from", dest="record", required=True, type=Path, help="the target.yaml")
+    imp.add_argument("--statement", required=True, type=Path, help="the root's Statement.lean")
+    imp.add_argument("--witness", required=True, type=Path, help="the root's Witness.lean")
+    imp.add_argument("--root-id", help="the root node's id (default: the target's)")
+    imp.add_argument("--defs", type=Path, help="the target's defs/ directory")
+    imp.add_argument(
+        "--hazards",
+        type=Path,
+        help="the curator's step-6 acknowledgements for the root, a YAML list (F02-R4)",
+    )
+    imp.add_argument(
+        "--import",
+        dest="imports",
+        action="append",
+        required=True,
+        type=Path,
+        metavar="DIR",
+        help="where an import is staged: the directory, named for the import, that holds its "
+        "import.yaml and src/ (repeatable). It is read and checked, never copied: the import "
+        "is a pull request of its own",
+    )
+    imp.add_argument(
+        "--node",
+        dest="nodes",
+        action="append",
+        type=Path,
+        metavar="DIR",
+        help="a further node: a directory named for its id holding Statement.lean, "
+        "Witness.lean, and Relation.lean with its `-- relation:` line (or a one-word "
+        "`relation` file; neither: related), optionally hazards.yaml (repeatable)",
+    )
+    imp.add_argument(
+        "--memory-mib",
+        type=int,
+        help="the target's step3_caps.memory_mib (default: the inherited spec's; F35-Q10)",
+    )
+    imp.add_argument(
+        "--staging",
+        type=Path,
+        help="where the further nodes are staged for their own pull requests (default: "
+        ".opn-import-proof-<target> beside the checkout)",
+    )
+    imp.add_argument(
+        "--spec",
+        type=Path,
+        help="gate-spec.json to take the gate's own settings from (default: the graph's)",
+    )
+    imp.add_argument("--author", required=True, help="the curator, on every record")
+    imp.add_argument("--date", help="UTC timestamp of the act (default: now)")
+    imp.add_argument("--branch", help="also commit what was written on this branch")
+    imp.add_argument("--arxiv", action="append", metavar="CODE", help="as `intake new`")
+    imp.add_argument("--msc", action="append", metavar="CODE", help="as `intake new`")
+    imp.add_argument("--no-toolchain", action="store_true", help="skip admission (R2); testing")
+    imp.add_argument("--out", type=Path, help="work directory (default: a fresh temp dir)")
+    imp.add_argument("--install", action="store_true", help="let elan install the pin")
+    imp.add_argument("--sandbox", action="store_true", help="admit inside the step-3 image")
+    imp.add_argument("--image", help="sandbox image tag (default: built from gate/Dockerfile)")
+    imp.add_argument("--no-build", action="store_true", help="fail if the image is not present")
+
+    pf = acts.add_parser(
+        "import-proof-file",
+        help="write a node's Proof.lean naming a theorem of an import its META lists",
+    )
+    pf.add_argument("target_id")
+    pf.add_argument("--graph", required=True, type=Path)
+    pf.add_argument("--node", required=True, help="the node the proof is of")
+    pf.add_argument(
+        "--theorem",
+        required=True,
+        help="the import's theorem the proof names: an entry theorem, unless --term is given",
+    )
+    pf.add_argument(
+        "--term",
+        help="the proof term, where the bare theorem name does not prove the statement "
+        "(an application, a lambda); its constants are the gate's to check",
+    )
+    pf.add_argument(
+        "--module",
+        action="append",
+        metavar="MODULE",
+        help="a module of the import to import (repeatable; default: the one that declares "
+        "--theorem, from the import build's declarations.json)",
+    )
+    pf.add_argument("--branch", help="also commit what was written on this branch")
+
+
 def _add_intake_parsers(  # noqa: PLR0915 — one statement per flag
     sub: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
@@ -689,6 +786,7 @@ def _add_intake_parsers(  # noqa: PLR0915 — one statement per flag
     post.add_argument("--branch", help="also commit what was written on this branch")
 
     _add_import_parser(acts)
+    _add_import_proof_parsers(acts)
 
     act = acts.add_parser("activate", help="flip the target to active, or say what is missing")
     act.add_argument("target_id")
@@ -3267,7 +3365,9 @@ def intake_checker(
             settings=settings,
             install_toolchain=bool(args.install) and not args.sandbox,
         )
-        if subject == fidelity.ROOT_SUBJECT:
+        if subject == fidelity.ROOT_SUBJECT or path.is_dir():
+            # The root, or (F35-R7) a further node of an imported target: a node directory is
+            # admitted as a node; only a defs/ file is merely elaborated.
             result = admit.run(ctx)
             detail = "" if result.admitted else f"{result.first_failing_check}: {result.diagnostic}"
             return intake.SubjectCheck(subject, result.admitted, detail)
@@ -3314,6 +3414,23 @@ def run_intake(args: argparse.Namespace, settings: config.Settings) -> int:
         return _emit_curator(doc, graph, args.branch, f"intake: {args.target_id} active")
     if args.action == "import-fc":
         return run_import_fc(args, settings, graph)
+    if args.action == "import-proof":
+        return run_import_proof(args, settings, graph)
+    if args.action == "import-proof-file":
+        proof_file = intake.import_proof_file(
+            graph,
+            args.target_id,
+            args.node,
+            theorem=args.theorem,
+            term=args.term,
+            modules=args.module or (),
+        )
+        return _emit_curator(
+            {"ok": True, **proof_file.as_dict()},
+            graph,
+            args.branch,
+            f"prove {args.node} by {args.theorem} of an imported development",
+        )
     record = intake.with_classification(
         intake.read_record(args.record.resolve()),
         arxiv=args.arxiv or (),
@@ -3387,6 +3504,94 @@ def run_import_fc(args: argparse.Namespace, settings: config.Settings, graph: Pa
     doc: dict[str, Any] = {"ok": True, **result.as_dict()}
     doc["written"] = [*doc.get("written", []), *result.evidence]
     return _emit_curator(doc, graph, args.branch, f"intake: import {args.target_id}")
+
+
+RELATION_LABEL_FILE = "relation"
+HAZARDS_FILE = "hazards.yaml"
+
+
+def _node_spec(directory: Path) -> intake.NodeSpec:
+    """`--node DIR` of ``intake import-proof``: a further node, read from a directory named for
+    its id that holds ``Statement.lean``, ``Witness.lean``, and what says its relation to the
+    root (D-30): a ``Relation.lean`` carrying its own ``-- relation: <label>`` line (F03's
+    convention: the file carries its claim), or with no such file a one-word ``relation`` file,
+    or nothing, which is ``related``. ``hazards.yaml`` holds its step-6 acknowledgements."""
+    if not directory.is_dir():
+        msg = f"--node {directory} is not a directory"
+        raise CliError(msg)
+    relation_file = directory / scaffold.RELATION_FILE
+    proof = _read_flag_file(relation_file, "--node") if relation_file.is_file() else None
+    label_file = directory / RELATION_LABEL_FILE
+    label = "related"
+    if proof is not None:
+        found = graphmod.relation_of(directory, "variant")
+        if found is None:
+            msg = (
+                f"{relation_file} carries no `-- relation: <label>` line, so it claims nothing "
+                "(D-30; F08-Q6)"
+            )
+            raise intake.IntakeError(msg)
+        label = found
+    elif label_file.is_file():
+        label = label_file.read_text(encoding="utf-8").strip()
+    hazards = _acknowledged_hazards(
+        directory / HAZARDS_FILE if (directory / HAZARDS_FILE).is_file() else None
+    )
+    return intake.NodeSpec(
+        node_id=directory.name,
+        statement=_read_flag_file(directory / "Statement.lean", "--node"),
+        witness=_read_flag_file(directory / "Witness.lean", "--node"),
+        relation=label,
+        relation_proof=proof,
+        acknowledged_hazards=tuple(hazards or ()),
+    )
+
+
+def run_import_proof(args: argparse.Namespace, settings: config.Settings, graph: Path) -> int:
+    """F35-R7 (D-6, D-38 v3.53): stage the intake of a target whose proof exists in Lean
+    elsewhere, and print the pull requests that put the rest of it on the record, in order.
+
+    The root's statement, witness, definitions and acknowledgements are taken as ``intake
+    import-fc`` takes them and go through ``intake.new`` unchanged; the record is marked
+    ``origin: imported``; each ``--import`` is the directory an import is staged in, read and
+    held to its own mode's checks before anything is written; each ``--node`` is a further node
+    with its relation to the root, admitted here and staged beside the graph for its own
+    proposal. Nothing of the import and no proof rides the intake."""
+    record = intake.with_classification(
+        intake.read_record(args.record.resolve()),
+        arxiv=args.arxiv or (),
+        msc=args.msc or (),
+    )
+    checker: intake.Checker = (
+        _fake_checker
+        if args.no_toolchain
+        else intake_checker(graph, args.target_id, args, settings)
+    )
+    result = intake.import_proof(
+        graph,
+        args.target_id,
+        doc=record,
+        statement=_read_flag_file(args.statement, "--statement"),
+        witness=_read_flag_file(args.witness, "--witness"),
+        import_dirs=[p.resolve() for p in args.imports],
+        root_id=args.root_id,
+        defs_dir=args.defs.resolve() if args.defs else None,
+        acknowledged_hazards=_acknowledged_hazards(args.hazards),
+        nodes=[_node_spec(p.resolve()) for p in args.nodes or ()],
+        spec_template=spec_template(graph, args.spec, record["library_coverage"]["mathlib_sha"]),
+        memory_mib=args.memory_mib,
+        checker=checker,
+        author=args.author,
+        date=_intake_date(args),
+        repo_url=settings.graph_repo_url,
+        staging=args.staging.resolve() if args.staging else None,
+    )
+    return _emit_curator(
+        {"ok": True, **result.as_dict()},
+        graph,
+        args.branch,
+        f"intake: list {args.target_id} (imported)",
+    )
 
 
 def _acknowledged_hazards(path: Path | None) -> list[dict[str, Any]] | None:
@@ -4602,7 +4807,7 @@ def _write_merge_entries(
     )
 
 
-def _merge_entries(  # noqa: PLR0912, PLR0913 — one argument per fact every entry records
+def _merge_entries(  # noqa: PLR0912, PLR0913, PLR0915 — one argument per fact, one branch per line
     graph: Path,
     classification: modes.Classification,
     *,
@@ -4677,6 +4882,18 @@ def _merge_entries(  # noqa: PLR0912, PLR0913 — one argument per fact every en
                     f"{route_class!r} on {node_id} (D-13)"
                 )
                 continue
+        elif loc.role == "proof" and node_imports.listed(node_dir):
+            # F35-R7 (D-38 v3.53): a proof of a node that lists an import is its authors'
+            # result. The line names them and is never a proof line, for the curator or for
+            # anyone else, so D-21's bar is not asked.
+            found = _imported_line(
+                graph, node_dir, doc, target_id=target_id, artifact=artifact, commit=commit,
+                date=date, tooling=tooling, automation=automation,
+            )  # fmt: skip
+            if isinstance(found, str):
+                skipped.append(found)
+                continue
+            entry = found
         else:
             curator = intake.curator_of(graph / "targets" / target_id)
             bar = ledger.curator_bar(
@@ -4704,6 +4921,43 @@ def _merge_entries(  # noqa: PLR0912, PLR0913 — one argument per fact every en
                 commit=commit, date=date, tooling=tooling, curator=curator, automation=automation,
             )  # fmt: skip
     return earned, skipped, doc
+
+
+def _imported_line(  # noqa: PLR0913 — one argument per fact the entry records
+    graph: Path,
+    node_dir: Path,
+    doc: dict[str, Any],
+    *,
+    target_id: str,
+    artifact: str,
+    commit: str,
+    date: str,
+    tooling: str,
+    automation: dict[str, Any] | None,
+) -> ledger.Entry | str:
+    """F35-R7: the entry a merged proof of ``node_dir`` earns when its META lists imports, read
+    from their records on the tree, or the reason nothing is written: a record that does not
+    read (the authors cannot be named, and a line without them would be the thing R7 forbids),
+    or a line the ledger already holds (a replay of the merge)."""
+    try:
+        imported = ledger.imported_block(
+            [
+                import_build.load_record(import_build.import_dir(graph, target_id, name))
+                for name in node_imports.listed(node_dir)
+            ]
+        )
+    except (OSError, schemas.SchemaError) as exc:
+        return (
+            f"{node_dir.name} lists an import whose record does not read, so its authors "
+            f"cannot be named and nothing is written: {exc}"
+        )
+    entry = ledger.imported_entry(
+        target=target_id, node=node_dir.name, artifact=artifact, merge_commit=commit,
+        date=date, tooling=tooling, automation=automation, imported=imported,
+    )  # fmt: skip
+    if ledger.holds(doc, entry):
+        return f"this line for {node_dir.name} is already on the ledger (a replay of the merge)"
+    return entry
 
 
 def _append_born_proved(  # noqa: PLR0913 — one argument per fact every entry records

@@ -139,7 +139,7 @@ def test_a_ledger_entry_carries_the_block_or_null() -> None:
     without = ledger.Entry(**base)  # type: ignore[arg-type]
     empty = {"schema": ledger.SCHEMA, "identity": "alice", "entries": []}
     doc = ledger.append(ledger.append(empty, with_block), without)
-    assert doc["schema"] == "ledger/v2"
+    assert doc["schema"] == ledger.SCHEMA  # v3 since F35-T6; the block is v2's
     assert [e["automation"] for e in doc["entries"]] == [samples.automation(), None]
     assert doc["entries"][0]["tooling"] == ledger.UNDECLARED  # the string stays what it was
 
@@ -168,12 +168,12 @@ def test_a_v1_ledger_file_is_lifted_and_rewritten_as_v2_with_null_on_old_entries
     path.parent.mkdir(parents=True)
     path.write_bytes(schemas.canonical_json(old))
     loaded = ledger.load(tmp_path, "alice")
-    assert loaded["schema"] == "ledger/v2"
+    assert loaded["schema"] == ledger.SCHEMA  # the current version (v3 since F35-T6)
     (entry,) = ledger.entries_of(loaded)
     assert entry["automation"] is None
     assert entry["tooling"] == "claude-opus-5 2026-09 claude-code"
     ledger.write(tmp_path, loaded)
-    rewritten = schemas.load_json(path, "ledger/v2")
+    rewritten = schemas.load_json(path, ledger.SCHEMA)
     first: dict[str, Any] = old["entries"][0]
     assert ledger.entries_of(rewritten) == [{**first, "automation": None}]
 
