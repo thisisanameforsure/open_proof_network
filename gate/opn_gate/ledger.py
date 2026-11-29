@@ -81,6 +81,7 @@ MERGE_LINES: dict[str, Line | None] = {
     # F35-R2, R7 (D-38 v3.53): vendoring someone else's Lean earns nothing; the proofs that name
     # it are credited to the import's authors when they merge (F35-T6).
     "import": None,
+    "source": None,  # F35-T7 (D-37 v3.53): a paper's text held beside the target, not an artifact
 }
 #: D-21, F11 §7: the curator of a target earns no proof credit on it. They chose the statement,
 #: its decomposition and its difficulty, so a proof of one of its nodes is not a result they

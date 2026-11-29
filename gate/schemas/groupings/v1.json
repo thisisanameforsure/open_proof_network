@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openproof.network/schemas/groupings/v1.json",
+  "title": "groupings/v1",
+  "description": "targets/<id>/groupings.json (F35-R10; D-37 v3.53, D-35): a product, written only for a target that has at least one grouping. Every grouping on the target (grouping/v1) in the order the history added them, oldest first, each with whether another grouping supersedes it and its valid signatures (grouping-signature/v1); `shown`, the newest signed and unsuperseded grouping, else the newest unsuperseded, else null; and, for a target with imports, the coverage of the shown grouping: per import the declarations of its declarations.json that sit in no group (a module-prefix member counts as every declaration under it), and the groups marked formalized: false. Newest is the order of merge, never the typed date. Derived from the tree; a grouping is commentary on structure and ranks nothing (D-25). Versioned, never edited (D-34).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "rendered_from",
+    "shown",
+    "groupings",
+    "coverage"
+  ],
+  "properties": {
+    "schema": {
+      "const": "groupings/v1"
+    },
+    "target": {
+      "$ref": "#/$defs/identifier"
+    },
+    "rendered_from": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      ]
+    },
+    "shown": {
+      "description": "the hash of the grouping a reader is shown, or null when every grouping is superseded",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/sha256"
+        }
+      ]
+    },
+    "groupings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hash",
+          "path",
+          "title",
+          "author",
+          "drafted_with",
+          "date",
+          "supersedes",
+          "superseded",
+          "signers"
+        ],
+        "properties": {
+          "hash": {
+            "$ref": "#/$defs/sha256"
+          },
+          "path": {
+            "description": "the record, relative to the target",
+            "type": "string",
+            "pattern": "^groupings/[0-9a-f]{64}\\.ya?ml$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "author": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "drafted_with": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            ]
+          },
+          "date": {
+            "$ref": "#/$defs/day"
+          },
+          "supersedes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/sha256"
+              }
+            ]
+          },
+          "superseded": {
+            "description": "whether another grouping on the target names this one in supersedes",
+            "type": "boolean"
+          },
+          "signers": {
+            "description": "the valid signatures on it, by file name; unsigned is unverified",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "signer",
+                "date"
+              ],
+              "properties": {
+                "signer": {
+                  "$ref": "#/$defs/login"
+                },
+                "date": {
+                  "$ref": "#/$defs/day"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "coverage": {
+      "description": "what the shown grouping leaves out, for a target with imports; null for a target with none, and when nothing is shown",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "grouping",
+            "imports",
+            "not_formalized"
+          ],
+          "properties": {
+            "grouping": {
+              "$ref": "#/$defs/sha256"
+            },
+            "imports": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "import",
+                  "declarations",
+                  "unassigned"
+                ],
+                "properties": {
+                  "import": {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  "declarations": {
+                    "description": "how many declarations the import's index lists; null when the import has no index yet",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "unassigned": {
+                    "description": "the declarations in no group, sorted; null when the import has no index yet",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/lean_name"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "not_formalized": {
+              "description": "the groups the document states and the Lean does not prove, in the record's order",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 100
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "login": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$"
+    },
+    "lean_name": {
+      "type": "string",
+      "pattern": "^[^\\s.]+(\\.[^\\s.]+)*$",
+      "maxLength": 300
+    }
+  }
+}

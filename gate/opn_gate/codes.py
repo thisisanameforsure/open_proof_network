@@ -3883,6 +3883,217 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "No gloss or explainer version with that hash exists on the node or target.",
         "Read the version hash from the page or get_node, and approve a version that has merged.",
     ),
+    # --- F35-T7 (D-37 v3.53): groupings, and the source text of the papers they anchor to -------
+    "grouping-absent": (
+        "gate",
+        None,
+        "A grouping signature signs a grouping that is not under its target's groupings/ "
+        "(F35-R10).",
+        "Sign a grouping that is on the record: the signature names it by the SHA-256 that is "
+        "its file name.",
+    ),
+    "grouping-anchor-unresolved": (
+        "gate",
+        None,
+        "A group's anchor names a \\label or a line range that the held source's main file does "
+        "not contain, or anchors by label or lines to a document whose text is not held "
+        "(F35-R9).",
+        "Anchor to a \\label that is in the source's main file, or to a line range inside it "
+        "(lines count from 1); a document cited only (source: null) takes a section and a page.",
+    ),
+    "grouping-group-empty": (
+        "gate",
+        None,
+        "A group has no members and is not marked formalized: false (F35-R9).",
+        "Give the group the nodes or declarations it holds, or set formalized: false when the "
+        "document states the result and the Lean does not prove it.",
+    ),
+    "grouping-invalid": (
+        "gate",
+        None,
+        "A grouping is not a readable grouping/v1 record of the target it sits under, or two of "
+        "its groups or documents share an id (F35-R8).",
+        "Fix the field the message names; get_schema gives grouping/v1.",
+    ),
+    "grouping-member-twice": (
+        "gate",
+        None,
+        "A node or declaration is in two groups neither of which is the other's ancestor; a "
+        "module prefix counts as every declaration under it (F35-R9).",
+        "Keep each node and declaration in one group, or make one of the two groups the "
+        "other's parent.",
+    ),
+    "grouping-member-unknown": (
+        "gate",
+        None,
+        "A member does not resolve: a node the target does not have, an import with no "
+        "declaration index, a declaration that index does not list, or a module prefix matching "
+        "no module of it (F35-R9).",
+        "Name nodes by their id and declarations by their full Lean name as "
+        "targets/<id>/imports/<name>/declarations.json lists them.",
+    ),
+    "grouping-parent-cycle": (
+        "gate",
+        None,
+        "The parents of a group lead back to the group itself (F35-R9).",
+        "Make the groups a forest: follow parent from any group and reach a group with parent "
+        "null.",
+    ),
+    "grouping-parent-unknown": (
+        "gate",
+        None,
+        "A group names a parent that is not a group of the same record (F35-R9).",
+        "Set parent to the id of another group of the record, or to null.",
+    ),
+    "grouping-quote-forbidden": (
+        "gate",
+        None,
+        "A group quotes a document whose text may not be quoted: it is cited only (source: "
+        "null), or held under no listed licence and no recorded permission (F35-R9, R11).",
+        "Drop the quote and anchor by section and page; or have a curator hold the source "
+        "under its licence or the author's recorded permission, and name it in the document's "
+        "source.",
+    ),
+    "grouping-quote-unresolved": (
+        "gate",
+        None,
+        "A quoted phrase is not in the held source at its anchor: within the anchor's lines "
+        "when it names lines, anywhere in the main file otherwise (F35-R9).",
+        "Copy the phrase from the source's main file exactly; runs of white space are compared "
+        "as one space.",
+    ),
+    "grouping-reference-unknown": (
+        "gate",
+        None,
+        "An anchor names a document, or a difference names a group, that the record does not "
+        "list (F35-R9).",
+        "Use the id of an entry of the record's own documents or groups.",
+    ),
+    "grouping-source-unknown": (
+        "gate",
+        None,
+        "A document names a source that is not held on the target (targets/<id>/sources/"
+        "<sha256>/source.yaml) (F35-R9, R11).",
+        "Name the sha256 of a source a curator has added, or set the document's source to null "
+        "and anchor by section and page.",
+    ),
+    "grouping-superseded": (
+        "gate",
+        None,
+        "A grouping supersedes one that another grouping already supersedes (F35-R9).",
+        "Supersede the newer record the message names, or file the grouping with supersedes: "
+        "null: any number of groupings of a target coexist.",
+    ),
+    "grouping-supersedes-unknown": (
+        "gate",
+        None,
+        "A grouping supersedes something that is not a grouping on the record of its target "
+        "(F35-R9).",
+        "Set supersedes to the SHA-256 file name of a merged grouping of the same target, or to "
+        "null.",
+    ),
+    "grouping-too-large": (
+        "gate",
+        None,
+        "A grouping is over the size cap of 256 KiB (F35 section 6).",
+        "Shorten the summaries, or split the reading into two groupings.",
+    ),
+    "source-archive-unsafe": (
+        "gate",
+        None,
+        "source fetch-arxiv will not unpack the e-print: it is not gzip data, its stream is "
+        "damaged, or a member is a link, a device, or names a path outside the directory "
+        "(F35-R14).",
+        "Nothing was written. Check the identifier and version; if the e-print really is so "
+        "packed, cite the document by URL (source: null) instead of holding its text.",
+    ),
+    "source-exists": (
+        "gate",
+        None,
+        "source fetch-arxiv found the e-print already held under its hash; a source is "
+        "immutable (F35-R11).",
+        "Nothing to do: name the existing sha256 in the grouping's document.",
+    ),
+    "source-fetch-failed": (
+        "gate",
+        None,
+        "source fetch-arxiv could not download the e-print or its listing.",
+        "Check the identifier and the network, then run the command again; nothing was written.",
+    ),
+    "source-file-kind": (
+        "gate",
+        None,
+        "A source directory holds a file that is not a text kind (.tex, .bbl, .bib, .sty, "
+        ".cls, .txt), or a link (F35-R11).",
+        "Remove the file; figures and compiled output are not held.",
+    ),
+    "source-hash": (
+        "gate",
+        None,
+        "A source directory is not named for its record's sha256, or its single supplied file "
+        "does not hash to it (F35-R11).",
+        "Name the directory for the SHA-256 of the archive or file as received, and hold the "
+        "file byte for byte.",
+    ),
+    "source-invalid": (
+        "gate",
+        None,
+        "A source record is not a readable source/v1 record of its target: an arXiv source "
+        "without its version or listing, a supplied one with a version, a curator other than "
+        "the pull request's author, or a main file that is not a .tex file of the directory "
+        "(F35-R11).",
+        "Fix the field the message names; get_schema gives source/v1.",
+    ),
+    "source-listing-unread": (
+        "gate",
+        None,
+        "source fetch-arxiv could not read the paper's title or authors from its arXiv listing.",
+        "State them with --title and --author (repeatable), and run the command again.",
+    ),
+    "source-main-ambiguous": (
+        "gate",
+        None,
+        "source fetch-arxiv could not tell which .tex file is the top-level one: none or "
+        "several carry a \\documentclass, or --main names a file the e-print does not have "
+        "(F35-R14).",
+        "Name it with --main, from the files the message lists.",
+    ),
+    "source-no-latex": (
+        "gate",
+        None,
+        "The arXiv e-print carries no LaTeX source: it is a PDF, or holds no .tex file (F35-R14).",
+        "The text cannot be held. Cite the document by URL in the grouping (source: null) and "
+        "anchor by section and page.",
+    ),
+    "source-not-whole": (
+        "gate",
+        None,
+        "A pull request adds a file under a source directory without that directory's "
+        "source.yaml: a source arrives whole and is never added to afterwards (F35-R11).",
+        "Add the record and every file in one pull request; a changed text is a new source "
+        "under its own hash.",
+    ),
+    "source-too-large": (
+        "gate",
+        None,
+        "A source, or the e-print it comes from, is over the size caps (2 MiB and 200 files of "
+        "text held; 16 MiB as downloaded or decompressed).",
+        "Hold a smaller text, or cite the document by URL (source: null).",
+    ),
+    "source-unlicensed": (
+        "gate",
+        None,
+        "A paper's text is offered under no licence on the allowlist and with no recorded "
+        "permission from its rights holder (F35-R11; intake's rule for statements, F11-Q24).",
+        "Record the author's written permission in the source record, or do not hold the "
+        "text: cite the document by URL (source: null) and anchor by section and page.",
+    ),
+    "source-version-missing": (
+        "gate",
+        None,
+        "source fetch-arxiv was given an arXiv identifier without its version (F35-R14).",
+        "Name the version: 2505.00727v2, never 2505.00727.",
+    ),
 }
 
 CATALOG: dict[str, Code] = {code: Code(*row) for code, row in _ROWS.items()}

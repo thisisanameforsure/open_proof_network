@@ -70,6 +70,7 @@ from opn_gate import (
     sections,
     signed,
     signer,
+    source_fetch,
     steward,
     toolchain,
     writeup,
@@ -682,6 +683,7 @@ def _add_intake_parsers(  # noqa: PLR0915 — one statement per flag
 
     _add_steward_parsers(sub)
     _add_review_parsers(sub)
+    _add_source_parsers(sub)
 
     ev = sub.add_parser("evidence", help="record a root's catalog evidence (F14-R3, R4)")
     ev_acts = ev.add_subparsers(dest="action", required=True)
@@ -694,6 +696,35 @@ def _add_intake_parsers(  # noqa: PLR0915 — one statement per flag
     ev_add.add_argument("--author", required=True, help="the curator recording it")
     ev_add.add_argument("--date", help="UTC timestamp of the act (default: now)")
     ev_add.add_argument("--branch", help="also commit what was written on this branch")
+
+
+def _add_source_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """F35-R14 (D-37 v3.53): stage a paper's source text for a curator's pull request."""
+    top = sub.add_parser("source", help="a paper's source text held beside a target (F35-R11)")
+    acts = top.add_subparsers(dest="action", required=True)
+    fetch = acts.add_parser(
+        "fetch-arxiv",
+        help="download one version's e-print source and stage sources/<sha256>/ (F35-R14)",
+    )
+    fetch.add_argument("identifier", help="the arXiv identifier with its version: 2505.00727v2")
+    fetch.add_argument("--graph", required=True, type=Path)
+    fetch.add_argument("--target", required=True, help="the target the source is held under")
+    fetch.add_argument("--curator", required=True, help="the curator's login, for the record")
+    fetch.add_argument(
+        "--licence",
+        help="the licence the text is under, stated by the curator; default: the listing's own",
+    )
+    fetch.add_argument(
+        "--permission",
+        type=Path,
+        help="a YAML file holding the rights holder's grant (grantor, date, licence, scope, kept)",
+    )
+    fetch.add_argument("--main", help="the top-level .tex file, when the archive does not say")
+    fetch.add_argument("--title", help="the paper's title; default: the listing's")
+    fetch.add_argument(
+        "--author", action="append", help="an author, repeatable; default: the listing's"
+    )
+    fetch.add_argument("--date", help="UTC timestamp of the act (default: now)")
 
 
 SECTIONS_HELP = (
@@ -1031,6 +1062,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "qa": run_qa,
         "fidelity": run_fidelity,
         "evidence": run_evidence,
+        "source": run_source,
         "steward": run_steward,
         "explainer": run_explainer,
         "gloss": run_gloss,
@@ -3248,6 +3280,61 @@ def run_evidence(args: argparse.Namespace, settings: config.Settings) -> int:
         "written": [p.resolve().relative_to(root).as_posix() for p in written],
     }
     return _emit_curator(doc, graph, args.branch, f"evidence: {args.target_id} {args.key}")
+
+
+def run_source(args: argparse.Namespace, settings: config.Settings) -> int:
+    """F35-R14: ``source fetch-arxiv <id>v<n>`` — download that version's e-print source, read
+    the archive as untrusted data, and stage ``targets/<id>/sources/<sha256>/`` with its record
+    for the curator's pull request. A refusal names its code and writes nothing; TeX is never
+    run."""
+    del settings  # nothing configurable: the listing and the archive are the inputs
+    graph = _intake_graph(args)
+    directory = intake.target_dir(graph, args.target)
+    if not directory.is_dir():
+        msg = f"target {args.target!r} is not in {graph}; a source is held under a target"
+        raise CliError(msg)
+    permission: dict[str, Any] | None = None
+    if args.permission is not None:
+        loaded = yaml.safe_load(_read_flag_file(args.permission, "--permission"))
+        if not isinstance(loaded, dict):
+            msg = f"--permission {args.permission} must hold one grant (a YAML mapping)"
+            raise CliError(msg)
+        permission = loaded
+    try:
+        got = source_fetch.fetch_arxiv(
+            directory,
+            args.identifier,
+            target_id=args.target,
+            curator=args.curator,
+            date=_intake_date(args),
+            licence=args.licence,
+            permission=permission,
+            main=args.main,
+            title=args.title,
+            authors=args.author,
+            get=source_fetch.http_get,
+        )
+    except source_fetch.SourceError as exc:
+        doc = {"ok": False, "code": exc.code, "refused": str(exc)}
+        sys.stdout.write(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+        sys.stderr.write(f"opn-gate: refused: {exc}\n")
+        return EXIT_FAIL
+    root = graph.resolve()
+    written = sorted(
+        p.resolve().relative_to(root).as_posix() for p in got.directory.rglob("*") if p.is_file()
+    )
+    out: dict[str, Any] = {
+        "ok": True,
+        "target": args.target,
+        "sha256": got.record["sha256"],
+        "version": got.record["version"],
+        "licence": got.record["licence"],
+        "main": got.record["main"],
+        "written": written,
+        "skipped": got.skipped,
+    }
+    sys.stdout.write(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
+    return EXIT_PASS
 
 
 def run_fidelity(args: argparse.Namespace, settings: config.Settings) -> int:
