@@ -39,6 +39,9 @@ META_SCHEMA_PROVED = "meta/v5"
 META_SCHEMA_LEMMAS = "meta/v6"
 #: F07-T78 (R22): the version that can say which own hole a later route's hole restated.
 META_SCHEMA_RESTATED = "meta/v7"
+#: D-38 v3.53 (F35-R6, T6): a node that lists the imported developments its proof may name,
+#: from v8. Written at intake by a curator (``intake.import_proof``).
+META_SCHEMA_IMPORTS = "meta/v8"
 NODE_STATUS_SCHEMA = "node-status/v1"
 RELATION_FILE = "Relation.lean"
 RELATION_DECL = "relation"
@@ -207,6 +210,8 @@ def meta_for(proposal: Proposal, statement_hash: str) -> dict[str, Any]:
         schema = META_SCHEMA_SUPERSEDES
     if "proved_binders" in proposal.extra_meta:
         schema = META_SCHEMA_PROVED
+    if "imports" in proposal.extra_meta:
+        schema = META_SCHEMA_IMPORTS
     doc: dict[str, Any] = {
         "schema": schema,
         "id": proposal.node_id,

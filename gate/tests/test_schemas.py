@@ -105,6 +105,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "intent-test/v1",
         "ledger/v1",
         "ledger/v2",  # F25-T1 (automation)
+        "ledger/v3",  # F35-T6 (D-38 v3.53): the imported block on a proof that names an import
         "literature/v1",
         "literature/v2",  # F08-T43 (D-25 v3.45): disputes
         "meta/v1",

@@ -53,6 +53,9 @@ SCHEMA = "target/v3"  # v3 (F25-R4): classification
 #: v4 (F35-R7, D-6 v3.53) adds ``origin``; only ``intake import-proof`` writes it.
 READABLE_SCHEMAS: tuple[str, ...] = ("target/v1", "target/v2", "target/v3", "target/v4")
 TARGET_FILE = "target.yaml"
+#: F35-R7 (D-6 v3.53): the one value ``origin`` takes, and the version that can hold it.
+ORIGIN_IMPORTED = "imported"
+IMPORTED_SCHEMA = "target/v4"
 TARGET_STATUS_SCHEMA = "target-status/v2"
 GATE_SPEC_SCHEMA = "gate-spec/v1"
 LICENCE_NONE = "none-stated"
@@ -168,6 +171,12 @@ def write_doc(target_directory: Path, doc: dict[str, Any]) -> Path:
 def is_calibration(doc: dict[str, Any] | None) -> bool:
     """F15-R13, Q9: whether the record marks a calibration target; absent reads as false."""
     return bool(doc.get("calibration", False)) if doc is not None else False
+
+
+def is_imported(doc: dict[str, Any] | None) -> bool:
+    """F35-R7 (D-6 v3.53): whether the record marks a target whose proof entered with its
+    authors' Lean (``origin: imported``, ``target/v4``); absent reads as false."""
+    return doc is not None and doc.get("origin") == ORIGIN_IMPORTED
 
 
 def classification(doc: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -349,6 +358,33 @@ def check_calibration(doc: dict[str, Any]) -> None:
         raise IntakeError(msg)
 
 
+def check_origin(doc: dict[str, Any]) -> None:
+    """F35-R7 (D-6 v3.53): an imported target is a proof that already exists, taken in on the
+    formalization track. The mark on an open-track record is refused as ``calibration`` is
+    there (``check_calibration``), and for the same reason: it would exempt an open problem
+    from the steward rule (``steward_exempt``)."""
+    if is_imported(doc) and str(doc.get("track")) != FORMALIZATION_TRACK:
+        msg = (
+            "origin: imported is for a result whose proof exists in Lean elsewhere, taken in "
+            "on the formalization track (D-6 v3.53, D-38); an open-track target is never "
+            "imported"
+        )
+        raise IntakeError(msg)
+
+
+def steward_exempt(doc: dict[str, Any]) -> bool:
+    """Whether the steward rule (D-32 v3.17) leaves this target alone: the one place the
+    exemption is decided, read by ``claimability`` and so by the products and by activation.
+
+    The rule binds the open track only (D-6 v3.17): the formalization track, where on-ramp and
+    calibration targets sit, exercises the protocol and not the mathematics. An imported target
+    is exempt by its own mark as well (D-6 v3.53: "exempt from the steward rule at intake,
+    since the understanding the rule protects is what the import is for"), so the exemption
+    does not rest on which track a record happens to state; intake refuses the mark anywhere
+    but the formalization track (``check_origin``)."""
+    return str(doc.get("track")) != OPEN_TRACK or is_imported(doc)
+
+
 def check(doc: dict[str, Any], root_dir: Path, *, repo_url: str | None = None) -> None:
     """Every refusal R2 names, in the order a curator would hit them."""
     check_artifacts(doc)
@@ -356,6 +392,7 @@ def check(doc: dict[str, Any], root_dir: Path, *, repo_url: str | None = None) -
     check_quotation(doc)
     check_proposal(doc, repo_url=repo_url)
     check_calibration(doc)
+    check_origin(doc)
     problems = check_classification(doc)
     if problems:
         raise IntakeError("; ".join(p.message for p in problems))
@@ -407,7 +444,7 @@ def claimability(  # noqa: PLR0913 — one argument per input the rule reads
     reasons.extend(root_reasons(root_status))
     if drifted:
         reasons.append("upstream-drift")
-    if steward_rule and str(doc.get("track")) == OPEN_TRACK and not stewards:
+    if steward_rule and not steward_exempt(doc) and not stewards:
         reasons.append(NO_STEWARD)
     return not reasons, tuple(reasons)
 
@@ -470,17 +507,26 @@ def status_doc(
 
 
 def spec_for(
-    template: dict[str, Any], *, target_id: str, mathlib_sha: str | None
+    template: dict[str, Any],
+    *,
+    target_id: str,
+    mathlib_sha: str | None,
+    memory_mib: int | None = None,
 ) -> dict[str, Any]:
     """R2: the new target's ``gate-spec.json`` — the template's, with its own id and Mathlib pin.
 
     The rest is taken rather than invented: the axiom allowlist, the hazard checkers and the
     step-3 caps are properties of the *gate* the graph pins (D-35), and a target that quietly
-    ran under a different allowlist would be a second trust base.
+    ran under a different allowlist would be a second trust base. ``memory_mib`` is the one
+    cap a curator may state, visibly, in the target's own spec (F35-Q10).
     """
     spec = dict(template)
     spec["graph_id"] = target_id
     spec["mathlib_sha"] = mathlib_sha
+    if memory_mib is not None:
+        # F35-Q10 (D-4 v3.53): a target whose proofs load a large import states its own step-3
+        # memory; the rest of the caps, and every other target's, are the template's.
+        spec["step3_caps"] = {**spec["step3_caps"], "memory_mib": memory_mib}
     return schemas.validate(spec, GATE_SPEC_SCHEMA)
 
 
@@ -496,6 +542,7 @@ def new(  # noqa: PLR0913 — one argument per input the target is built from
     author: str,
     date: str,
     repo_url: str | None = None,
+    memory_mib: int | None = None,
 ) -> Intake:
     """R2: take the target in, or leave the graph exactly as it was.
 
@@ -517,7 +564,9 @@ def new(  # noqa: PLR0913 — one argument per input the target is built from
         raise IntakeError(msg)
     check(doc, root_dir, repo_url=repo_url)
     mathlib_sha = doc["library_coverage"]["mathlib_sha"]
-    spec = spec_for(spec_template, target_id=target_id, mathlib_sha=mathlib_sha)
+    spec = spec_for(
+        spec_template, target_id=target_id, mathlib_sha=mathlib_sha, memory_mib=memory_mib
+    )
     root_id = root_dir.name
     curator_author = str(doc["provenance"]["author"])
 
@@ -714,6 +763,7 @@ LICENCE_ALLOWLIST: frozenset[str] = frozenset({"Apache-2.0", "MIT", "CC-BY-4.0",
 REPO_DENYLIST: frozenset[str] = frozenset({"lean-genius"})
 FC_SOURCE_KIND = "formal-conjectures"
 OPEN_TRACK = "open"
+FORMALIZATION_TRACK = "formalization"
 NOTICES_FILE = "THIRD_PARTY_NOTICES.md"
 #: The leading comment of an upstream file, up to and including its copyright line.
 _HEADER_BLOCK = "-/"
@@ -1026,19 +1076,24 @@ def import_fc(  # noqa: PLR0913 — one argument per fact the import records
     )
 
 
-def _stage_root(
+def _stage_root(  # noqa: PLR0913 — one argument per fact the root is built from
     graph_root: Path,
     target_id: str,
     *,
     statement: str,
     witness: str,
     acknowledged_hazards: list[dict[str, Any]] | None = None,
+    node_id: str | None = None,
+    imports: Sequence[str] = (),
 ) -> Path:
     """The root node directory an import scaffolds, built outside the graph so a refusal in
     ``new`` leaves nothing behind (C7). Its id is the target's, which is what a single-node
     imported target wants: there is one statement and it is the target. The curator's step-6
     acknowledgements (F02-R4; F14-T18) go into its META, validated as META is, so an intended
-    literal or total division is admitted on the record the curator wrote."""
+    literal or total division is admitted on the record the curator wrote.
+
+    F35-R7: ``intake import-proof`` may name the root otherwise (``node_id``) and lists the
+    imported developments its proof may name (``imports``, ``meta/v8``)."""
     from opn_gate import scaffold  # noqa: PLC0415 — only the import path builds a node
 
     staging = graph_root.parent / f".opn-import-{target_id}"
@@ -1047,8 +1102,10 @@ def _stage_root(
     extra: dict[str, Any] = (
         {"acknowledged_hazards": list(acknowledged_hazards)} if acknowledged_hazards else {}
     )
+    if imports:
+        extra["imports"] = list(imports)
     proposal = scaffold.Proposal(
-        node_id=target_id,
+        node_id=node_id or target_id,
         target_id=target_id,
         statement=statement,
         witness=witness,
@@ -1063,4 +1120,565 @@ def _stage_root(
             msg = f"acknowledged_hazards: {exc}"
             raise IntakeError(msg) from exc
     scaffold.write(staging, proposal)
-    return staging / target_id
+    return staging / proposal.node_id
+
+
+# --- intake import-proof (F35-R7; D-6, D-38 v3.53) ---------------------------------------------
+#
+# A problem whose proof already exists in Lean enters as a formalization-track target marked
+# ``origin: imported``. Five kinds of pull request put it on the record, in the modes that
+# exist, one target and one act each (``import_plan``): the intake creates the target and its
+# root; the import (mode ``import``) vendors the authors' Lean under it; the import build
+# attests it; each further node is a proposal; each proof names a theorem of the import.
+# The intake is first because a target directory with no ``gate-spec.json`` is one the
+# products cannot load and the import build cannot pin (F35-T6's log).
+
+IMPORT_RECORD_FILE = "import.yaml"
+IMPORT_RECORD_SCHEMA = "import/v1"
+DECLARATIONS_FILE = "declarations.json"
+DECLARATIONS_SCHEMA = "declarations/v1"
+IMPORTS_DIR = "imports"
+PROOF_FILE = "Proof.lean"
+
+
+@dataclass(frozen=True)
+class NodeSpec:
+    """A further node of an imported target, as the curator names it on the command line: its
+    statement, its witness, and its relation to the root (D-30). ``relation_proof`` is the
+    text of its ``Relation.lean``, which a label above ``related`` needs."""
+
+    node_id: str
+    statement: str
+    witness: str
+    relation: str = "related"
+    relation_proof: str | None = None
+    acknowledged_hazards: tuple[dict[str, Any], ...] = ()
+
+
+@dataclass(frozen=True)
+class StagedNode:
+    """A further node staged beside the graph: admitted against the intake's tree, and held
+    out of it, because an intake adds exactly one node (F11-R2) and a new node is a proposal."""
+
+    node_id: str
+    relation: str
+    directory: Path
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"node": self.node_id, "relation": self.relation, "staged": str(self.directory)}
+
+
+@dataclass(frozen=True)
+class ImportedIntake:
+    intake: Intake
+    imports: tuple[str, ...]
+    nodes: tuple[StagedNode, ...]
+    plan: tuple[dict[str, Any], ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            **self.intake.as_dict(),
+            "origin": ORIGIN_IMPORTED,
+            "imports": list(self.imports),
+            "nodes": [n.as_dict() for n in self.nodes],
+            "pull_requests": list(self.plan),
+        }
+
+
+def imported_record(base: dict[str, Any], *, target_id: str) -> dict[str, Any]:
+    """R7: the curator's record as ``intake import-proof`` writes it: ``target/v4``, marked
+    ``origin: imported``. The track is the curator's to state and is refused, never rewritten,
+    when it is not ``formalization`` (``check_origin``): an open problem is not imported."""
+    doc = dict(base)
+    doc["schema"] = IMPORTED_SCHEMA
+    doc["origin"] = ORIGIN_IMPORTED
+    if str(doc.get("id")) != target_id:
+        msg = f"the record is for target {doc.get('id')!r}, not {target_id!r}"
+        raise IntakeError(msg)
+    check_origin(doc)
+    try:
+        return schemas.validate(doc, IMPORTED_SCHEMA)
+    except schemas.SchemaError as exc:
+        raise IntakeError(str(exc)) from exc
+
+
+def read_import(directory: Path, *, target_id: str) -> dict[str, Any]:
+    """The record of the import staged at ``directory`` (``<name>/import.yaml`` beside
+    ``<name>/src/``), held to everything the import pull request will be held to that can be
+    read from bytes: the schema, the target and name it states, each file's kind and source,
+    the licences, the tree's hash (``imports.check_tree``). An intake that names an import
+    which could not merge would create a target whose root can never be proved."""
+    from opn_gate import imports as importsmod  # noqa: PLC0415 — imports reads this module
+
+    record_path = directory / IMPORT_RECORD_FILE
+    if not record_path.is_file():
+        msg = (
+            f"no import is staged at {directory}: {record_path.name} is not there. "
+            "`intake import-proof --import` names the directory that holds an import's "
+            "import.yaml and src/ (D-38, F35-R1), as its own pull request will add them under "
+            f"targets/{target_id}/{IMPORTS_DIR}/<name>/"
+        )
+        raise IntakeError(msg)
+    try:
+        record = schemas.load_yaml(record_path, IMPORT_RECORD_SCHEMA)
+    except schemas.SchemaError as exc:
+        raise IntakeError(f"{record_path}: {exc}") from exc
+    if str(record["target"]) != target_id:
+        msg = (
+            f"{record_path} is an import of target {record['target']!r}, not {target_id!r} "
+            "(its `target` field)"
+        )
+        raise IntakeError(msg)
+    if str(record["name"]) != directory.name:
+        msg = (
+            f"{record_path} names the import {record['name']!r} and sits in a directory named "
+            f"{directory.name!r}; an import is in the directory of its name (F35-R1)"
+        )
+        raise IntakeError(msg)
+    rel_dir = f"targets/{target_id}/{IMPORTS_DIR}/{record['name']}"
+    problems = importsmod.check_tree(directory, rel_dir, record)
+    if problems:
+        said = "; ".join(f"{p.code}: {p.message}" for p in problems[:3])
+        raise IntakeError(f"the import staged at {directory} would be refused: {said}")
+    return record
+
+
+def check_node_specs(root_id: str, nodes: Sequence[NodeSpec]) -> None:
+    """The refusals of the further nodes that need no file written: ids, and a relation."""
+    from opn_gate import scaffold  # noqa: PLC0415 — only this path builds nodes
+
+    seen = {root_id}
+    for spec in nodes:
+        if spec.node_id in seen:
+            msg = f"node {spec.node_id!r} is named twice, or is the root; each node has one id"
+            raise IntakeError(msg)
+        seen.add(spec.node_id)
+        if spec.relation not in scaffold.RELATION_LABELS:
+            msg = (
+                f"node {spec.node_id!r}: its relation to the root is one of "
+                f"{', '.join(scaffold.RELATION_LABELS)} (D-30), not {spec.relation!r}"
+            )
+            raise IntakeError(msg)
+
+
+def import_plan(
+    target_id: str,
+    *,
+    root_id: str,
+    imports: Sequence[tuple[str, Path, dict[str, Any]]],
+    nodes: Sequence[StagedNode],
+    written: Sequence[str],
+) -> tuple[dict[str, Any], ...]:
+    """The pull requests that put an imported target on the record, in the order they merge.
+    Each is one target and one mode (D-2, D-3); none carries another's files."""
+    base = f"targets/{target_id}"
+    plan: list[dict[str, Any]] = [
+        {
+            "order": 1,
+            "pull_request": "intake",
+            "mode": "intake",
+            "adds": list(written),
+            "note": "creates the target and its root; merged first, because the import build "
+            "reads the target's gate-spec.json for its pin",
+        }
+    ]
+    for name, directory, _record in imports:
+        plan.append(
+            {
+                "order": len(plan) + 1,
+                "pull_request": f"import {name}",
+                "mode": "import",
+                "adds": [f"{base}/{IMPORTS_DIR}/{name}/"],
+                "from": str(directory),
+                "note": "the record and src/ alone, by a listed curator (F35-R2); a paper's "
+                "source text is a pull request of its own in mode `source` "
+                "(`opn-gate source fetch-arxiv`), at any point after the intake",
+            }
+        )
+    for name, _directory, _record in imports:
+        plan.append(
+            {
+                "order": len(plan) + 1,
+                "pull_request": f"import build {name}",
+                "mode": "import-build (the gate owner's job, not a pull request of yours)",
+                "adds": [
+                    f"{base}/{IMPORTS_DIR}/{name}/attestation.json",
+                    f"{base}/{IMPORTS_DIR}/{name}/{DECLARATIONS_FILE}",
+                ],
+                "command": f"opn-gate import-build --graph . --target {target_id} "
+                f"--name {name} --sandbox",
+                "note": "builds, replays and attests the import at the target's pin and "
+                "publishes its oleans (F35-R4); no proof passes before it",
+            }
+        )
+    for node in nodes:
+        plan.append(
+            {
+                "order": len(plan) + 1,
+                "pull_request": f"node {node.node_id}",
+                "mode": "proposal",
+                "adds": [f"{base}/nodes/{node.node_id}/"],
+                "from": str(node.directory),
+                "note": f"a whole node directory, relation to the root: {node.relation} (D-30)",
+            }
+        )
+    entries = sorted({str(t) for _n, _d, record in imports for t in record["entry_theorems"]})
+    for node_id in (root_id, *(n.node_id for n in nodes)):
+        plan.append(
+            {
+                "order": len(plan) + 1,
+                "pull_request": f"proof {node_id}",
+                "mode": "proof",
+                "adds": [f"{base}/nodes/{node_id}/{PROOF_FILE}"],
+                "command": f"opn-gate intake import-proof-file {target_id} --graph . "
+                f"--node {node_id} --theorem <one of: {', '.join(entries)}>",
+                "note": "an ordinary proof submission, gated at steps 1 to 8 with the import's "
+                "oleans held to its attestation (F35-R6); a proof that settles the root waits "
+                "for the statement's review as any target's does (D-4 step 9)",
+            }
+        )
+    return tuple(plan)
+
+
+def import_proof(  # noqa: PLR0912, PLR0913, PLR0915 — one refusal per branch, one input each
+    graph_root: Path,
+    target_id: str,
+    *,
+    doc: dict[str, Any],
+    statement: str,
+    witness: str,
+    import_dirs: Sequence[Path],
+    spec_template: dict[str, Any],
+    checker: Checker,
+    author: str,
+    date: str,
+    root_id: str | None = None,
+    defs_dir: Path | None = None,
+    acknowledged_hazards: list[dict[str, Any]] | None = None,
+    nodes: Sequence[NodeSpec] = (),
+    memory_mib: int | None = None,
+    repo_url: str | None = None,
+    staging: Path | None = None,
+) -> ImportedIntake:
+    """R7: stage the intake of a target whose proof exists in Lean elsewhere, or leave the
+    graph as it was.
+
+    The intake itself is ``new``'s, unchanged: the record, the gate-spec, the root, ``defs/``,
+    the certificates and the listing. What this adds before it: the record is marked
+    ``origin: imported`` on the formalization track; every import named is read where it is
+    staged and held to what its own pull request will be held to (``read_import``); the root's
+    ``META.yaml`` lists them (``meta/v8``). And after it: each further node is scaffolded as a
+    variant with its relation to the root, listing the same imports, admitted through the same
+    seam against the intake's tree, and then moved out to ``staging``, since an intake adds one
+    node and each further one is a proposal of its own.
+    """
+    from opn_gate import scaffold  # noqa: PLC0415 — only this path builds nodes
+
+    record = imported_record(doc, target_id=target_id)
+    if not import_dirs:
+        msg = "an imported target names at least one import (`--import <directory>`; D-38)"
+        raise IntakeError(msg)
+    read: list[tuple[str, Path, dict[str, Any]]] = []
+    for directory in import_dirs:
+        found = read_import(directory, target_id=target_id)
+        if any(name == found["name"] for name, _d, _r in read):
+            msg = f"the import {found['name']!r} is named twice"
+            raise IntakeError(msg)
+        read.append((str(found["name"]), directory, found))
+    names = [name for name, _d, _r in read]
+    root = root_id or target_id
+    check_node_specs(root, nodes)
+    if memory_mib is not None and memory_mib <= 0:
+        msg = f"--memory-mib is a positive number of MiB, not {memory_mib}"
+        raise IntakeError(msg)
+    proposals: list[tuple[NodeSpec, scaffold.Proposal]] = []
+    for spec in nodes:
+        extra: dict[str, Any] = {"imports": list(names)}
+        if spec.acknowledged_hazards:
+            extra["acknowledged_hazards"] = [dict(h) for h in spec.acknowledged_hazards]
+        proposal = scaffold.Proposal(
+            node_id=spec.node_id,
+            target_id=target_id,
+            statement=spec.statement,
+            witness=spec.witness,
+            author=author,
+            origin="variant",
+            relation=spec.relation,
+            relation_proof=spec.relation_proof,
+            date=date,
+            extra_meta=extra,
+        )
+        try:
+            scaffold.validate(proposal)
+            meta = scaffold.meta_for(proposal, "0" * 64)
+            schemas.validate(meta, str(meta["schema"]))
+        except (scaffold.ScaffoldError, schemas.SchemaError) as exc:
+            raise IntakeError(f"node {spec.node_id!r}: {exc}") from exc
+        proposals.append((spec, proposal))
+    held = staging if staging is not None else graph_root.parent / f".opn-import-proof-{target_id}"
+    clash = [s.node_id for s, _p in proposals if (held / "nodes" / s.node_id).exists()]
+    if clash:
+        msg = (
+            f"{held / 'nodes'} already holds {', '.join(clash)}; remove what an earlier run "
+            "staged, or name another directory"
+        )
+        raise IntakeError(msg)
+
+    staged_root = _stage_root(
+        graph_root,
+        target_id,
+        statement=statement,
+        witness=witness,
+        acknowledged_hazards=acknowledged_hazards,
+        node_id=root,
+        imports=names,
+    )
+    result = new(
+        graph_root,
+        target_id,
+        doc=record,
+        root_dir=staged_root,
+        defs_dir=defs_dir,
+        spec_template=spec_template,
+        checker=checker,
+        author=author,
+        date=date,
+        repo_url=repo_url,
+        memory_mib=memory_mib,
+    )
+    destination = target_dir(graph_root, target_id)
+    nodes_dir = destination / "nodes"
+    staged: list[StagedNode] = []
+    try:
+        for spec, proposal in proposals:
+            try:
+                node_dir = scaffold.write(nodes_dir, proposal)
+            except scaffold.ScaffoldError as exc:
+                raise IntakeError(f"node {spec.node_id!r}: {exc}") from exc
+            verdict = checker(node_dir, spec.node_id)
+            if not verdict.ok:
+                msg = f"admission refused node {spec.node_id!r}: {verdict.detail}"
+                raise IntakeError(msg)
+            out = held / "nodes" / spec.node_id
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(node_dir), str(out))
+            staged.append(StagedNode(spec.node_id, spec.relation, out))
+    except Exception:
+        shutil.rmtree(destination, ignore_errors=True)
+        for node in staged:
+            shutil.rmtree(node.directory, ignore_errors=True)
+        for emptied in (held / "nodes", held):
+            if emptied.is_dir() and not any(emptied.iterdir()):
+                emptied.rmdir()
+        raise
+    plan = import_plan(target_id, root_id=root, imports=read, nodes=staged, written=result.written)
+    log.info("intake: %s staged as an imported target naming %s", target_id, ", ".join(names))
+    return ImportedIntake(result, tuple(names), tuple(staged), plan)
+
+
+# --- intake import-proof-file -------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ProofFile:
+    target_id: str
+    node_id: str
+    path: str
+    theorem: str
+    term: str
+    modules: tuple[str, ...]
+    text: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "target": self.target_id,
+            "node": self.node_id,
+            "written": [self.path],
+            "theorem": self.theorem,
+            "term": self.term,
+            "imports": list(self.modules),
+        }
+
+
+def _declared_module(import_dir: Path, theorem: str) -> str | None:
+    """The module that declares ``theorem``, from the import's declaration index (the import
+    build's product, F35-R5); ``None`` when the index is not there or does not list it."""
+    path = import_dir / DECLARATIONS_FILE
+    if not path.is_file():
+        return None
+    try:
+        index = schemas.load_json(path, DECLARATIONS_SCHEMA)
+    except schemas.SchemaError as exc:
+        raise IntakeError(f"{path} does not read: {exc}") from exc
+    for row in index["declarations"]:
+        if row["name"] == theorem:
+            return str(row["module"])
+    return None
+
+
+def proof_file_text(statement: Any, *, modules: Sequence[str], term: str) -> str:
+    """A node's ``Proof.lean`` as step 2 takes it (F35-R6, D-4 v3.53): the statement's own
+    text with one ``import`` line per module directly after its last import, and the ``sorry``
+    body replaced by ``term``. ``statement`` is a ``layout.Statement``."""
+    from opn_gate import layout  # noqa: PLC0415 — beside its one use here
+
+    prefix = str(statement.prefix)
+    at = layout._imports_end(prefix)
+    lines = "".join(f"import {module}\n" for module in modules)
+    suffix = str(statement.suffix)
+    tail = suffix if suffix.strip() else "\n"
+    text = prefix[:at] + lines + prefix[at:] + " " + term.strip() + tail
+    return text if text.endswith("\n") else text + "\n"
+
+
+def import_proof_file(  # noqa: PLR0912, PLR0913, PLR0915 — one branch per refusal, one flag each
+    graph_root: Path,
+    target_id: str,
+    node_id: str,
+    *,
+    theorem: str,
+    term: str | None = None,
+    modules: Sequence[str] = (),
+) -> ProofFile:
+    """R7: write ``nodes/<node>/Proof.lean`` for a node that lists an import, naming a theorem
+    of it, in the one shape step 2 accepts.
+
+    With no ``term`` the body is the entry theorem's name, and a theorem the import records do
+    not list among their ``entry_theorems`` is refused: those are the declarations whose axioms
+    the import build judged. With a ``term`` the body is that term (an application, a lambda),
+    ``theorem`` only says which module to import, and what the term's constants are is the
+    gate's question at steps 4 and 8. The module comes from the import's declaration index, or
+    from ``modules`` where the curator names them; each must be a module of a listed import.
+    The text written is held to the gate's own step-2 checks before the file exists.
+    """
+    from opn_gate import layout, node_imports, paths  # noqa: PLC0415 — they read this module
+
+    destination = target_dir(graph_root, target_id)
+    node_dir = destination / "nodes" / node_id
+    if not (node_dir / "Statement.lean").is_file():
+        msg = f"target {target_id!r} has no node {node_id!r} in this checkout"
+        raise IntakeError(msg)
+    proof_path = node_dir / PROOF_FILE
+    if proof_path.exists():
+        msg = f"{node_id} already has a {PROOF_FILE}; a merged proof is not rewritten (D-3)"
+        raise IntakeError(msg)
+    listed = node_imports.listed(node_dir)
+    if not listed:
+        msg = (
+            f"{node_id}'s META.yaml lists no import, so its proof may import none (D-4 v3.53); "
+            "the list is written at intake"
+        )
+        raise IntakeError(msg)
+    records: dict[str, dict[str, Any]] = {}
+    for name in listed:
+        directory = destination / IMPORTS_DIR / name
+        try:
+            records[name] = schemas.load_yaml(directory / IMPORT_RECORD_FILE, IMPORT_RECORD_SCHEMA)
+        except (OSError, schemas.SchemaError) as exc:
+            msg = (
+                f"{node_id} lists the import {name!r}, and targets/{target_id}/{IMPORTS_DIR}/"
+                f"{name}/{IMPORT_RECORD_FILE} is not in this checkout or does not read ({exc}); "
+                "the import's pull request merges before a proof names it"
+            )
+            raise IntakeError(msg) from exc
+    entries = {name: [str(t) for t in record["entry_theorems"]] for name, record in records.items()}
+    owners = [name for name, listed_entries in entries.items() if theorem in listed_entries]
+    if not owners and term is None:
+        known = ", ".join(f"{t} ({name})" for name, ts in sorted(entries.items()) for t in ts)
+        msg = (
+            f"{theorem} is not an entry theorem of an import {node_id} lists (those are: "
+            f"{known}); name one of them, or give the proof term with --term"
+        )
+        raise IntakeError(msg)
+    chosen = [str(m) for m in modules]
+    if not chosen:
+        for name in owners or sorted(records):
+            found = _declared_module(destination / IMPORTS_DIR / name, theorem)
+            if found is not None:
+                chosen = [found]
+                break
+    if not chosen:
+        msg = (
+            f"the module that declares {theorem} is not known: no {DECLARATIONS_FILE} of "
+            f"{', '.join(sorted(records))} lists it (the import build writes that file). Run "
+            "this after the import build, or name the module with --module"
+        )
+        raise IntakeError(msg)
+    roots = node_imports.roots_for(node_dir)
+    stray = [m for m in chosen if not layout.under(m, roots)]
+    if stray:
+        msg = (
+            f"{', '.join(stray)}: not a module of an import {node_id} lists (module roots: "
+            f"{', '.join(roots)}); a proof imports modules of its node's imports and no other "
+            "(D-4 v3.53)"
+        )
+        raise IntakeError(msg)
+    statement = layout.parse_statement((node_dir / "Statement.lean").read_text(encoding="utf-8"))
+    if not isinstance(statement, layout.Statement):
+        raise IntakeError(f"{node_id}'s Statement.lean does not parse: {statement.message}")
+    body = term if term is not None else theorem
+    if not body.strip() or layout.mentions_sorry(body):
+        msg = "the proof term is empty or holds a sorry; a proof names a theorem of the import"
+        raise IntakeError(msg)
+    text = proof_file_text(statement, modules=chosen, term=body)
+    problem = paths.check_proof_is_statement(
+        statement, text, node_id=node_id, import_roots=roots
+    ) or node_imports.artifact_problem(node_dir, PROOF_FILE, text)
+    if problem is not None:
+        raise IntakeError(f"the proof file would be refused at step 2: {problem.message}")
+    proof_path.write_text(text, encoding="utf-8")
+    rel = proof_path.resolve().relative_to(graph_root.resolve()).as_posix()
+    return ProofFile(target_id, node_id, rel, theorem, body.strip(), tuple(chosen), text)
+
+
+# --- the notices an import owes (F35-Q14; R3) ---------------------------------------------------
+
+
+def import_notices_entries(target_id: str, record: dict[str, Any]) -> list[str]:
+    """F35-Q14: the notice entries one import record owes, one per source, in the record's
+    order: where the files came from and at which commit, the licence they state or the grant
+    they are held under (who granted, when, under which licence, for what, and where the grant
+    is kept), and the source's own ``notice`` line where the record carries one."""
+    out: list[str] = []
+    for source in record["sources"]:
+        url = str(source["url"])
+        where = f"{github_repo(url)} ({url}) at {source['commit']}"
+        if str(source.get("path") or ""):
+            where += f", {source['path']}"
+        grant = source.get("grant")
+        if source.get("licence") is not None:
+            licence = str(source["licence"])
+        elif isinstance(grant, dict):
+            licence = (
+                f"{grant['licence']}, by grant of {grant['grantor']} on {grant['date']} "
+                f"({grant['scope']}; kept: {grant['kept']})"
+            )
+        else:
+            continue  # neither: the import mode refuses it (import-unlicensed), so it owes none
+        lines = [
+            f"## {target_id}: import {record['name']}, source {source['id']}\n",
+            f"- upstream: {where}",
+            f"- licence: {licence}",
+        ]
+        if source.get("notice"):
+            lines.append(f"- notice: {source['notice']}")
+        out.append("\n".join(lines) + "\n")
+    return out
+
+
+def target_import_notices(target_directory: Path) -> list[str]:
+    """Every notice entry the imports merged under ``target_directory`` owe, by import name. A
+    directory whose record does not read owes none here and is logged: one import's defect
+    never decides whether the graph has products."""
+    base = target_directory / IMPORTS_DIR
+    if not base.is_dir():
+        return []
+    entries: list[str] = []
+    for directory in sorted(p for p in base.iterdir() if p.is_dir()):
+        try:
+            record = schemas.load_yaml(directory / IMPORT_RECORD_FILE, IMPORT_RECORD_SCHEMA)
+        except (OSError, schemas.SchemaError) as exc:
+            log.warning("notices: %s does not read and is left out: %s", directory, exc)
+            continue
+        entries.extend(import_notices_entries(target_directory.name, record))
+    return entries

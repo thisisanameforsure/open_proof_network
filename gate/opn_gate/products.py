@@ -1631,15 +1631,18 @@ def generate(
 
 
 def notices_text(targets: list[TargetGraph]) -> bytes | None:
-    """F14-R12: ``THIRD_PARTY_NOTICES.md`` rendered from every target record's licensed sources,
-    sorted by target id — rebuildable from the graph (D-35) instead of appended by an import whose
-    branch could never merge it (F11-Q26). ``None`` when no statement was copied in, so a graph
-    with no imports gains no file."""
+    """F14-R12: ``THIRD_PARTY_NOTICES.md`` rendered from every target record's licensed sources
+    and (F35-Q14) every merged import record's sources, sorted by target id — rebuildable from
+    the graph (D-35) instead of appended by an import whose branch could never merge it
+    (F11-Q26). ``None`` when nothing was copied in, so a graph with no imports gains no file."""
     entries: list[str] = []
     for tg in sorted(targets, key=lambda t: t.target_id):
         doc = intake.load_doc(tg.path)
         if doc is not None:
             entries.extend(intake.notices_entries(tg.target_id, doc))
+        # F35-Q14 (R3): each merged import's sources, read from its record; a target with no
+        # imports/ adds nothing, so its file is byte for byte what it was.
+        entries.extend(intake.target_import_notices(tg.path))
     if not entries:
         return None
     return intake.render_notices(entries).encode("utf-8")
