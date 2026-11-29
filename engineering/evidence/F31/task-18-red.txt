@@ -1,0 +1,19 @@
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0x1037c6c88>('Removes this route')
+E        +    where <built-in method startswith of str object at 0x1037c6c88> = ''.startswith
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0x1037c6c88>('Does not remove this route')
+E        +    where <built-in method startswith of str object at 0x1037c6c88> = ''.startswith
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0x1037c6c88>('Removes this route')
+E        +    where <built-in method startswith of str object at 0x1037c6c88> = ''.startswith
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0x1037c6c88>('Does not remove this route')
+E        +    where <built-in method startswith of str object at 0x1037c6c88> = ''.startswith
+E       assert 'takes away ...e through it' not in '"""F30: one... ),\n    )\n'
+FAILED site/tests/test_retire_choice_words.py::test_the_problems_own_split_removes_the_route
+FAILED site/tests/test_retire_choice_words.py::test_the_only_split_of_a_lower_statement_leaves_the_route
+FAILED site/tests/test_retire_choice_words.py::test_a_lower_statement_with_another_live_split_loses_this_route
+FAILED site/tests/test_retire_choice_words.py::test_a_split_already_cut_is_no_other_live_split
+FAILED site/tests/test_retire_choice_words.py::test_the_lead_no_longer_says_every_split_removes_the_route
+5 failed in 0.23s

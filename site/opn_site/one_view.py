@@ -1807,9 +1807,10 @@ def drawing(  # noqa: PLR0912, PLR0913, PLR0915 — the page's inputs, one drawi
             f'<details class="figure-retire" data-view="{escape(leaf_of[s.id])}" hidden>'
             '<summary class="retire-route">Retire this route…</summary>'
             '<div class="retire-choices"><p class="retire-lead">A route goes through one split '
-            "or more. Retiring a split takes away every route through it.</p>"
+            "or more, and retiring a split takes away what is beneath it. Each choice below "
+            "says what it does to this route.</p>"
             + routes_view.retire_controls(
-                s, by_id, prefix or "", lambda n: dag.label_of(n, names, labels)
+                s, by_id, prefix or "", lambda n: dag.label_of(n, names, labels), result.root
             )
             + "</div></details>"
             for s in whole.sets

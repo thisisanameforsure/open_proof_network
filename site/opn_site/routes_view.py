@@ -218,11 +218,36 @@ class RouteRow:
     holes: tuple[str, ...] = ()
 
 
+def retire_effect(
+    r: RouteRow,
+    route_rows: Mapping[str, RouteRow],
+    name_of: Callable[[str], str],
+    root: str | None,
+) -> tuple[str, bool]:
+    """F31-T18 (Q20): what retiring split ``r`` does to a route through it, and whether the route
+    stays. A cut takes a statement directly only where it has no live split (F27-R7), so retiring
+    a statement's only live split leaves the route ending at that statement; the route goes only
+    where the statement has another live split, or is the problem itself."""
+    others = sum(1 for o in route_rows.values() if o.node == r.node and o.id != r.id and not o.cut)
+    name = name_of(r.node)
+    if others:
+        rest = "its other split" if others == 1 else f"its {others} other splits"
+        return f"Removes this route. \u201c{name}\u201d keeps {rest}.", False
+    if r.node == root:
+        return "Removes this route.", False
+    return (
+        f"Does not remove this route: it would then end at \u201c{name}\u201d, left as one "
+        "open statement. Only what is beneath that statement goes.",
+        True,
+    )
+
+
 def retire_controls(
     s: routes.SufficientSet,
     route_rows: Mapping[str, RouteRow],
     target_id: str,
     name_of: Callable[[str], str],
+    root: str | None = None,
 ) -> str:
     """F34-T46 (ROUND-2 D3): the retire controls of the route Figure 1 draws, one per split the
     route goes through, each named by its words — the statement split and the split's approach —
@@ -238,7 +263,9 @@ def retire_controls(
         if r.cut:
             tail = f' <span class="route-state">{escape(r.shelving)}</span>' if r.shelving else ""
         else:
+            effect, stays = retire_effect(r, route_rows, name_of, root)
             tail = (
+                f'<span class="retire-effect{" stays" if stays else ""}">{escape(effect)}</span>'
                 f'<span class="retire-act" data-target="{escape(target_id)}" '
                 f'data-node="{escape(r.node)}" data-partial="{escape(r.partial)}" '
                 f'data-route="{escape(r.id)}" data-holes="{escape(" ".join(r.holes))}" '
@@ -347,7 +374,7 @@ def route_list(  # noqa: PLR0913 — the list's inputs
         )
         retire = (
             '<details class="route-retire"><summary>Retire…</summary>'
-            f"{retire_controls(s, route_rows, result.target_id, name_of)}</details>"
+            f"{retire_controls(s, route_rows, result.target_id, name_of, result.root)}</details>"
             if controls
             else ""
         )

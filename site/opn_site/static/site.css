@@ -1830,6 +1830,10 @@ svg.dag[data-view^="hard/"] .node.harder, svg.dag[data-view^="hard/"] .junction.
 .figure-retire[open] { flex-basis: 100%; order: 2; }
 .figure-retire .retire-choices { margin-top: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--rule); border-radius: 4px; max-width: 72ch; }
 .figure-retire .retire-lead { margin: 0 0 var(--s3); color: var(--muted); }
+/* F31-T18: what a choice does to the route, in words beside its control; the choice that leaves
+   the route standing is set in ink so it is not read past */
+.retire-effect { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+.retire-effect.stays { color: var(--ink); font-weight: 600; }
 /* the statements on no route: a quiet line under the drawing, to §2 */
 .off-route-line { margin: var(--s3) 0 0; font-family: var(--sans); font-size: 13px; }
 .off-route-line a { color: var(--muted); text-decoration: underline; }
