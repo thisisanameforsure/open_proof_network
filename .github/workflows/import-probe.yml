@@ -31,8 +31,13 @@ env:
   PIN_MATHLIB: 0df444a360eaa60ab8c11dca51a86af692955474
 jobs:
   probe:
+    name: probe (Erdős ${{ matrix.dev }})
     runs-on: ubuntu-24.04
     timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        dev: ["753", "964"]
     steps:
       - name: Make room (the runner's preinstalled toolchains are not needed)
         run: |
@@ -58,7 +63,11 @@ jobs:
       - name: Lay out a project at the network's pin
         run: |
           mkdir -p probe/OpnProbe out
-          cp -R source/src/latest/ErdosProblems probe/ErdosProblems
+          mkdir -p probe/ErdosProblems
+          cp source/src/latest/ErdosProblems/Erdos${{ matrix.dev }}.lean probe/ErdosProblems/
+          if [ -d "source/src/latest/ErdosProblems/Erdos${{ matrix.dev }}" ]; then
+            cp -R "source/src/latest/ErdosProblems/Erdos${{ matrix.dev }}" probe/ErdosProblems/
+          fi
           cd probe
           echo "$PIN_TOOLCHAIN" > lean-toolchain
           # The source project's own leanOptions, less its linter set.
@@ -70,22 +79,31 @@ jobs:
           relaxedAutoImplicit = false
           maxSynthPendingDepth = 3
 
-          [[require]]
-          name = "mathlib"
-          git = "https://github.com/leanprover-community/mathlib4.git"
-          rev = "$PIN_MATHLIB"
+          [[lean_lib]]
+          name = "ErdosProblems"
+
+          [[lean_lib]]
+          name = "OpnProbe"
+          EOF
+          # BoundedGaps only where it is imported, and Mathlib last: its versions of the shared
+          # packages must win, or the olean cache misses and Mathlib rebuilds from source (first
+          # run, 2026-11-29).
+          if [ "${{ matrix.dev }}" = 964 ]; then
+            cat >> lakefile.toml <<EOF
 
           [[require]]
           name = "BoundedGaps"
           git = "$BOUNDEDGAPS_REPO"
           rev = "$BOUNDEDGAPS_SHA"
           subDir = "BoundedGaps"
+          EOF
+          fi
+          cat >> lakefile.toml <<EOF
 
-          [[lean_lib]]
-          name = "ErdosProblems"
-
-          [[lean_lib]]
-          name = "OpnProbe"
+          [[require]]
+          name = "mathlib"
+          git = "https://github.com/leanprover-community/mathlib4.git"
+          rev = "$PIN_MATHLIB"
           EOF
           cat lakefile.toml
           # The statement the network would hold, written apart from the authors' namespace, and
@@ -141,40 +159,45 @@ jobs:
         working-directory: probe
         run: |
           lake update 2>&1 | tee ../out/update.log
-          for p in formalpantheon-v4.33.0.patch formalpantheon-v4.33.0-s2.patch boundedgaps-linter-v4.33.0.patch; do
-            git -C .lake/packages/BoundedGaps apply --verbose "$GITHUB_WORKSPACE/source/src/latest/patches/$p" 2>&1 | tail -3
-            echo "applied $p"
-          done | tee ../out/patches.log
-          git -C .lake/packages/BoundedGaps diff --shortstat | tee -a ../out/patches.log
+          if [ "${{ matrix.dev }}" = 964 ]; then
+            for p in formalpantheon-v4.33.0.patch formalpantheon-v4.33.0-s2.patch boundedgaps-linter-v4.33.0.patch; do
+              git -C .lake/packages/BoundedGaps apply "$GITHUB_WORKSPACE/source/src/latest/patches/$p"
+              echo "applied $p"
+            done | tee ../out/patches.log
+            git -C .lake/packages/BoundedGaps diff --shortstat | tee -a ../out/patches.log
+          fi
           git -C .lake/packages/mathlib rev-parse HEAD | tee ../out/mathlib-rev.txt
-          lake exe cache get 2>&1 | tail -5
+          set -o pipefail
+          lake exe cache get 2>&1 | tee ../out/cache.log | tail -5
+          # The cache must have landed: a Mathlib built from source would be hours of the wrong cost.
+          test -f .lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean
           df -h / | tail -1
       - name: "753: build at the pin"
-        if: always()
+        if: always() && matrix.dev == '753'
         working-directory: probe
         run: |
           set -o pipefail
           /usr/bin/time -v -o ../out/753.time lake build ErdosProblems.Erdos753 2>&1 | tee ../out/753.log | tail -40
       - name: "753: the network's statement, proved by the authors' theorem"
-        if: always()
+        if: always() && matrix.dev == '753'
         working-directory: probe
         run: |
           set -o pipefail
           /usr/bin/time -v -o ../out/753-statement.time lake build OpnProbe.E753 2>&1 | tee ../out/753-statement.log | tail -20
       - name: "964: build BoundedGaps' share at the pin"
-        if: always()
+        if: always() && matrix.dev == '964'
         working-directory: probe
         run: |
           set -o pipefail
           /usr/bin/time -v -o ../out/964-gpy.time lake build ErdosProblems.Erdos964.GGPYUnconditional 2>&1 | tee ../out/964-gpy.log | tail -60
       - name: "964: build the main file at the pin"
-        if: always()
+        if: always() && matrix.dev == '964'
         working-directory: probe
         run: |
           set -o pipefail
           /usr/bin/time -v -o ../out/964.time lake build ErdosProblems.Erdos964 2>&1 | tee ../out/964.log | tail -40
       - name: "964: the network's two statements, proved by the authors' theorems"
-        if: always()
+        if: always() && matrix.dev == '964'
         working-directory: probe
         run: |
           set -o pipefail
@@ -209,6 +232,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
-          name: import-probe
+          name: import-probe-${{ matrix.dev }}
           path: out/
           if-no-files-found: error
