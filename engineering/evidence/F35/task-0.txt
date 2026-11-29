@@ -1,0 +1,36 @@
+F35-T0 — import probe (.github/workflows/import-probe.yml), pull request #144
+run 46259101152, job 'probe (Erdős 753)', 2026-11-29, ubuntu-24.04 hosted runner
+(run 46258632337 was cancelled: the probe's own lakefile required Mathlib before BoundedGaps, the
+ shared packages took BoundedGaps' 4.32 revisions, Mathlib's olean cache missed and Mathlib rebuilt from source)
+
+== summary.txt
+source 8822f7ddef30fadbd92e1c6ab4ed897af356af5e  boundedgaps ffbb65c21afc8a36ace67720f1b0df1c63d26bd1  pin leanprover/lean4:v4.33.1 mathlib 0df444a360eaa60ab8c11dca51a86af692955474
+runner: 4 cpu, 15701 MiB
+753: exit 0, wall 0:04.76, cpu-user 8.29 s, peak-rss 2984 MiB, errors 0, built 0
+753-statement: exit 0, wall 0:02.35, cpu-user 2.06 s, peak-rss 2902 MiB, errors 0, built 0
+964-gpy: not run
+964: not run
+964-statement: not run
+--- axioms
+info: ErdosProblems/Erdos753.lean:598:0: 'Erdos753.not_erdos_753' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2350/2350] Built OpnProbe.E753 (1.2s)
+info: OpnProbe/E753.lean:20:0: 'OpnProbe753.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (2350 jobs).
+--- first errors
+--- built oleans outside Mathlib
+5.0M	probe/.lake/build
+
+== 753.time
+	User time (seconds): 8.29
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.76
+	Maximum resident set size (kbytes): 3055924
+	Exit status: 0
+
+== 753-statement.log (tail)
+ℹ [2349/2350] Replayed ErdosProblems.Erdos753
+info: ErdosProblems/Erdos753.lean:598:0: 'Erdos753.not_erdos_753' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2350/2350] Built OpnProbe.E753 (1.2s)
+info: OpnProbe/E753.lean:20:0: 'OpnProbe753.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (2350 jobs).
+
+== Erdős 964: appended when its job ends

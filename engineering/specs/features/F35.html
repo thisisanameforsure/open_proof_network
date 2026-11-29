@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F35 — Imported proofs and groupings</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="crumbs"><a href="../index.html">specs</a> / F35</nav>
+<h1>F35 — Imported proofs and groupings</h1>
+<p class="subtitle">An already-proved theorem enters with the Lean its authors wrote, verbatim, as a
+development the gate builds and attests once; a node&rsquo;s proof may then name a theorem of that
+development. A grouping record names sets of nodes and declarations, summarises them, and anchors them to
+places in a paper. DRAFT: proposes two decisions (D-37, D-38) that do not exist yet; nothing here is built
+until the owner approves the amendment (Q1).</p>
+
+<h2>1. Summary</h2>
+<p>Two settled results are the first cases, and their authors have agreed: Erd&#337;s 753 (N. Alon,
+<em>Choice numbers of graphs; a probabilistic approach</em>, 1992; Lean by M. Del Vecchio and Aristotle)
+and Erd&#337;s 964 (S. Eberhard, arXiv:2505.00727; Lean by D. Chin, B. Alexeev and several models). Both
+Lean developments are in <code>plby/lean-proofs</code> at commit <code>8822f7dd</code>.</p>
+<p>The network cannot take either today. Intake accepts a statement and a witness and never a proof
+(<code>modes._classify_intake</code>). A node&rsquo;s <code>Proof.lean</code> is its statement plus a private
+helper block that forbids <code>namespace</code>, <code>open</code> and <code>set_option</code> (F00-T11), and
+Erd&#337;s 964 is 175 modules resting on a third-party package of 651 more. Rewriting the authors&rsquo; Lean
+into skeletons and holes would change the thing they agreed to show.</p>
+<p>So a development lands as its authors wrote it. The curator vendors its files under the target with a
+record of where each came from and under what licence. A long-running job builds every module at the
+graph&rsquo;s pin, replays each through <code>leanchecker</code>, and writes a signed <em>import
+attestation</em> naming the tree and the hash of every olean; the oleans go to the olean cache (F10). The
+target&rsquo;s root is an ordinary node whose statement is written in the network&rsquo;s own words over its
+own definitions, and whose <code>Proof.lean</code> is one line naming the authors&rsquo; theorem. The gate
+checks that line as it checks any proof, with the development&rsquo;s oleans fetched and held to the
+attestation. Fidelity review, steward signing, attestations, the ledger and the site work on the root
+unchanged.</p>
+<p>The probe (T0) showed this on Erd&#337;s 753: the file builds unchanged at Lean 4.33.1 in 5 seconds,
+peak 3.0 GiB, and a statement restated apart from the authors&rsquo; namespace is proved by
+<code>Erdos753.erdos_753_negation</code> with the standard three axioms. Erd&#337;s 964&rsquo;s cost is
+recorded in &sect;6 when its run ends.</p>
+<p>A paper and its Lean were not written to correspond. Alon&rsquo;s paper has six numbered results and the
+Lean proves two of them, one in a weaker form; Eberhard&rsquo;s paper is three pages with no numbered
+lemma, its Lean has 59, and nine tenths of the Lean proves a theorem the paper only cites. A
+<em>grouping</em> records that correspondence: an ordered, nestable list of groups, each with a title, a
+summary, a kind, its members, an anchor into a source document, and the places where the Lean statement
+differs from the prose. Members are node ids or declarations of an imported development, because an
+imported proof has one node and hundreds of declarations, and a proof found on the network has both. A
+grouping is commentary, like an explainer (D-3, D-36): path-checked, attributed, immutable, corrected by a
+new record, labelled unverified, and confirmable by a steward&rsquo;s signature.</p>
+
+<h2>2. User stories</h2>
+<ul>
+  <li>As the author of a published proof, I want my theorem on the network with the Lean that was written
+    for it, unaltered and credited, so that becoming its steward costs me a signature and some reactions,
+    not a formalization.</li>
+  <li>As that author, I want to see where the Lean says something other than my paper, and which of my
+    results are not formalized at all, before I sign that the Lean theorem is mine.</li>
+  <li>As a curator, I want one command that turns a pinned commit of someone&rsquo;s repository into a
+    target, with the licences checked and the notices written.</li>
+  <li>As a reader, I want to know what I must trust: the root statement and its definitions, and nothing
+    in the 800 files beneath it.</li>
+  <li>As an agent mapping a paper to its Lean, or grouping a large graph, I want a declaration index and a
+    record format with mechanical checks, so my draft is refused when it names something that does not
+    exist.</li>
+  <li>As anyone reading erdos-257, I want related nodes named as one thing.</li>
+</ul>
+
+<h2>3. Scope</h2>
+<p><strong>In:</strong> the <code>import</code> record and the vendored tree; the licence check for imported
+Lean; the import build job, its attestation and the declaration index; a node&rsquo;s declared use of an
+import and the gate&rsquo;s handling of it at steps 2, 3, 4 and 8; the curator&rsquo;s
+<code>intake import-proof</code>; the <code>grouping</code> record, its mode, its mechanical checks, its
+steward signature and its product; the context bundle carrying groupings and source documents; the intake
+of Erd&#337;s 753 and 964 and a drafted grouping for each.</p>
+<p><strong>Out</strong> (each a later feature, named so nothing is promised here): the document-first page
+for a settled proof and collapsible groups in the statement graph (F36); the Lean-only grouping agent and
+its scoring against confirmed mappings (F37); explainers whose subject is a group; any chat on the site;
+everything on the brief&rsquo;s parked list.</p>
+
+<h2>4. Requirements</h2>
+<table>
+  <tr><th>ID</th><th>Requirement (EARS)</th></tr>
+  <tr><td>F35-R1</td><td>The graph shall hold an imported development at
+    <code>targets/&lt;id&gt;/imports/&lt;name&gt;/</code>: a record <code>import.yaml</code>
+    (<code>import/v1</code>) and the files under <code>src/</code>, byte for byte as fetched. The record
+    shall list every <em>source</em> (repository URL, commit, sub-directory, SPDX licence or a named grant,
+    R3), every <em>patch</em> applied to a source and its hash, the module roots, the formal authors (people
+    and models, as the source states them), the informal authors, the entry theorems, and the sha256 of the
+    vendored tree. Where the gate would refuse the record it shall say which field.</td></tr>
+  <tr><td>F35-R2</td><td>When a curator pull request adds or changes files under
+    <code>imports/&lt;name&gt;/</code>, the gate shall classify it in a mode <code>import</code> open to a
+    listed curator only, check the record against its schema, recompute the tree hash, and refuse a tree
+    that differs (<code>import-tree-mismatch</code>), a file outside <code>src/</code>
+    (<code>import-path</code>), a file that is not Lean source or a licence text
+    (<code>import-file-kind</code>), and any change to a tree an import attestation already names
+    (<code>import-immutable</code>): a correction is a new <code>&lt;name&gt;</code>. The pull request
+    gate shall not build the development.</td></tr>
+  <tr><td>F35-R3</td><td>The gate shall accept a source only when its licence is in intake&rsquo;s allowlist
+    (<code>intake.check_licence</code>: Apache-2.0, MIT, CC-BY-4.0, BSD-3-Clause) or the record carries a
+    <em>grant</em>: who granted, on what date, under which listed licence, and where the grant is kept.
+    A source with neither shall be refused (<code>import-unlicensed</code>). The import shall append its
+    sources to <code>THIRD_PARTY_NOTICES.md</code> in the same commit.</td></tr>
+  <tr><td>F35-R4</td><td>A job <code>import-build</code>, dispatched by the gate owner for one import, shall
+    run in the target&rsquo;s pinned image: build every module of the vendored tree at the pinned toolchain
+    and Mathlib with the options the record names; refuse <code>sorry</code>, <code>admit</code> and any
+    axiom outside the gate-spec&rsquo;s allowlist in any entry theorem&rsquo;s closure; replay every module
+    with <code>leanchecker</code>, one process per module (F02-T7); and write
+    <code>imports/&lt;name&gt;/attestation.json</code> (<code>import-attestation/v1</code>): the tree
+    hash, the toolchain, the Mathlib commit, the image digest, the network commit, each module&rsquo;s
+    olean hash, each entry theorem&rsquo;s axioms, wall time and peak memory. It shall sign the attestation
+    in one key step (C8) and publish the oleans to the olean cache under the tree hash. The job shall
+    not be bound by <code>step3_caps</code>; its own caps are in &sect;6.</td></tr>
+  <tr><td>F35-R5</td><td>The same job shall write <code>imports/&lt;name&gt;/declarations.json</code>
+    (<code>declarations/v1</code>), a product: for every declaration of the vendored modules its name,
+    module, kind, line range, the pretty-printed statement, and the declarations of the same import its
+    term uses. Nothing may submit this file.</td></tr>
+  <tr><td>F35-R6</td><td>A node&rsquo;s <code>META.yaml</code> may declare <code>imports: [&lt;name&gt;]</code>
+    (the next <code>meta</code> version), written at intake by a curator and immutable after. Where a node
+    declares an import, step 2 shall accept a <code>Proof.lean</code> whose header is the statement&rsquo;s
+    header followed by <code>import</code> lines for modules of that import and nothing else
+    (<code>proof-import-undeclared</code> otherwise); steps 3 and 4 shall fetch that import&rsquo;s oleans,
+    hold each to the hash its attestation names (<code>import-olean-mismatch</code>), refuse an import with
+    no verified attestation at the node&rsquo;s pin (<code>import-unattested</code>), and replay the
+    node&rsquo;s own modules only; step 8 shall record the import&rsquo;s constants the proof term uses in
+    the attestation&rsquo;s <code>used</code>. A <code>Statement.lean</code> shall never import a module of
+    an import (<code>statement-imports-import</code>): the statement stands on Mathlib and the
+    target&rsquo;s <code>defs/</code> alone.</td></tr>
+  <tr><td>F35-R7</td><td><code>opn-gate intake import-proof</code> shall stage, for a curator, a
+    formalization-track target marked <code>origin: imported</code> (the next <code>target</code> version):
+    the import (R1), the root&rsquo;s statement, witness, <code>defs/</code> and hazard acknowledgements as
+    <code>intake new</code> takes them, further nodes named on the command line with their relation to the
+    root (D-30), and for each node a <code>Proof.lean</code> naming an entry theorem. The target shall be
+    exempt from the steward rule as calibration targets are (D-6), shall derive its status by the ordinary
+    rules, and shall never be credited as novelty: the ledger line for each proof shall name the
+    import&rsquo;s formal and informal authors and <code>origin: imported</code>.</td></tr>
+  <tr><td>F35-R8</td><td>The graph shall hold a grouping at
+    <code>targets/&lt;id&gt;/groupings/&lt;sha256&gt;.yaml</code> (<code>grouping/v1</code>): a title; the
+    source documents it anchors to (title, authors, URL, version, sha256, licence, and whether its text may
+    be quoted, R11); an ordered list of groups, each with an id, a title, a one- or two-sentence summary, a
+    <code>kind</code> (<code>paper-item</code>, <code>cited-result</code>, <code>definitions</code>,
+    <code>plumbing</code>, <code>agent-proposed</code>), an optional parent, its members, an optional anchor
+    (document, label or section, page, and a short quoted phrase), and <code>formalized</code>; a list of
+    differences, each naming a member, what the document says, what the Lean says, and a relation
+    (<code>equal</code>, <code>stronger</code>, <code>weaker</code>, <code>more-general</code>,
+    <code>different-definition</code>, <code>partial</code>); the author, the drafting model, the date, and
+    an optional <code>supersedes</code>. A member shall be one of: a node id; a declaration of a named
+    import; a module prefix of a named import.</td></tr>
+  <tr><td>F35-R9</td><td>The gate shall accept a grouping in the <code>explainer</code> mode&rsquo;s way
+    (path, schema, content hash, no build) and shall refuse: a member that does not resolve against the
+    tree or the import&rsquo;s <code>declarations.json</code> (<code>grouping-member-unknown</code>); a
+    declaration or node in two groups neither of which is the other&rsquo;s ancestor
+    (<code>grouping-member-twice</code>); a parent cycle; a group with no members that is not
+    <code>formalized: false</code>; an anchor naming a document the record does not list; a quoted phrase
+    from a document whose text may not be quoted, or longer than the limit in &sect;6. Any number of
+    groupings of one target may coexist (as competing skeletons do, D-31).</td></tr>
+  <tr><td>F35-R10</td><td>An active steward of the target, or a curator, may sign a grouping
+    (<code>grouping-signature/v1</code>, through <code>opn_gate.signed</code>, as an explainer is signed).
+    The products shall publish, per target, <code>groupings.json</code>: every grouping, whether it is
+    superseded, who signed it, and which one is <em>shown</em>: the newest signed and unsuperseded, else
+    the newest unsuperseded. For an imported target it shall also publish the coverage: declarations in no
+    group, and groups marked not formalized.</td></tr>
+  <tr><td>F35-R11</td><td>The graph shall hold a source document&rsquo;s text
+    (<code>targets/&lt;id&gt;/sources/&lt;sha256&gt;.&lt;ext&gt;</code>) only when its licence is in the
+    allowlist or the grouping&rsquo;s target carries a recorded permission from the rights holder (who,
+    date, scope, where kept). Otherwise the document is cited by URL and hash and never copied, and quoted
+    phrases are refused (R9). This is intake&rsquo;s rule for statements (F11-Q24) applied to prose.</td></tr>
+  <tr><td>F35-R12</td><td>The context bundle of a node of a target with groupings shall carry the shown
+    grouping, the source documents&rsquo; references, and for an imported target the import record and the
+    path of its declaration index, through the existing read path (D-28); the service shall expose one
+    write, a grouping submission, held to R9 before any pull request opens (F13-T21&rsquo;s rule), and one
+    signature route.</td></tr>
+  <tr><td>F35-R13</td><td>When a graph is re-pinned to a new toolchain or Mathlib commit, an import&rsquo;s
+    attestation at the old pin shall not satisfy R6. The re-pin shall name each import and either rebuild it
+    (a new attestation beside the old) or record repairs, held to F25&rsquo;s rule for ports: proof bodies
+    only, every statement in <code>declarations.json</code> unchanged. A node whose import is unattested at
+    the new pin shall keep its proved status, by the attestation of the pin it merged under, and shall be
+    listed by the re-pin as <em>not reproducible at this pin</em> (Q5).</td></tr>
+</table>
+
+<h2>5. Acceptance criteria</h2>
+<table>
+  <tr><th>ID</th><th>Given / When / Then</th><th>Test case</th></tr>
+  <tr><td>F35-AC1</td><td>Given a fixture development of three modules, when its import pull request is
+    classified, then a well-formed one passes in mode <code>import</code>, and each of: a changed byte, a
+    file outside <code>src/</code>, a non-Lean file, an unlicensed source, a non-curator author, and a
+    change to an attested tree is refused by its code.</td>
+    <td><code>gate/tests/test_import_mode.py</code></td></tr>
+  <tr><td>F35-AC2</td><td>Given the fixture, when <code>import-build</code> runs on the real toolchain, then
+    the attestation names every module&rsquo;s olean hash and verifies; a fixture with a <code>sorry</code>
+    in an entry theorem&rsquo;s closure, and one with a foreign axiom, are refused; the declaration index
+    lists every declaration with its uses.</td>
+    <td><code>gate/tests/test_import_build.py</code> (lean tier)</td></tr>
+  <tr><td>F35-AC3</td><td>Given a node declaring the import, when its one-line proof is gated, then it
+    passes with the import&rsquo;s constant in <code>used</code>; and it is refused when the proof imports a
+    module of an undeclared import, when one cached olean differs from the attestation, when the
+    attestation is for another pin, and when the statement imports the import.</td>
+    <td><code>gate/tests/test_import_proof.py</code> (fast, and one lean-tier and one docker-tier case)</td></tr>
+  <tr><td>F35-AC4</td><td>Given the fixture, when <code>intake import-proof</code> stages a target with a
+    root and one further node, then the staged tree passes the gate&rsquo;s own classifier and admission,
+    the target is <code>origin: imported</code>, and after the merges both nodes derive proved, the target
+    resolved, and the ledger lines name the import&rsquo;s authors.</td>
+    <td><code>gate/tests/test_intake_import_proof.py</code></td></tr>
+  <tr><td>F35-AC5</td><td>Given groupings over nodes and over declarations, when gated, then a well-formed
+    one passes and each refusal of R9 fires by its code; two groupings of one target coexist; a superseding
+    one replaces the first as shown; a signed one outranks a newer unsigned one.</td>
+    <td><code>gate/tests/test_grouping.py</code></td></tr>
+  <tr><td>F35-AC6</td><td>Given a signed grouping of an imported target, when the products render, then
+    <code>groupings.json</code> names it as shown, lists its signer, and reports the unassigned
+    declarations; and the node&rsquo;s context bundle from the gate and from the service are the same
+    bytes (F10-Q7).</td>
+    <td><code>gate/tests/test_groupings_product.py</code>, <code>api/tests/test_context_groupings.py</code></td></tr>
+  <tr><td>F35-AC7</td><td>Given a document with no licence and no permission, when a grouping quotes it,
+    then it is refused; with a recorded permission it passes.</td>
+    <td><code>gate/tests/test_grouping.py</code></td></tr>
+  <tr><td>F35-AC8</td><td>(network tier) Erd&#337;s 753 is on the live graph as an imported target: its
+    import attested, its root proved by <code>Erdos753.erdos_753_negation</code>, the verdict reproduced
+    identical, and a drafted grouping against Alon&rsquo;s paper merged.</td>
+    <td>live evidence, <code>engineering/evidence/F35/</code></td></tr>
+  <tr><td>F35-AC9</td><td>(network tier) The same for Erd&#337;s 964, with the paper&rsquo;s theorem as a
+    second node that implies the root, and the BoundedGaps share in one <code>cited-result</code>
+    group.</td><td>live evidence</td></tr>
+</table>
+
+<h2>6. Budgets / limits</h2>
+<p>Measured by T0 on a hosted runner (4 CPU, 16 GiB), Lean 4.33.1, Mathlib <code>0df444a</code>, oleans
+from Mathlib&rsquo;s cache:</p>
+<table>
+  <tr><th>Development</th><th>Local modules</th><th>Build</th><th>Peak memory</th><th>Result</th></tr>
+  <tr><td>Erd&#337;s 753</td><td>1 (28 KB)</td><td>4.8 s</td><td>3.0 GiB</td><td>builds unchanged; statement
+    proved by naming the theorem; axioms <code>propext</code>, <code>Classical.choice</code>,
+    <code>Quot.sound</code></td></tr>
+  <tr><td>Erd&#337;s 964</td><td>175 (813 KB) + BoundedGaps 651 (5.0 MB)</td><td colspan="3">pending: the run
+    is recorded in <code>engineering/evidence/F35/task-0.txt</code></td></tr>
+</table>
+<p>The import build has its own caps, set per import in its record and bounded by the hosted runner&rsquo;s
+six hours. A node that names an import pays step 3 and step 4 for its own one-line module only, inside
+<code>step3_caps</code> as today, plus the fetch of the import&rsquo;s oleans. A vendored tree is limited to
+16 MiB and 2,000 files; a grouping to 256 KiB, 500 groups and 240 characters per quoted phrase.</p>
+
+<h2>7. Security &amp; privacy notes</h2>
+<p>Imported Lean is contributor Lean: it runs only in the sandboxed image (C9), in the import build and
+nowhere else; the pull request gate reads it as bytes. Elaboration can run arbitrary code at build time, so
+the judging of an entry theorem&rsquo;s axioms follows F08-T28: a workspace the build never wrote,
+initializers off. The import attestation is signed in one key step (C8). A cached olean is trusted only
+against the attested hash, so a poisoned cache changes no verdict (F10). The trust base for an imported
+proof is the root statement, its <code>defs/</code>, the kernel replay of every vendored module, and the
+pinned Mathlib image as built, the same as for any Mathlib target. Groupings are prose from contributors:
+rendered escaped, with TeX only in the marked math class (F04, 2026-09-18).</p>
+
+<h2>8. Dependencies</h2>
+<p>F00 (proof-is-statement), F01 (step 8), F02 (per-module replay, attestation), F08 (admission, judging),
+F10 (olean cache, <code>reproduce</code>, pinned image), F11 (intake, licence gate), F14 (wave driver&rsquo;s
+hand files), F18 (<code>used</code>), F20 and F22 (explainer mode and signatures), F23 and F24 (stewards),
+F25 (port repairs), F26 (formalization review).</p>
+
+<h2>9. Open questions / judgment calls</h2>
+<p><strong>F35-Q1 &mdash; Two new decisions, proposed (the owner&rsquo;s to approve before T1).</strong>
+<em>D-37, groupings:</em> a grouping is a recorded artifact of the graph repository, commentary on
+structure and never evidence, accepted by path check, content-hashed, attributed to a person and a drafting
+model, immutable, corrected by a superseding record; groupings of one target may compete; a steward&rsquo;s
+or curator&rsquo;s signature marks one confirmed; the site shows groupings and never holds one of its own
+(D-36). <em>D-38, imported developments:</em> a theorem already proved elsewhere may enter with its
+authors&rsquo; Lean vendored verbatim under a licence or grant, built and kernel-replayed once at the
+graph&rsquo;s pin under a signed import attestation; a node&rsquo;s proof may name its theorems; the
+node&rsquo;s statement never imports it; such a target is on the formalization track, marked imported,
+exempt from the steward rule and never credited as novelty. This amends D-3 (two new directories),
+D-4 (steps 2 to 4 for a node with an import), D-6 (a fourth intake kind) and D-31 (&ldquo;prose is never
+an artifact&rdquo; stands: a grouping, like an explainer, is not one).</p>
+<p><strong>F35-Q2 &mdash; Vendor the files, or pin a commit?</strong> Vendored (R1). Everything in the
+network is rebuildable from the graph, and a repository named by commit can be deleted or made private; the
+record then names bytes nobody can fetch. The cost is 5.8 MB in the graph&rsquo;s history for Erd&#337;s
+964. The alternative, a commit and a tree hash with the files fetched at build time, is one field&rsquo;s
+difference in the record and can be chosen per import later if size becomes a problem.</p>
+<p><strong>F35-Q3 &mdash; Third-party code under a first-party grant.</strong> Erd&#337;s 964 has three
+layers with different owners: the main file (D. Chin and models; no licence stated in the file or either
+repository it passed through), the 174 GPY modules (B. Alexeev&rsquo;s commit of 2026-08-25; none stated),
+and BoundedGaps (frenzymath/FormalPantheon, Apache-2.0, plus three compatibility patches from
+plby/lean-proofs). The owner reports that everyone has agreed. R3 needs each grant written down with a
+date and a licence before the import pull request; BoundedGaps needs only its notice.</p>
+<p><strong>F35-Q4 &mdash; Alon&rsquo;s text.</strong> The owner has Alon&rsquo;s approval. The paper appeared
+in <em>Combinatorics, Probability and Computing</em> (1992) and the PDF carries no licence, so the
+publisher may hold the copyright in the published text. R11 records the author&rsquo;s permission and
+proceeds on it; the record says whose permission it is.</p>
+<p><strong>F35-Q5 &mdash; What a Lean bump does to an import.</strong> Every target pins one toolchain, and
+BoundedGaps already needed 47 patched files to move from 4.32 to 4.33. R13 keeps a proved node proved by
+the attestation it merged under and says plainly that it is not reproducible at the new pin until someone
+repairs the import. The stricter alternative, refusing a re-pin until every import rebuilds, would let one
+import hold the whole graph at an old Lean.</p>
+<p><strong>F35-Q6 &mdash; One record per grouping, not per group.</strong> The order of the groups, the
+coverage, and a score against a held-out paper are properties of the whole; a steward signs one thing;
+competing groupings stay whole. A correction to one group is a superseding record that repeats the
+rest.</p>
+<p><strong>F35-Q7 &mdash; The mapping agent is a brief and a checker, not a service.</strong> D-28 and the
+brief&rsquo;s own &ldquo;no chat agent on the site&rdquo; both point the same way: an agent with the paper,
+<code>declarations.json</code> and the guide drafts a grouping and submits it like any contributor; R9 is
+what keeps its draft honest. T9 writes the brief and runs it.</p>
+<p><strong>F35-Q8 &mdash; Erd&#337;s 964&rsquo;s two nodes.</strong> The root is the Erd&#337;s question
+(the ratios are dense in the positive reals), proved by <code>Erdos964.erdos_964</code>. The paper&rsquo;s
+theorem (every positive rational is attained infinitely often) is a second node that implies the root; its
+proof names <code>R_set_contains_pos_rationals</code> applied to
+<code>goldston_graham_pintz_yildirim</code>, which is one term and needs no change to the authors&rsquo;
+files (T0 checks that it elaborates).</p>
+<p><strong>F35-Q9 &mdash; Erd&#337;s 753 at the commit named for 964.</strong> The owner&rsquo;s link was the
+4.29.1 copy on <code>main</code>; the same repository&rsquo;s <code>src/latest</code> copy at
+<code>8822f7dd</code> is the 4.33.0 text and builds at the pin, so the import takes that one.</p>
+
+<h2>10. Status</h2>
+<div class="rule"><strong>status:</strong> draft &mdash; written 2026-11-29 from the owner&rsquo;s brief of
+2026-11-28 and six rulings of 2026-11-29 (landing route C; all authors agreed; Alon&rsquo;s permission;
+964&rsquo;s root and second node; formalization track with an imported marker; F35). The decisions
+amendment of Q1 is not applied &middot; <strong>Tasks:</strong> <strong>T0</strong> in progress (753 &#10003;
+2026-11-29, run 46259101152; 964 running) &middot; T1&ndash;T12 not started</div>
+
+<h2>Tasks</h2>
+<table>
+  <tr><th>ID</th><th>Task</th><th>Files</th><th>Deps</th><th>Verification</th></tr>
+  <tr><td>F35-T0</td><td>Probe: build both developments at the pin on a hosted runner; time, memory,
+    axioms; the network&rsquo;s statement proved by naming the authors&rsquo; theorem.</td>
+    <td><code>.github/workflows/import-probe.yml</code>, <code>engineering/evidence/F35/task-0.txt</code></td>
+    <td>&mdash;</td><td>the workflow&rsquo;s summary, both jobs</td></tr>
+  <tr><td>F35-T1</td><td>Decisions amendment (Q1), the next version, claimed on <code>main</code> in one
+    commit before anything is built against it; <code>PROTOCOL_VERSION</code>.</td>
+    <td><code>docs/architecture_decisions.html</code>, <code>gate/opn_gate/config.py</code></td>
+    <td>the owner&rsquo;s approval</td><td><code>make verify</code></td></tr>
+  <tr><td>F35-T2</td><td>Contracts: <code>import/v1</code>, <code>import-attestation/v1</code>,
+    <code>declarations/v1</code>, <code>grouping/v1</code>, <code>grouping-signature/v1</code>, the next
+    <code>meta</code> (<code>imports</code>) and <code>target</code> (<code>origin</code>) versions, HASHES,
+    the accepted-version sets, path roles reserved and refused, error codes, one golden regeneration.</td>
+    <td><code>gate/schemas/</code>, <code>gate/opn_gate/paths.py</code>, <code>codes.py</code>, goldens</td>
+    <td>T1</td><td><code>uv run pytest gate/tests/test_f35_contracts.py</code>; fast tier</td></tr>
+  <tr><td>F35-T3</td><td>Mode <code>import</code> and the licence check (R1&ndash;R3; AC1).</td>
+    <td><code>gate/opn_gate/imports.py</code>, <code>modes.py</code>, <code>intake.py</code></td><td>T2</td>
+    <td><code>uv run pytest gate/tests/test_import_mode.py</code></td></tr>
+  <tr><td>F35-T4</td><td>The import build, its attestation, the declaration index, the cache publish, the
+    workflow on the graph (R4, R5; AC2).</td>
+    <td><code>gate/opn_gate/import_build.py</code>, <code>gate/lean/</code> (the index extractor),
+    <code>../open_proof_network_graph/.github/workflows/import-build.yml</code></td><td>T2</td>
+    <td><code>uv run pytest gate/tests/test_import_build.py</code>, lean and docker tiers</td></tr>
+  <tr><td>F35-T5</td><td>A node that names an import, at steps 2, 3, 4 and 8, in precheck and
+    <code>reproduce</code> (R6; AC3).</td>
+    <td><code>gate/opn_gate/layout.py</code>, <code>steps/stage.py</code>, <code>steps/replay.py</code>,
+    <code>steps/deps.py</code>, <code>cache.py</code></td><td>T3, T4</td>
+    <td><code>uv run pytest gate/tests/test_import_proof.py</code>, three tiers</td></tr>
+  <tr><td>F35-T6</td><td><code>intake import-proof</code>, the ledger&rsquo;s credit, the steward exemption
+    (R7; AC4).</td><td><code>gate/opn_gate/cli.py</code>, <code>intake.py</code>, <code>ledger.py</code>,
+    <code>steward.py</code></td><td>T5</td>
+    <td><code>uv run pytest gate/tests/test_intake_import_proof.py</code></td></tr>
+  <tr><td>F35-T7</td><td>The grouping record: mode, checks, signature, <code>groupings.json</code>, source
+    documents and permissions (R8&ndash;R11; AC5, AC7).</td>
+    <td><code>gate/opn_gate/groupings.py</code>, <code>modes.py</code>, <code>products.py</code></td>
+    <td>T2</td><td><code>uv run pytest gate/tests/test_grouping.py gate/tests/test_groupings_product.py</code></td></tr>
+  <tr><td>F35-T8</td><td>The service: the grouping write and the signature route, refusals before a pull
+    request; the context bundle from both builders; the MCP operations; the guide (R12; AC6).</td>
+    <td><code>api/opn_api/</code>, <code>gate/opn_gate/context.py</code>, <code>AGENTS.md</code> (graph copy)</td>
+    <td>T7</td><td><code>uv run pytest api/tests/test_context_groupings.py api/tests/test_groupings_route.py</code></td></tr>
+  <tr><td>F35-T9</td><td>The mapping brief, and the site&rsquo;s least: a target page lists the shown
+    grouping as an outline with its anchors and differences (the full page is F36).</td>
+    <td><code>docs/</code>, <code>site/opn_site/</code></td><td>T7</td>
+    <td>site tests, a screenshot</td></tr>
+  <tr><td>F35-T10</td><td>Re-pin, then Erd&#337;s 753 live: grants recorded, import, build, intake, proof,
+    review opened; a grouping drafted by an agent against Alon&rsquo;s paper (AC8).</td>
+    <td>the graph</td><td>T3&ndash;T9</td><td>live evidence</td></tr>
+  <tr><td>F35-T11</td><td>Erd&#337;s 964 live, two nodes, with its grouping (AC9).</td><td>the graph</td>
+    <td>T10</td><td>live evidence</td></tr>
+  <tr><td>F35-T12</td><td>The re-pin rule for imports (R13), built when the next toolchain move is
+    planned.</td><td><code>gate/tools/</code></td><td>T5</td><td>its own tests</td></tr>
+</table>
+
+<footer>Open Proof Network · F35 · specs are authored in HTML</footer>
+</body>
+</html>
