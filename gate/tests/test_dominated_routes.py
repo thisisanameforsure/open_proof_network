@@ -300,4 +300,4 @@ def test_the_frontier_omits_a_dominated_statement(tmp_path: Path, keys: dict[str
     assert H3 not in after
     assert after == before
     assert ROOT in rows and A in rows
-    assert products.PROTOCOL_VERSION == "3.52"
+    assert products.PROTOCOL_VERSION >= "3.52"

@@ -16,7 +16,7 @@ first-class outcomes rather than failures of the process.
 
 - 🌐 **[openproofnetwork.org](https://openproofnetwork.org)** — the live record
 - 📐 **[Architecture decisions](docs/architecture_decisions.html)** — the protocol,
-  D-1 to D-36, each with its rationale and its overturning condition
+  D-1 to D-38, each with its rationale and its overturning condition
 - 🧮 **[open_proof_network_graph](https://github.com/thisisanameforsure/open_proof_network_graph)**
   — the mathematical record. **Contributors clone that repository, not this one.**
 
