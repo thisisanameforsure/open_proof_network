@@ -450,6 +450,39 @@ service&rsquo;s pre-flight calls the shape check without import roots, and the h
 copy of an import&rsquo;s compiled modules, so such a proof is refused before a pull request opens. An
 imported target&rsquo;s proofs are a curator&rsquo;s pull requests staged by <code>intake import-proof</code>
 (T6), which is the only place they arise; nothing is built for the service path.</p>
+<p><strong>F35-Q25 &mdash; The intake goes first (T6).</strong> R7 and T10 had the order import, build,
+intake, proofs. It does not run on what is built: a merged import under a target with no
+<code>gate-spec.json</code> stops the products for the whole graph, the import build reads the target&rsquo;s
+gate-spec for its pin, and the post-merge job reads the merged target&rsquo;s. The order is intake, import,
+import build, each further node, each proof, and the command prints it. <code>--import &lt;dir&gt;</code> names
+the directory where the import is staged, and the command holds it to the import mode&rsquo;s own checks before
+anything is written. No command vendors a repository yet: the staged import is made by hand. Reversal: make
+those three tolerate a target that is only an <code>imports/</code> directory.</p>
+<p><strong>F35-Q26 &mdash; A further node is a proposal, staged beside the graph (T6).</strong> An intake adds
+exactly one node, so each <code>--node</code> is admitted against the intake&rsquo;s tree and then set aside for
+a proposal pull request of its own. Two consequences of using the ordinary mode: the curator&rsquo;s merged
+proposal earns a statement line, and nothing in the gate holds <code>imports</code> in a proposal&rsquo;s
+<code>META.yaml</code> to a curator, though <code>meta/v8</code> says a curator writes it.</p>
+<p><strong>F35-Q27 &mdash; The ledger line for a proof that rests on an import (T6; the owner&rsquo;s to
+confirm).</strong> <code>ledger/v3</code> adds one optional entry field, <code>imported</code> (the
+developments, each with its formal and informal authors), on the submitter&rsquo;s line, and the line is
+<code>upstreaming</code>, not <code>proof</code>: a proof line is the novelty credit R7 forbids, the site
+would count it as &ldquo;1 proof&rdquo;, registration authorship reads the proof line, and D-21 would bar the
+curator, so no line would name the authors at all. The site draws the row as upstreaming and does not show
+the authors yet. Every ledger file is written as <code>ledger/v3</code> the next time it gains a line, so
+the graph publishes the schema at the re-pin.</p>
+<p><strong>F35-Q28 &mdash; Smaller readings in T6.</strong> The steward rule binds the open track only, so
+every formalization target was already exempt; an imported record is exempt by its own mark, and the mark is
+refused off the formalization track. Step 9 is not waived: an imported target&rsquo;s root statement is
+signed or reviewed before its proof merges, as any root is. The notices file lists one entry per import
+source after the target&rsquo;s own (Q14); held papers under <code>sources/</code> are not listed. The
+proof-file helper takes the module from <code>declarations.json</code> or <code>--module</code>, never
+rewrites an existing <code>Proof.lean</code>, and refuses a term holding <code>sorry</code>.
+<code>--memory-mib</code> sets the new target&rsquo;s cap only (Q10).</p>
+<p><strong>F35-Q29 &mdash; The root&rsquo;s theorem name must not be one the import declares (from F36&rsquo;s
+reader test).</strong> The Erd&#337;s 753 import declares <code>Erdos753.erdos_753</code>; a root named
+<code>erdos_753</code> in another namespace is legal Lean and reads as the same theorem on a page. T10
+names the network&rsquo;s statements so that no reader can mistake one for the authors&rsquo;.</p>
 
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, every question settled but the grants&rsquo; wording (Q13)
@@ -478,8 +511,12 @@ red first, one real-toolchain run, ten mutants; <code>engineering/evidence/F35/t
 section, D-35&rsquo;s row; 48 tests, seven mutants; <code>engineering/evidence/F35/task-8.txt</code>; Q21; the
 guide&rsquo;s graph copy is prepared on a local graph branch and not pushed) &middot; everything merged:
 <code>make verify</code> 8630 passed &middot; pilot groupings for both cases in
-<code>engineering/evidence/F35/pilot/</code> &middot; T6 in progress &middot; T10&ndash;T12 not
-started</div>
+<code>engineering/evidence/F35/pilot/</code> &middot; <strong>T6 built 2026-11-30, lean tier on the
+fixture</strong> (<code>intake import-proof</code> and <code>import-proof-file</code>, <code>ledger/v3</code>,
+the notices; AC4; 32 fast tests, one real-toolchain run end to end, 14 mutants;
+<code>engineering/evidence/F35/task-6.txt</code>; Q25&ndash;Q29; <em>not shown</em>: the sandbox, Mathlib, a
+live merge) &middot; with T6 merged: <code>make verify</code> 8662 passed &middot; T10&ndash;T12 not
+started; T10 waits on the owner (the re-pin, the graph workflow of Q20, the guide&rsquo;s graph copy)</div>
 
 <h2>Tasks</h2>
 <table>
@@ -528,8 +565,9 @@ started</div>
     grouping as an outline with its anchors and differences (the full page is F36).</td>
     <td><code>docs/</code>, <code>site/opn_site/</code></td><td>T7</td>
     <td>site tests, a screenshot</td></tr>
-  <tr><td>F35-T10</td><td>Re-pin, then Erd&#337;s 753 live: grants recorded, import, build, intake, proof,
-    review opened; a grouping drafted by an agent against Alon&rsquo;s paper (AC8).</td>
+  <tr><td>F35-T10</td><td>Re-pin, then Erd&#337;s 753 live, in Q25&rsquo;s order: intake, import, import build,
+    proof, with the review opened; Alon&rsquo;s source held; a grouping drafted by an agent against his paper
+    (AC8).</td>
     <td>the graph</td><td>T3&ndash;T9</td><td>live evidence</td></tr>
   <tr><td>F35-T11</td><td>Erd&#337;s 964 live, two nodes, with its grouping (AC9).</td><td>the graph</td>
     <td>T10</td><td>live evidence</td></tr>
