@@ -52,6 +52,9 @@
     "credit-correction": [
       1
     ],
+    "declarations": [
+      1
+    ],
     "defect-claim": [
       1,
       2,
@@ -129,6 +132,18 @@
       15,
       16
     ],
+    "grouping": [
+      1
+    ],
+    "grouping-signature": [
+      1
+    ],
+    "import": [
+      1
+    ],
+    "import-attestation": [
+      1
+    ],
     "info": [
       1,
       2
@@ -151,7 +166,8 @@
       4,
       5,
       6,
-      7
+      7,
+      8
     ],
     "motion": [
       1
@@ -216,6 +232,9 @@
     "shelving": [
       1
     ],
+    "source": [
+      1
+    ],
     "statement-evidence": [
       1
     ],
@@ -231,7 +250,8 @@
     "target": [
       1,
       2,
-      3
+      3,
+      4
     ],
     "target-status": [
       1,

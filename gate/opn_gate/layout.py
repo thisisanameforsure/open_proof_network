@@ -77,6 +77,7 @@ META_SCHEMAS: tuple[str, ...] = (
     "meta/v5",
     "meta/v6",
     "meta/v7",
+    "meta/v8",  # F35-R6 (D-38 v3.53): imports
 )
 
 _THEOREM_RE = re.compile(r"^(?:theorem|lemma)\s+(?P<name>[^\s:({\[]+)", re.M)

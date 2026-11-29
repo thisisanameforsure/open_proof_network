@@ -43,6 +43,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "context/v8",  # F08-T42 (D-12 v3.43): no circularity fields
         "context/v9",  # F10-T50 (D-25 v3.45): literature summary, references, disputes
         "credit-correction/v1",
+        "declarations/v1",  # F35-T2 (v3.53)
         "defect-claim/v1",
         "defect-claim/v2",
         "defect-claim/v3",
@@ -92,6 +93,10 @@ def test_known_schemas_are_the_published_set() -> None:
         "graph/v7",  # F25-T1 (registrations)
         "graph/v8",  # v3.38: lemmas
         "graph/v9",  # F26-T1 (D-9 v3.39): the review's state and open pairs
+        "grouping-signature/v1",  # F35-T2 (v3.53)
+        "grouping/v1",  # F35-T2 (v3.53)
+        "import-attestation/v1",  # F35-T2 (v3.53)
+        "import/v1",  # F35-T2 (v3.53)
         "info/v1",
         "info/v2",
         "intent-test/v1",
@@ -106,6 +111,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "meta/v5",
         "meta/v6",  # v3.38: lemmas
         "meta/v7",  # F07-T78: restated
+        "meta/v8",  # F35-T2 (v3.53)
         "motion/v1",
         "node-status/v1",
         "operator/v1",  # F34-T13 (D-19 v3.51): operator records
@@ -131,6 +137,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "revision-request/v1",
         "revision-request/v2",
         "shelving/v1",  # F31-T1 (D-14 v3.47): a steward's or curator's shelving
+        "source/v1",  # F35-T2 (v3.53)
         "statement-evidence/v1",
         "steward/v1",
         "steward/v2",
@@ -142,6 +149,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "target/v1",
         "target/v2",
         "target/v3",  # F25-T1 (classification)
+        "target/v4",  # F35-T2 (v3.53)
         "targets-index/v1",
         "targets-index/v10",  # F25-T1 (registrations)
         "targets-index/v11",  # F26-T1 (the review's state)

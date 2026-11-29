@@ -50,7 +50,8 @@ log = logging.getLogger(__name__)
 SCHEMA = "target/v3"  # v3 (F25-R4): classification
 #: Every version the reader accepts (D-34: versioned, never edited). A record is validated
 #: against the version it declares; anything outside the set is a graph defect.
-READABLE_SCHEMAS: tuple[str, ...] = ("target/v1", "target/v2", "target/v3")
+#: v4 (F35-R7, D-6 v3.53) adds ``origin``; only ``intake import-proof`` writes it.
+READABLE_SCHEMAS: tuple[str, ...] = ("target/v1", "target/v2", "target/v3", "target/v4")
 TARGET_FILE = "target.yaml"
 TARGET_STATUS_SCHEMA = "target-status/v2"
 GATE_SPEC_SCHEMA = "gate-spec/v1"
