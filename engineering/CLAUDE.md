@@ -2106,3 +2106,22 @@ The law of the project:
   journal article with no source anywhere until the owner asked its author. And a question from
   the owner can rest on a mix-up (a repository proving a different Erdős problem offered as the
   Lean for this one): say what the thing actually proves before answering whether it can be used.
+- 2026-11-30 — F35's build tasks (T3–T9) landed overnight from nine worktree agents on one
+  committed contract, and the page for a written-up proof was designed in five rounds (draft F36).
+  Five things worth keeping. **A pilot of the real content is the best test of a record and a
+  brief**: two agents drafting real groupings for Erdős 753 and 964 found in twenty minutes that
+  the Lean proves far less than Alon's paper while its own comments say otherwise, that
+  `formalized` needs a middle value, that the gate refuses a heading with no members, and that
+  the brief's validation command did not run. **A fresh reader with no context finds what the
+  designer's screenshots cannot**: two "sceptical mathematician" agents given only the pages
+  found the network's own definitions shown nowhere, an AI's reading sitting above the line that
+  said nothing below was checked, a headline looser than its Lean, and a dozen counts that
+  disagreed; each round after a reader test was the one that mattered. **Checked and read must be
+  two boxes**, not two sentences. **An order written in a spec is a claim about the code**: the
+  intake had to go before the import, because a target that is only an `imports/` directory stops
+  the products, and only the agent building the command could see it. **A push cancels the run in
+  flight**: my ledger-only push to the pull request killed the hour-long real-toolchain tier 42
+  minutes in; batch docs commits locally while a run you need is going. Also: two agents wrote
+  rows for the same two error codes and a both-sides merge of a dict literal split a row in half
+  (ruff said so at once); and a paper's full text under its author's permission does not belong
+  in a public repository's mockups — keep those outside it.
