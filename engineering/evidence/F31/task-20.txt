@@ -1,0 +1,15 @@
+F31-T20 (Q20) — a split shelving has touched is not another live split. 2026-11-29.
+
+Found on the live page after T16–T19 deployed (network ca2b63ef, site-deploy 12:30:46Z):
+  effect: Removes this route. "Erdős problem 257" keeps its other split.
+of the one root split left, after #2203 retired the other. That row is not `cut`: its hole
+variant-2f5236aa is proved and used by a proof, so it is never shelved, and the junction reads
+"closes nothing (a hole is shelved and unproved)".
+
+Red: task-20-red.txt (1 failed). Green: site/tests/test_retire_choice_words.py -> 6 passed.
+
+Live check of T17–T19 (headless Chromium, faked steward session, POST /shelvings intercepted and
+never sent, GET /submissions.json from the deployed service): lead and effects as built;
+"Filing… the service is opening the record, about ten seconds." on the click; then
+Filed:done / Checked:now, 3 pending marks in the drawing, no page errors. task-19-live-1440.png.
+Service: /submissions.json carries awaiting_render; /submissions/2203 answers the site origin.
