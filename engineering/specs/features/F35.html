@@ -360,6 +360,35 @@ Alexeev&rsquo;s reply naming the licence of his repository-level grant is awaite
 it. T1 to T9 need neither. T10 needs none either if the 753 file&rsquo;s own Apache-2.0 header is its
 licence (it is stated in the file); T11 cannot merge without both, and <code>import-unlicensed</code> is
 what refuses it.</p>
+<p><strong>F35-Q14 &mdash; The notices file is rendered, not appended (T3).</strong> R3 says an import
+appends its sources to <code>THIRD_PARTY_NOTICES.md</code> in the same commit. That file is a product
+rendered from target records (F14-R12) and a path no submission may touch; giving it a second writer would
+open a graph-root file to a pull request. The import mode leaves it alone, and the render reads each
+import record&rsquo;s sources, licences and notices instead; that reader is T6&rsquo;s.</p>
+<p><strong>F35-Q15 &mdash; Readings taken in the import mode (T3).</strong> An import is reviewed as an intake
+is (a second listed curator, or the single-curator waiver). Immutability is wider than R2&rsquo;s words: a
+merged import&rsquo;s files are never modified, deleted or added to, attested or not, because its record
+already names its tree; a correction is a new name. A link under <code>src/</code> is
+<code>import-file-kind</code> and the tree hash covers regular files only. The record must name its own
+directory. The budget&rsquo;s code is <code>import-too-large</code>. Not checked: that a <code>dest</code>
+covers a file, that a patch names a listed source, that module roots exist under <code>src/</code>.</p>
+<p><strong>F35-Q16 &mdash; Sources are a mode of their own (T7).</strong> R11 put a source directory in the
+import mode; the two were built in parallel, so <code>source</code> is a small curator-only mode: a
+directory arrives whole with its record (<code>source-not-whole</code>) and nothing rides with it. Folding
+it into <code>import</code> is a change to one classifier function. Its caps are 2 MiB and 200 files held.
+An arXiv archive&rsquo;s hash is recorded and never recomputed by the gate (only a single author-supplied
+file is re-hashed); <code>fetch-arxiv</code> at the same version reproduces it. The fetch keeps text files
+only and lists the rest as skipped, because a real e-print carries non-text members (2505.00727v2 has a
+JSON readme); R11&rsquo;s &ldquo;every file as fetched&rdquo; is narrowed to that. The licence is read from
+the listing&rsquo;s rights link, and only CC BY 4.0 maps onto the allowlist.</p>
+<p><strong>F35-Q17 &mdash; Readings taken in the grouping check (T7).</strong> A grouping and its signature
+ride the explainer mode&rsquo;s family and earn no ledger line. &ldquo;Newest&rdquo; is merge order read
+from history, falling back to the typed date and hash in a tree without history. Labels and line ranges
+resolve against the source&rsquo;s main file only. <code>supersedes</code> is judged against the pull
+request&rsquo;s base (F22-T11&rsquo;s reading). A difference&rsquo;s member must resolve but need not belong
+to its group. The product is <code>groupings/v1</code>, written only for a target that has a grouping, with
+coverage only where the target has imports. There is no <code>opn-gate grouping sign</code> command yet;
+the signing functions exist for T8.</p>
 
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, every question settled but the grants&rsquo; wording (Q13)
@@ -369,7 +398,12 @@ F35; then: the amendment approved, vendoring, B. Alexeev&rsquo;s grant at reposi
 rule, the arXiv LaTeX source as the text; then: Alon&rsquo;s own source file, 7 GiB for the 964 target, 339 not taken, build before the grants). The decisions amendment is applied as v3.53 (T1)
 &middot; <strong>Tasks:</strong> <strong>T0 &#10003; 2026-11-29</strong> (run 46259101152: 753 builds at the pin
 in 4.8 s, 964 in 20 min 28 s, every statement proved by naming the authors&rsquo; theorem, axioms standard;
-<code>engineering/evidence/F35/task-0.txt</code>; the 339 job added after) &middot; <strong>T1 &#10003; 2026-11-29</strong> (decisions v3.53: D-37, D-38, and D-3, D-4, D-6, D-31; <code>PROTOCOL_VERSION</code> 3.53; <code>make verify</code> in <code>engineering/evidence/F35/task-1.txt</code>) &middot; <strong>T2 &#10003; 2026-11-29</strong> (eight schemas, pinned; <code>meta/v8</code> and <code>target/v4</code> readable; 31 contract tests, red first; <code>engineering/evidence/F35/task-2.txt</code>) &middot; T3&ndash;T12 not
+<code>engineering/evidence/F35/task-0.txt</code>; the 339 job added after) &middot; <strong>T1 &#10003; 2026-11-29</strong> (decisions v3.53: D-37, D-38, and D-3, D-4, D-6, D-31; <code>PROTOCOL_VERSION</code> 3.53; <code>make verify</code> in <code>engineering/evidence/F35/task-1.txt</code>) &middot; <strong>T2 &#10003; 2026-11-29</strong> (eight schemas, pinned; <code>meta/v8</code> and <code>target/v4</code> readable; 31 contract tests, red first; <code>engineering/evidence/F35/task-2.txt</code>) &middot; <strong>T3 &#10003; 2026-11-29</strong> (mode <code>import</code>, six codes; AC1;
+<code>engineering/evidence/F35/task-3.txt</code>; Q14, Q15) &middot; <strong>T7 &#10003; 2026-11-29</strong>
+(groupings, signatures, <code>groupings.json</code>, the <code>source</code> mode, <code>source
+fetch-arxiv</code>; AC5, AC7 and the gate half of AC6; 97 tests, seven mutants;
+<code>engineering/evidence/F35/task-7.txt</code>; Q16, Q17; the fetch not yet run against the live host)
+&middot; merged tree: <code>make verify</code> 8491 passed &middot; T4 in progress &middot; T5, T6, T8&ndash;T12 not
 started</div>
 
 <h2>Tasks</h2>
