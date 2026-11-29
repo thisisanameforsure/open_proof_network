@@ -1,8 +1,34 @@
 # Design notes: the page for a proof that has a write-up
 
 Mockups only. Static HTML built by scripts in `_build/` from the two pilot records, the papers'
-TeX and the Lean. Open `index.html` for links. **The current design is `round4/`**, built by
-`_build/r4.py` after a reader test of round 3. Rounds 1 to 3 are kept as they were.
+TeX and the Lean. Open `index.html` for links. **The current design is `round5/`**, built by
+`_build/r5.py` after two reader tests (of rounds 3 and 4). Rounds 1 to 4 are kept as they were.
+
+## Round 5 in brief
+
+- **The first screen is two zones.** "Checked by the network" (the statement or statements, the
+  proving line, the definitions, the facts a program established) and "Read by the drafter. Not
+  checked" (the commentary notice first, then the verdict and the results). Nothing of the
+  drafter's is in the first or above the notice; the measuring script asserts it. The caveats on
+  the definitions are a curator's note in the not-checked column.
+- **The headline says what the Lean says**, quantifiers included, and under it: "In words. The
+  Lean in the box below is what was checked."
+- **Names never collide.** The network's statement is `Opn.erdos_753` in the mockup; the authors'
+  are written `Erdos753.…`. *The real intake should not let a network statement share a short
+  name with an authors' declaration* (the pilot's did: `erdos_753` twice, with the proof citing a
+  third, `erdos_753_negation`).
+- **Labels are words with no shapes**, thirteen in all, from one function. "Stated, not used" and
+  "Not stated in the Lean" are new. A label's reason sits on its line.
+- **Counts come from `facts()` and from the labels actually drawn**, with assertions.
+- **The label column is placed by a small script**: an opened label pushes only the labels below
+  it; rows are exactly as tall as their paper text.
+- **964 has two tops**; I recommend the paper's theorem leading on this page (see
+  `round5/critique.md`).
+
+The sections below were written for round 4 and still hold except where this list says
+otherwise: decision 2 (the claim box in the head) is now the checked zone; decision 3's
+vocabulary is thirteen labels without shapes; decision 7 (a label opens over the column) is
+replaced by the label column; the legend is above the paper, not beside its title.
 
 ## The design in one paragraph
 
@@ -78,6 +104,20 @@ theorem) is a panel marked "From the Lean. Not part of the paper."
     that they differ from the PDF where the paper's style computes labels.
 11. **Who may sign, and what the banner says when the signer is the paper's author.**
     *Recommend* a distinct phrase for that case.
+12. **964: which statement leads this page, the paper's theorem or the root (density)?**
+    *Recommend the paper's theorem on this page*, with the root kept as density everywhere else.
+    Both are built (`round5/964.html`, `round5/964-root-first.html`).
+13. **The site footer says "Every result checked by Lean" on a page that is mostly commentary.**
+    It was left alone as instructed. Either the footer changes on pages with a not-checked zone
+    ("Checked by Lean where this page says so"), or it stays and the fence carries the
+    distinction. *Recommend changing it on these pages*: the reader met the motto last, after
+    being told most of the page was unchecked.
+14. **The label column needs a script** to let an opened label push only the labels below it.
+    Without it the page still works and an opened label pushes the paper. *Recommend accepting
+    the script*; it is 25 lines and progressive.
+15. **Is the sentence explaining why the one-line proof is accepted allowed inside the checked
+    box?** It is a person's explanation. *Recommend keeping it there*, worded as a fact about the
+    definitions, or moving it to the curator's note if the box is to be programs only.
 
 ## What the page needs that the record and products do not give
 
@@ -100,7 +140,13 @@ The page needs all three, as words inside a label, and needs two of them as labe
 
 | Need | Why | Proposed field or source |
 |---|---|---|
-| The definitions a network statement stands on, with a caveat each | The claim box. The reader found them on neither round 3 page. | product: the `defs/` files a `Statement.lean` imports, in order; a one-sentence `caveat` per definition (a comment convention in the file, or `defs/<name>.yaml`) |
+| A curator's note per definition, kept apart from the definition | Round 5 moved every caveat out of the checked box. The page needs the note as its own field with an author, not as a comment in the Lean file. | `defs/<name>.yaml`: `note`, `note_by`, and the question it answers ("is this the paper's $ch(G)$?") |
+| A reason for every label that is not "as the paper has it" | Shown on the label's own line (absent results, "the Lean says more"). | `groups[].why` (one sentence), which subsumes `absent_because` |
+| Which result a weakened step belongs to | The assembly of a weakened proposition inherits its label. | `groups[].states: <group id>` when a group's member is another group's statement |
+| A name for the network's statement that cannot clash | The pilot had `erdos_753` twice. | intake rule: network statements live in their own namespace |
+| The files of an import, sorted into used and unused, with counts | 964's 598 = 592 + 6. | import attestation: `files_total`, `files_built`; module index with `imported_by_root: bool` |
+| What the drafter read, per group, as counts | "two in full, one in part, 170 from file names". | `groups[].read: {full, part}` beside `basis` |
+| The definitions a network statement stands on | The claim box. The reader found them on neither round 3 page. | product: the `defs/` files a `Statement.lean` imports, in order; a one-sentence `caveat` per definition (a comment convention in the file, or `defs/<name>.yaml`) |
 | The network's statement compared with the authors' final theorem | The one comparison that touches what the network vouches for. In neither record. | a required comparison with `member: {node: <root>}` |
 | A statement that is only an expression | 964's paper theorem: "In the Lean without a name". | `members[].term`, or a node id as the member |
 | A short line per group | The results list and each label's second line. | `groups[].short` (80 characters) |
@@ -186,8 +232,13 @@ line range beyond what the record has now.
 
 ## What is not real in the mockups
 
-- The network's statements and definitions in Lean (`Opn.choiceNumber`, `Opn.IsChoosable`,
-  `Opn.tau`), the statement id `erdos-964--every-rational`, every link target, the commit in the
+- That the network's definitions "unfold to the authors'" (the reason given for the one-line
+  proof) is my stand-in for whatever the real statements do; the F35 probe says only that a
+  restated statement is proved by naming the authors' theorem.
+- What BoundedGaps is, who made the three patches and how many files they touch are as the
+  round 5 brief gave them.
+- The network's statements and definitions in Lean (`Opn.erdos_753`, `Opn.choiceNumber`, `Opn.IsChoosable`,
+  `Opn.tau`), the curator's notes, the statement id `erdos-964--every-rational`, every link target, the commit in the
   footer, the other comparisons, and the signer are placeholders. Each round 4 page says so in a
   strip at its top.
 - `753-empty.html` pretends the network found 753's proof. Its contributors and dates are invented.

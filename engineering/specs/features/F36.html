@@ -9,7 +9,7 @@
 <body>
 <nav class="crumbs"><a href="../index.html">specs</a> / F36</nav>
 <h1>F36 — The page for a proof that has a write-up</h1>
-<p class="subtitle">Draft for the owner&rsquo;s review, written overnight on 2026-11-29 from four rounds of
+<p class="subtitle">Draft for the owner&rsquo;s review, written overnight on 2026-11-29 from five rounds of
 mockups and two reader tests. Nothing is built. One page per settled target: what the network checked and
 vouches for, then the paper, complete, with the Lean beside each passage. It grows from F35&rsquo;s grouping
 record and its minimal outline (F35-T9), and it is the rehearsal for a proof the network finds, where the
@@ -40,15 +40,20 @@ not in this public repository). The design notes, the four critiques and the fir
     not know.</td><td>this session&rsquo;s record</td></tr>
   <tr><td>Round 4</td><td>All of that fixed, and two tops compared (claim first, paper first).</td>
     <td><code>round4/</code>, <code>critique-round4.md</code></td></tr>
+  <tr><td>Round 5</td><td>The second reader&rsquo;s findings fixed: the two-zone first screen, a headline that
+    says what the Lean says, word labels with no shapes, counts from one place, both tops for 964. No reader
+    has seen this round.</td><td><code>round5/</code>, <code>critique-round5.md</code></td></tr>
   <tr><td>Reader test 2</td><td>The same test on round 4; its findings are &sect;7, and round 5 answers them.</td><td>&sect;7, <code>round5/</code></td></tr>
 </table>
 
 <h2>2. The design in one paragraph</h2>
-<p>The first screen says what is claimed and by whom. On the left: the statement in words, &ldquo;This proof
-was imported. The network did not find it.&rdquo;, one line of verdict, and the paper&rsquo;s numbered results
-one per line, each with a label. On the right, in a ruled box: the network&rsquo;s own Lean statement, whole,
-the line that proves it, the definitions it stands on with their caveats, and the sentence that the network
-vouches for this and nothing else. Below that everything is commentary and says so once. Then the paper,
+<p><em>As of round 5.</em> The page opens with the statement in words, written to say exactly what the Lean
+says, a line saying the Lean below is what was checked, and &ldquo;This proof was imported. The network did
+not find it.&rdquo; Then two boxes side by side. <strong>Checked by the network</strong>: the network&rsquo;s own
+Lean statement, whole, the line that proves it, the definitions it stands on, and the facts a program
+established about the import; nothing of anyone&rsquo;s reading is in it. <strong>Read by the drafter, not
+checked</strong>: the commentary notice, the one-line verdict, and the paper&rsquo;s numbered results one per
+line with a word label each. Everything below is the drafter&rsquo;s and is ruled off as such. Then the paper,
 complete, from its source. Beside each passage is a one-line label (&ldquo;As the paper has it&rdquo;,
 &ldquo;Weaker than the paper&rdquo;, &ldquo;Proved another way&rdquo;, &ldquo;Not in the Lean&rdquo;) that
 opens to the Lean statement and what was compared, without moving the paper. Passages with no Lean are
@@ -122,7 +127,9 @@ each relation means; that <code>equal</code> comparisons are wanted; a validatio
     network&rsquo;s checked statement about 5,800 px down.</td>
     <td>Claim first. The owner asked for document-first; this is the one place the design departs from it,
     and the reason is that the only checked object on the page should not be below an AI system&rsquo;s
-    labels. Both are mocked (<code>753.html</code>, <code>753-v2.html</code>).</td></tr>
+    labels. Both are mocked (round 4: <code>753.html</code>, <code>753-v2.html</code>). The cost grew in
+    round 5: with the checked box and the drafter&rsquo;s box side by side the paper starts about 2,100 px
+    down on a desktop. A shorter checked box (definitions folded) would bring it back up.</td></tr>
   <tr><td>2</td><td>Fold passages with no Lean, or show them open and marked?</td>
     <td>Fold, when eight source lines or more; every numbered statement stays visible.</td></tr>
   <tr><td>3</td><td>Break the author&rsquo;s paragraphs where a step starts, or keep them whole?</td>
