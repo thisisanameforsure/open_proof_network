@@ -2091,3 +2091,18 @@ The law of the project:
   show a retired split that is not `cut` (one proved, used hole stays unshelved), and the deployed
   words called it a live split. And a sync Playwright route handler that sleeps blocks the page's
   own waits: hold the route and fulfil it later.
+- 2026-11-29 — F35 (imported proofs and groupings, decisions v3.53) from the owner's brief: a probe
+  first, then the spec, the amendment and the contracts in one day. Four things worth keeping.
+  **Probe the premise on a hosted runner before the spec**: one workflow on a draft pull request
+  built both first developments at the graph's pin and proved the network's statements by naming
+  the authors' theorems, which is what made "vendor it and name it" a design and not a hope. Its
+  first run failed on dependency order: with Mathlib required before a package written for an
+  older Lean, Lake took the older package's shared revisions, the olean cache missed and Mathlib
+  began compiling from source; require Mathlib last and assert `Mathlib.olean` exists after the
+  cache fetch. **A job's log cannot be read while it runs**; cancel it to read it. **Importing a
+  large development costs its whole environment**: one line naming Erdős 964's theorem peaked at
+  6.7 GiB against a 4 GiB cap, a number no build-time measurement gives. **Ask where the text
+  comes from before designing anchors**: one paper had CC BY LaTeX on arXiv, the other was a 1992
+  journal article with no source anywhere until the owner asked its author. And a question from
+  the owner can rest on a mix-up (a repository proving a different Erdős problem offered as the
+  Lean for this one): say what the thing actually proves before answering whether it can be used.
