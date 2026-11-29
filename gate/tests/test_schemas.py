@@ -95,6 +95,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "graph/v9",  # F26-T1 (D-9 v3.39): the review's state and open pairs
         "grouping-signature/v1",  # F35-T2 (v3.53)
         "grouping/v1",  # F35-T2 (v3.53)
+        "groupings/v1",  # F35-T7 (D-37 v3.53): the groupings product
         "import-attestation/v1",  # F35-T2 (v3.53)
         "import/v1",  # F35-T2 (v3.53)
         "info/v1",

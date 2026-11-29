@@ -390,13 +390,25 @@ def test_target_v4_adds_origin_and_nothing_else() -> None:
         "targets/erdos-753/imports/alon-choice/src/ErdosProblems/Erdos753.lean",
         "targets/erdos-753/imports/alon-choice/attestation.json",
         "targets/erdos-753/imports/alon-choice/declarations.json",
-        "targets/erdos-753/sources/" + SHA + "/source.yaml",
-        "targets/erdos-753/sources/" + SHA + "/choice.tex",
-        "targets/erdos-753/groupings/" + SHA + ".yaml",
-        "targets/erdos-753/groupings/signed/" + SHA + "-1.yaml",
     ],
 )
 def test_no_mode_may_touch_the_new_directories_yet(path: str) -> None:
-    """Until T3 and T7 give them modes, a submission touching these paths is refused as any
-    unknown path is; the contracts alone open no door."""
+    """Until T3 gives ``imports/`` a mode, a submission touching these paths is refused as any
+    unknown path is; the contracts alone open no door. Restated by F35-T7, which opened
+    ``sources/`` and ``groupings/`` (below; their modes are in ``test_source_mode.py`` and
+    ``test_grouping.py``)."""
     assert paths.locate(path) is None
+
+
+@pytest.mark.parametrize(
+    ("path", "role"),
+    [
+        ("targets/erdos-753/sources/" + SHA + "/source.yaml", "source-record"),
+        ("targets/erdos-753/sources/" + SHA + "/choice.tex", "source-file"),
+        ("targets/erdos-753/groupings/" + SHA + ".yaml", "grouping"),
+        ("targets/erdos-753/groupings/signed/" + SHA + "-1.yaml", "grouping-signature"),
+    ],
+)
+def test_sources_and_groupings_have_roles_since_t7(path: str, role: str) -> None:
+    located = paths.locate(path)
+    assert located is not None and located.role == role and located.target_id == "erdos-753"

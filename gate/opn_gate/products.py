@@ -35,6 +35,7 @@ from opn_gate import (
     explainers,
     formalizations,
     glosses,
+    groupings,
     intake,
     labels,
     layout,
@@ -1541,6 +1542,11 @@ def generate(
         # F20-R9: the gloss and explainer chains per subject, beside the graph they describe.
         products.files[Path("targets") / target_id / GLOSSES_FILE] = schemas.canonical_json(
             schemas.validate(glosses_doc(tg, rendered_from, signer=verifier), GLOSSES_SCHEMA)
+        )
+        # F35-R10 (D-37 v3.53): the target's groupings, which one is shown and its coverage;
+        # only for a target that has one, so a target with none gains no file.
+        products.files.update(
+            groupings.product_files(graph_root, target_id, rendered_from, signer=verifier)
         )
         # F10-R3: one context bundle per node, a rendering of the same facts, bot-owned (Q2).
         states = context.graph_states(gdoc)

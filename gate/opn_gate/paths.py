@@ -314,6 +314,11 @@ Role = Literal[
     "review-exhibit",  # review/exhibits/<id>.json beside <id>.lean: a kernel-checked result
     "pair-proof",  # review/pair-proofs/<a>--<b>--<direction>--<stamp>-<author>.yaml (F26-T16)
     "review-signature",  # review/signatures/<role>-<date>-<n>.yaml: a signer's decision
+    # F35-T7 (D-37 v3.53): a grouping, its signatures, and a paper's source held beside them.
+    "grouping",  # targets/<id>/groupings/<sha256>.yaml: a reading of the Lean against a paper
+    "grouping-signature",  # groupings/signed/<hash>-<n>.yaml: a steward's or curator's signature
+    "source-record",  # targets/<id>/sources/<sha256>/source.yaml: where a paper's text came from
+    "source-file",  # targets/<id>/sources/<sha256>/<path>: the text itself, as received
 ]
 
 #: Roles that claim nothing and merge on schema and path checks alone (F07-R9).
@@ -433,6 +438,10 @@ SCHEMAS_FOR_ROLE: dict[Role, tuple[str, ...]] = {
     "review-signature": ("review-signature/v1",),
     "display-name": ("display-name/v1", "display-name/v2"),  # v2: the GitHub login (v3.51)
     "operator-record": ("operator/v1",),  # F34-T13 (D-19 v3.51)  # F25-R6 (D-3 v3.37)
+    # F35-T7 (D-37 v3.53)
+    "grouping": ("grouping/v1",),
+    "grouping-signature": ("grouping-signature/v1",),
+    "source-record": ("source/v1",),
 }
 
 #: Roles whose file name is the SHA-256 of the file (D-31 annexes; D-3 explainers and glosses).
@@ -531,6 +540,41 @@ REVIEW_ROLES_BY_DIR: dict[str, Role] = {
 }
 #: The review records that carry a Lean file beside the YAML (or JSON), named for the record.
 REVIEW_LEAN_ROLES: tuple[Role, ...] = ("candidate", "intent-test", "review-exhibit")
+#: F35-T7 (D-37 v3.53; F35-R8, R10, R11): a target's groupings and their signatures, flat, and
+#: the source text of the papers they anchor to, one directory per source named for its hash.
+GROUPINGS_DIR = "groupings"
+SOURCES_DIR = "sources"
+SOURCE_RECORD_FILE = "source.yaml"
+#: A source directory is added whole and never changed: these roles are in no mode but `source`.
+SOURCE_ROLES: tuple[Role, ...] = ("source-record", "source-file")
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+#: One segment of a file's path below a source directory: no dot-file, nothing that climbs.
+_SOURCE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_+-][A-Za-z0-9._+-]*$")
+
+
+def is_source_path(rest: str) -> bool:
+    """Whether ``rest``, a path below ``sources/<sha256>/``, may be a file of a source: every
+    segment plain. What kinds of file a source holds is its check's question, with a code of
+    its own (``sources.check_record``)."""
+    return bool(rest) and all(_SOURCE_SEGMENT_RE.match(part) for part in rest.split("/"))
+
+
+def _f35_role(head: str, name: str) -> Role | None:  # noqa: PLR0911 — one per path
+    """F35-T7: the role of ``targets/<id>/<head>/<name>`` under ``groupings/`` or ``sources/``."""
+    if head == GROUPINGS_DIR:
+        if _is_flat(name, YAML_SUFFIXES):
+            return "grouping"
+        if name.startswith("signed/") and _is_flat(name[7:], YAML_SUFFIXES):
+            return "grouping-signature"
+        return None
+    if head == SOURCES_DIR:
+        directory, _, leaf = name.partition("/")
+        if not _SHA256_RE.match(directory):
+            return None
+        if leaf == SOURCE_RECORD_FILE:
+            return "source-record"
+        return "source-file" if is_source_path(leaf) else None
+    return None
 
 
 def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — one per D-3 entry
@@ -562,6 +606,10 @@ def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — 
         head, _, name = rest.partition("/")
         if head == "approaches" and _is_flat(name, YAML_SUFFIXES):
             return Located("approach-record", path, target_match.group("target"), None)
+        # F35-T7 (D-37 v3.53): groupings, their signatures, and held source text.
+        if head in (GROUPINGS_DIR, SOURCES_DIR):
+            f35 = _f35_role(head, name)
+            return None if f35 is None else Located(f35, path, target_match.group("target"), None)
         # F25-R5 (D-10 v3.37): a registry record, by a curator or a steward of the target.
         if head == REGISTRATIONS_DIR and _is_flat(name, YAML_SUFFIXES):
             return Located("registration", path, target_match.group("target"), None)

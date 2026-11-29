@@ -102,6 +102,7 @@ from opn_gate import (
     steward,
 )
 from opn_gate import graph as graphmod
+from opn_gate import sources as sourcesmod
 from opn_gate.diagnostic import Diagnostic
 from opn_gate.paths import Change, Located, Role
 from opn_gate.signer import Signer
@@ -132,6 +133,7 @@ Mode = Literal[
     "review-signature",
     "review-job",
     "pair-proof",  # F26-T16 (R8): a contributor's settled pair direction
+    "source",  # F35-T7 (R11; D-37 v3.53): a paper's source text, added whole by a curator
 ]
 
 #: F25-R5, R6 (D-3, D-10 v3.37): the two records outside the node, each a mode of its own and
@@ -624,6 +626,9 @@ def classify(  # noqa: PLR0911, PLR0912 — one return and one branch per reject
 
     # F25-R5, R6: a registration or a display name is a pull request of its own.
     roles_present = {loc.role for loc in located}
+    # F35-T7 (R11): so is a source directory, added whole by a listed curator.
+    if roles_present & set(paths.SOURCE_ROLES):
+        return _classify_source(located, target_id, roles_present, author, curators or Curators())
     if roles_present & set(RECORD_MODES):
         return _classify_record(located, target_id, roles_present, author, service_login)
 
@@ -795,6 +800,57 @@ def _classify_record(
         author=author,
         by_service=author is not None and author == service_login,
     )
+
+
+def _classify_source(
+    located: list[Located],
+    target_id: str,
+    roles: set[Role],
+    author: str | None,
+    curators: Curators,
+) -> Classification:
+    """F35-T7 (R11; D-37 v3.53): one or more source directories, each arriving whole — its
+    ``source.yaml`` and its files in the same pull request — with nothing else, opened by a
+    listed curator. Every path here is an addition (``_locate_change`` refused the rest), so a
+    directory whose record is not among them already has one: it merged, and is immutable."""
+    if not roles <= set(paths.SOURCE_ROLES):
+        return Classification(None, target_id, None, tuple(located), (_mixed(roles),))
+    directory = {loc.path: "/".join(loc.path.split("/")[:4]) for loc in located}
+    with_record = {directory[loc.path] for loc in located if loc.role == "source-record"}
+    stray = sorted(loc.path for loc in located if directory[loc.path] not in with_record)
+    if stray:
+        return Classification(
+            None,
+            target_id,
+            None,
+            tuple(located),
+            (
+                Diagnostic(
+                    "source-not-whole",
+                    f"{', '.join(stray[:5])}: a source directory arrives whole, with its "
+                    f"{paths.SOURCE_RECORD_FILE}, and is never added to afterwards (F35-R11); "
+                    "a changed text is a new source under its own hash",
+                    {"paths": stray},
+                ),
+            ),
+        )
+    if author is None or author not in curators.logins:
+        who = "unknown" if author is None else repr(author)
+        return Classification(
+            None,
+            target_id,
+            None,
+            tuple(located),
+            (
+                Diagnostic(
+                    "curator-unlisted",
+                    f"a paper's source text is added by a curator (F35-R11) and the pull "
+                    f"request's author ({who}) is not listed in {CURATORS_FILE}",
+                    {"author": author, "listed": sorted(curators.logins)},
+                ),
+            ),
+        )
+    return Classification("source", target_id, None, tuple(located), author=author)
 
 
 def _classify_curator(  # noqa: PLR0913 — the diff, its located paths and the host's one fact
@@ -1178,7 +1234,17 @@ def _locate_change(change: Change, located: list[Located]) -> list[Diagnostic]:
 #: A withdrawal reaches this table only when it withdraws a gloss or explainer version (F20-R7):
 #: ``classify`` sends every other withdrawal to the curator mode first.
 EXPLAINER_FAMILY: frozenset[Role] = frozenset(
-    {"explainer", "explainer-signature", "gloss", "gloss-signature", "withdrawal"}
+    {
+        "explainer",
+        "explainer-signature",
+        "gloss",
+        "gloss-signature",
+        "withdrawal",
+        # F35-T7 (R9, R10; D-37 v3.53): a grouping is accepted "in the explainer mode's way" —
+        # path, schema, content hash, no build, from anyone — and signed as an explainer is.
+        "grouping",
+        "grouping-signature",
+    }
 )
 
 
@@ -1341,6 +1407,23 @@ def check(  # noqa: PLR0912, PLR0915 — one branch per role with a check of its
         elif located.role == "gloss-signature":
             problems.extend(
                 check_gloss_signature(graph_root, located, classification, signer=signer, base=base)
+            )
+        elif located.role == "grouping":
+            # F35-T7 (R9; D-37 v3.53): checked for form, never built.
+            problems.extend(check_grouping(graph_root, located, base=base, added=added))
+        elif located.role == "grouping-signature":
+            problems.extend(
+                check_grouping_signature(
+                    graph_root, located, classification, signer=signer, base=base
+                )
+            )
+        elif located.role == "source-record":
+            # F35-T7 (R11): the record's check reads its whole directory, so a source-file
+            # has no branch of its own.
+            problems.extend(
+                sourcesmod.check_record(
+                    graph_root, located.path, located.target_id, author=classification.author
+                )
             )
         elif located.role == "statement-evidence":
             problems.extend(check_evidence(graph_root, located))
@@ -4127,6 +4210,86 @@ def check_explainer_signature(
         return found  # an approval-key signature is the service's act for the login it names
     return check_signer_opener(
         graph_root, located, classification, signer_name=sig.signer, key=sig.key, verifier=verifier
+    )
+
+
+def check_grouping(
+    graph_root: Path,
+    located: Located,
+    *,
+    base: BaseReader | None = None,
+    added: frozenset[str] = frozenset(),
+) -> list[Diagnostic]:
+    """F35-T7 (R9; D-37 v3.53): a grouping is held to its form (``groupings.check_record``).
+    What it superseded is a fact about the pull request's base, read as ``check_version_head``
+    reads a gloss's (F22-T11): the siblings that stood on the base, plus the pull request's own."""
+    from opn_gate import groupings  # noqa: PLC0415 — only this check reads groupings
+
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    present = None if base is None else _on_base(graph_root, base, added)
+    return groupings.check_record(
+        graph_root, located.path, located.target_id, data, present=present
+    )
+
+
+def check_grouping_signature(
+    graph_root: Path,
+    located: Located,
+    classification: Classification,
+    *,
+    signer: Signer | None = None,
+    base: BaseReader | None = None,
+) -> list[Diagnostic]:
+    """F35-T7 (R10; D-37 v3.53): a grouping signature is checked exactly as an explainer's is
+    (``check_explainer_signature``): it validates, sits under the target it names, is named for
+    a grouping on that target (at head, so one arriving in the same pull request counts),
+    carries the fixed sentence, verifies under its own key, and its signer is an active steward
+    of the target or a listed curator. It claims nothing about the mathematics."""
+    from opn_gate import groupings  # noqa: PLC0415 — only this check reads groupings
+
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    problems = _check_schema(located, data, code="record-invalid")
+    if problems:
+        return problems
+    doc = _document(located, data)
+    if isinstance(doc, Diagnostic):
+        return [doc]
+    if doc.get("target") != located.target_id:
+        return [
+            Diagnostic(
+                "signature-node",
+                f"{located.path} signs a grouping of {doc.get('target')}, and it sits under "
+                f"{located.target_id} (F35-R10)",
+                {"path": located.path, "target": doc.get("target"), "node": None},
+            )
+        ]
+    verifier = signer or signed.default_signer()
+    target_dir = graph_root / "targets" / located.target_id
+    found = groupings.signature_problems(located.path, doc, target_dir, verifier)
+    who = str(doc["signer"])
+    if who not in real_identities(graph_root, located.target_id, signer=verifier):
+        found.append(
+            Diagnostic(
+                "signer-unlisted",
+                f"{located.path}: {who!r} is neither an active steward of {located.target_id} nor "
+                "a listed curator; a grouping is signed by one of them (F35-R10; D-22)",
+                {"path": located.path, "signer": who},
+            )
+        )
+    found.extend(check_approval_signature(graph_root, located, doc, base))
+    if found or _by_approval_key(doc):
+        return found  # an approval-key signature is the service's act for the login it names
+    return check_signer_opener(
+        graph_root,
+        located,
+        classification,
+        signer_name=who,
+        key=str(doc.get("key") or ""),
+        verifier=verifier,
     )
 
 
