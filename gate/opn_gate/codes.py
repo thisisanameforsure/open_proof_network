@@ -3885,10 +3885,10 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     ),
     # --- F35-T7 (D-37 v3.53): groupings, and the source text of the papers they anchor to -------
     "grouping-absent": (
-        "gate",
+        "both",
         None,
         "A grouping signature signs a grouping that is not under its target's groupings/ "
-        "(F35-R10).",
+        "(F35-R10); the service answers 404 before it signs one.",
         "Sign a grouping that is on the record: the signature names it by the SHA-256 that is "
         "its file name.",
     ),

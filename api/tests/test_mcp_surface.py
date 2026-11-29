@@ -80,6 +80,8 @@ WRITES = {
     "set_display_name",  # F25-T4: D-3, D-19, D-35 v3.37, the names-and-registrations row
     "register_target",  # F25-T4: D-10, D-35 v3.37, idem
     "submit_candidate",  # F26-T10: D-9, D-35 v3.39, the reviews row's one tool
+    "submit_grouping",  # F35-T8: D-35, D-37 v3.53, the groupings row
+    "sign_grouping",  # F35-T8: idem
 }
 
 

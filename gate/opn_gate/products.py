@@ -1545,15 +1545,21 @@ def generate(
         )
         # F35-R10 (D-37 v3.53): the target's groupings, which one is shown and its coverage;
         # only for a target that has one, so a target with none gains no file.
-        products.files.update(
-            groupings.product_files(graph_root, target_id, rendered_from, signer=verifier)
-        )
+        grouped = groupings.product_files(graph_root, target_id, rendered_from, signer=verifier)
+        products.files.update(grouped)
         # F10-R3: one context bundle per node, a rendering of the same facts, bot-owned (Q2).
-        states = context.graph_states(gdoc)
-        for node_id in tg.order:
-            products.files[Path(context.context_path(target_id, node_id))] = context.render(
-                reader, target_id, node_id, states=states, rendered_from=rendered_from
+        # F35-R12: each reads the groupings product made a few lines up, not the one the last
+        # render left in the tree.
+        products.files.update(
+            context.render_target(
+                reader,
+                target_id,
+                list(tg.order),
+                states=context.graph_states(gdoc),
+                rendered_from=rendered_from,
+                groupings_product=next(iter(grouped.values()), None),
             )
+        )
         facts = target_facts(tg, signer=verifier, policy=policy, commit_time=commit_time)
         ready_since = graphmod.ready_since_map(previous, tg.statuses, commit_time)
         # R6: only a Mathlib-pinned graph has library tags to scan for and a cache to keep.

@@ -34,6 +34,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "context/v1",
         "context/v10",  # F08-T44 (D-30 v3.46): relation refutes
         "context/v11",  # F31-T1 (D-14 v3.47): shelved
+        "context/v12",  # F35-T8 (D-37, D-38 v3.53): grouping, imports
         "context/v2",
         "context/v3",
         "context/v4",  # F22-T13 (a cause on each dep)

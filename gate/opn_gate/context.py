@@ -14,7 +14,9 @@ derives the identical document for a graph that has none committed yet (F10-Q7).
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,7 +44,9 @@ log = logging.getLogger(__name__)
 #: F08-T42 (D-12 v3.43): ``context/v8`` drops ``circular`` and ``circular_below``.
 #: F10-T50 (D-25 v3.45): ``context/v9`` inlines each literature record's summary and references
 #: and carries ``disputes``; v8 (F08-T42): no circularity; v7 (F26-R17): the review for the root.
-SCHEMA = "context/v11"  # F31-T1 (D-14 v3.47): shelved, on the node and each dep
+#: F35-T8 (D-28, D-37 v3.53; F35-R12): ``context/v12`` adds two optional keys, absent on a target
+#: that has neither: ``grouping`` (the shown one) and ``imports``; v11 (F31-T1): shelved.
+SCHEMA = "context/v12"
 ACCEPTED: tuple[str, ...] = (
     "context/v1",
     "context/v2",
@@ -55,6 +59,7 @@ ACCEPTED: tuple[str, ...] = (
     "context/v9",
     "context/v10",
     "context/v11",
+    "context/v12",
 )
 FILE = layout.CONTEXT_FILE
 CLAIMS_FILE = "claims.json"
@@ -73,6 +78,18 @@ TITLE_MAX_CHARS = 300
 #: literature record): the fact stays as the products published it.
 UNREADABLE_SUMMARY = "(the literature record could not be read)"
 UNREADABLE_REFERENCE: dict[str, Any] = {"title": "(unreadable record)", "url": None, "note": None}
+#: F35-T8 (R12): how many groups of the shown grouping a bundle lists; the rest are counted in
+#: ``groups_total`` and read from the record at ``path``.
+GROUPS_MAX = 100
+#: The product the shown grouping is read from, and the versions of it a bundle understands.
+GROUPINGS_PRODUCT = "groupings.json"
+GROUPINGS_PRODUCT_SCHEMAS: tuple[str, ...] = ("groupings/v1",)
+IMPORT_SCHEMAS: tuple[str, ...] = ("import/v1",)
+IMPORT_ATTESTATION_SCHEMAS: tuple[str, ...] = ("import-attestation/v1",)
+IMPORT_ATTESTATION_FILE, IMPORT_DECLARATIONS_FILE = paths.IMPORT_JOB_FILES
+#: What an anchor keeps in a bundle: where it points. The quoted phrase stays in the record.
+ANCHOR_KEYS: tuple[str, ...] = ("document", "label", "lines", "section", "page")
+_IDENTIFIER_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 ELLIPSIS = "…"
 KEEP_FILE = ".gitkeep"
 YAML_SUFFIXES: tuple[str, ...] = (".yaml", ".yml")
@@ -696,8 +713,195 @@ def build(
         # F31-R3 (D-14 v3.47): the shelving reaching the node, as graph/v15's row says.
         "shelved": state.shelved,
     }
+    # F35-R12 (D-28, D-37 v3.53): the shown grouping and the imports, only where the target
+    # has them, so every other bundle is the one it was but for the schema string.
+    product = _groupings_product(reader, target_id)
+    grouping = _grouping(reader, target_id, product)
+    if grouping is not None:
+        doc["grouping"] = grouping
+    imported = _imports(reader, target_id, meta, product)
+    if imported:
+        doc["imports"] = imported
     fit(doc)
     return schemas.validate(doc, SCHEMA)
+
+
+# --- F35-R12: the shown grouping and the imports -------------------------------------------------
+
+
+class Overlay:
+    """A ``Reader`` that answers ``files`` first and ``base`` for everything else. The post-merge
+    render reads through one, so a bundle sees the ``groupings.json`` made in the same pass and
+    not the one the last render left on disk; ``None`` says the pass made no such file."""
+
+    def __init__(self, base: Reader, files: Mapping[str, bytes | None]) -> None:
+        self.base = base
+        self.files = dict(files)
+        self.root = getattr(base, "root", None)  # ``_review`` reads the tree when there is one
+
+    def read(self, path: str) -> bytes | None:
+        return self.files[path] if path in self.files else self.base.read(path)
+
+    def listdir(self, path: str) -> list[str]:
+        return self.base.listdir(path)
+
+
+def groupings_path(target_id: str) -> str:
+    return f"targets/{target_id}/{GROUPINGS_PRODUCT}"
+
+
+def render_target(  # noqa: PLR0913 — one target's bundles, described
+    reader: Reader,
+    target_id: str,
+    node_ids: list[str],
+    *,
+    states: Mapping[str, NodeState],
+    rendered_from: str | None,
+    groupings_product: bytes | None,
+) -> dict[Path, bytes]:
+    """Every node's bundle for one target, keyed by its path, as the post-merge render adds
+    them. ``groupings_product`` is the ``groupings.json`` made in the same pass (``None``:
+    the target has no grouping now); the bundles read it through an ``Overlay``, never the
+    copy the last render left in the tree (F35-R12)."""
+    fresh = Overlay(reader, {groupings_path(target_id): groupings_product})
+    return {
+        Path(context_path(target_id, node_id)): render(
+            fresh, target_id, node_id, states=states, rendered_from=rendered_from
+        )
+        for node_id in node_ids
+    }
+
+
+def _declared(raw: bytes | None, path: str, accepted: tuple[str, ...], *, as_json: bool) -> Any:
+    """The document at ``path`` when it validates against the version it declares, within
+    ``accepted``; ``None`` when it is absent or does not, logged and never raised: one bad file
+    must not decide whether a node has a bundle (2026-09-17)."""
+    if raw is None:
+        return None
+    try:
+        doc = json.loads(raw) if as_json else yaml.safe_load(raw.decode("utf-8"))
+    except (ValueError, yaml.YAMLError) as exc:  # UnicodeDecodeError is a ValueError
+        log.warning("%s is not read into the bundle: %s", path, type(exc).__name__)
+        return None
+    declared = doc.get("schema") if isinstance(doc, dict) else None
+    if declared not in accepted or schemas.violations(doc, str(declared)):
+        log.warning("%s is not read into the bundle: not a valid %s", path, " or ".join(accepted))
+        return None
+    return doc
+
+
+def _groupings_product(reader: Reader, target_id: str) -> dict[str, Any] | None:
+    """``targets/<id>/groupings.json`` as the products published it (F35-R10). Which grouping is
+    shown needs the gate's signer and the order of merges, so the bundle repeats the product's
+    answer and never derives one (F10-Q7)."""
+    path = groupings_path(target_id)
+    doc = _declared(reader.read(path), path, GROUPINGS_PRODUCT_SCHEMAS, as_json=True)
+    return doc if isinstance(doc, dict) and doc.get("target") == target_id else None
+
+
+def _grouping(
+    reader: Reader, target_id: str, product: Mapping[str, Any] | None
+) -> dict[str, Any] | None:
+    """The shown grouping for a bundle: what the product says of it, with the record's documents
+    and its groups in order (the first ``GROUPS_MAX``), each without its summary, members and
+    quoted phrase, which stay in the record at ``path``. ``None`` when the target has no shown
+    grouping or its record does not read as the grouping it is named for."""
+    from opn_gate import groupings  # noqa: PLC0415 — only a target with a grouping reads it
+
+    shown = product.get("shown") if product is not None else None
+    if product is None or shown is None:
+        return None
+    entry = next((e for e in product["groupings"] if e["hash"] == shown), None)
+    if entry is None:
+        return None
+    path = f"targets/{target_id}/{entry['path']}"
+    raw = reader.read(path)
+    record = groupings.parse(path, raw, target_id) if raw is not None else None
+    if raw is None or not isinstance(record, dict) or schemas.content_hash(raw) != shown:
+        log.warning("%s: the shown grouping does not read; the bundle carries none", path)
+        return None
+    return {
+        "hash": shown,
+        "path": path,
+        "title": demarcate.wrap(str(record["title"]), path),
+        "author": str(record["author"]),
+        "signed": bool(entry["signers"]),
+        "signers": [dict(s) for s in entry["signers"]],
+        "documents": [
+            {
+                "id": d["id"],
+                "title": demarcate.wrap(str(d["title"]), path),
+                "authors": list(d["authors"]),
+                "url": d["url"],
+                "source": d["source"],
+            }
+            for d in record["documents"]
+        ],
+        "groups": [
+            {
+                "id": g["id"],
+                "title": demarcate.wrap(str(g["title"]), path),
+                "kind": g["kind"],
+                "parent": g["parent"],
+                "formalized": g["formalized"],
+                "anchor": None
+                if g["anchor"] is None
+                else {k: g["anchor"][k] for k in ANCHOR_KEYS if k in g["anchor"]},
+                "members": len(g["members"]),
+            }
+            for g in record["groups"][:GROUPS_MAX]
+        ],
+        "groups_total": len(record["groups"]),
+    }
+
+
+def _imports(
+    reader: Reader, target_id: str, meta: Mapping[str, Any], product: Mapping[str, Any] | None
+) -> list[dict[str, Any]]:
+    """The imported developments a bundle names (D-38 v3.53): those the node's ``META.yaml``
+    declares (``imports``, meta/v8) and those the shown grouping's coverage lists, by name. A
+    reader lists files, never directories, so ``imports/`` itself is not enumerated.
+
+    Each is its record's summary, whether an attestation of the record's tree is on the graph
+    (read, not verified: the gate verifies it where a proof is checked), and where the
+    declaration index is. An import whose record does not read is passed over."""
+    declared = meta.get("imports")
+    names = {str(n) for n in declared} if isinstance(declared, list) else set()
+    coverage = product.get("coverage") if product is not None else None
+    if isinstance(coverage, dict):
+        names |= {str(i["import"]) for i in coverage["imports"]}
+    out: list[dict[str, Any]] = []
+    for name in sorted(n for n in names if _IDENTIFIER_RE.match(n)):
+        directory = f"targets/{target_id}/{paths.IMPORTS_DIR}/{name}"
+        path = f"{directory}/{paths.IMPORT_RECORD_FILE}"
+        record = _declared(reader.read(path), path, IMPORT_SCHEMAS, as_json=False)
+        if record is None or record["name"] != name or record["target"] != target_id:
+            continue
+        files = reader.listdir(directory)
+        attestation = None
+        if IMPORT_ATTESTATION_FILE in files:
+            where = f"{directory}/{IMPORT_ATTESTATION_FILE}"
+            attestation = _declared(
+                reader.read(where), where, IMPORT_ATTESTATION_SCHEMAS, as_json=True
+            )
+        out.append(
+            {
+                "name": name,
+                "title": record["title"],
+                "entry_theorems": list(record["entry_theorems"]),
+                "formal_authors": [dict(a) for a in record["formal_authors"]],
+                "informal_authors": list(record["informal_authors"]),
+                "attested": attestation is not None
+                and attestation["import"] == name
+                and attestation["target"] == target_id
+                and attestation["tree_sha256"] == record["tree_sha256"],
+                "record": path,
+                "declarations": f"{directory}/{IMPORT_DECLARATIONS_FILE}"
+                if IMPORT_DECLARATIONS_FILE in files
+                else None,
+            }
+        )
+    return out
 
 
 def fit(doc: dict[str, Any]) -> None:

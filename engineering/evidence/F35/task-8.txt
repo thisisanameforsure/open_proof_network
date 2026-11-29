@@ -1,0 +1,181 @@
+F35-T8 — the service: the grouping write and the signature route, refusals before a pull request;
+the context bundle from both builders; the MCP operations; the guide (R12; the service half of AC6)
+Branch f35-t8-service, cut from origin/f35-t1-decisions (7c10cc5a). 2026-11-29.
+
+RUNNING LOG
+
+01  Read: F35 spec (R12, AC6, Q16, Q17), gate/opn_gate/groupings.py, sources.py, context.py, the
+    explainer write (api/opn_api/glosses.py), the approval route (approvals.py), the literature
+    confirmation (a signed act that takes a bearer with a GitHub login as well as a web session),
+    routes.py, mcp/bijection.py, the F31 contract commit d91680aa for what a context bump touches.
+
+    What the reading settled before any code:
+    - "which grouping is shown" needs the gate's signer and the merge order, which a host reader
+      has neither of (F10-Q7). So the bundle reads the *product* targets/<id>/groupings.json
+      through the reader and then the shown record; the gate's render overlays the product it has
+      just made onto its disk reader, so its bundle and the service's read the same bytes.
+    - a Reader lists files, never directories, so the imports of a target cannot be enumerated
+      through it. The bundle names the imports the node's own META.yaml declares (meta/v8) plus
+      those groupings.json's coverage lists.
+    - the new keys are absent, not null, on a target with no grouping and no import, so such a
+      target's bundle differs from today's in the schema string alone.
+
+02  THE BUNDLE (context/v12). Test first: api/tests/test_context_groupings.py.
+    Seam at today's behaviour first (context.GROUPS_MAX, a constant nobody read), so the red is
+    the defect and no missing name:
+      $ uv run --frozen pytest -q api/tests/test_context_groupings.py
+      9 failed in 2.63s      first: assert 'context/v11' == 'context/v12'; the rest KeyError
+                             'grouping' / the same schema assertion
+    Built: gate/schemas/context/v12.json (v11 with $id, title and the schema const rewritten
+    together; two optional properties, grouping and imports), pinned in HASHES by appending one
+    line (verify_pins: []); context.py (_groupings_product, _grouping, _imports, Overlay);
+    products.generate renders each bundle through an Overlay holding the groupings.json it has
+    just made. Gate half green (7 passed); the two service tests then failed on the adapter's
+    own result schema ("get_node produced an unschematic result"): mcp/schemas/get_node/v3.json
+    lists the context versions by name. The sweep for "context/v11" across gate/, api/, site/
+    and .github/workflows:
+      api/opn_api/mcp/schemas/get_node/v3.json   enum + description
+      .github/workflows/api-deploy.yml           the package check's required list
+      gate/tests/test_schemas.py                 the published set
+      five tests that pin the *current* version  (v11 -> v12; the v1-body-under-a-later-version
+                                                  refusal in test_finding_context_window keeps v11)
+      api/opn_api/mcp/reads.py                   nothing: CONTEXT_SCHEMAS reads context.ACCEPTED
+      site/                                      nothing names a context version
+    Goldens: PYTHONPATH=gate:gate/tests uv run --frozen python -c "import test_products as t; t.write_goldens()"
+      nine CONTEXT.json files, one line each ("schema": "context/v11" -> "context/v12"), and the
+      three info.json schema indexes (context: [.., 11] -> [.., 11, 12]). Nothing else moved,
+      which is the "same bytes but for the version string" of the brief, shown on the goldens.
+      $ uv run --frozen pytest -q api/tests/test_context_groupings.py gate/tests/test_schemas.py \
+          gate/tests/test_products.py gate/tests/test_finding_context_lemmas.py \
+          gate/tests/test_finding_circularity_retired.py api/tests/test_finding_context_window.py \
+          api/tests/test_finding_literature_dispute_route.py api/tests/test_finding_shelved_refusals.py \
+          api/tests/test_finding_lemmas_mcp.py api/tests/test_mcp_equivalence.py \
+          gate/tests/test_groupings_product.py gate/tests/test_grouping.py
+      269 passed in 20.97s
+
+03  THE TWO ROUTES AND THE TWO OPERATIONS. Test first: api/tests/test_groupings_route.py.
+    Red, on the defect (no route, no operation), no missing name in the test's own imports:
+      $ uv run --frozen pytest -q api/tests/test_groupings_route.py
+      (the total was not captured: I cut the output at 40 lines. Seen: 28 x "404 = <Response
+      [404 Not Found]>" / {"error":"not-found","message":"no such route"}, 2 x KeyError
+      'pr_number' on the same 404 body, and the table tests failing on `label in by_label` and
+      `tool in bijection.BY_TOOL`. One test of the 39 reads the gate's source alone
+      (the-refusals-tested-are-the-gate's-whole-list) and is green either way, by design.)
+    Built:
+      api/opn_api/groupings.py      post_groupings, post_signatures; materialise (the scratch
+                                    tree of exactly what groupings.check_record reads); preflight
+                                    (modes.check_as_service, the explainer route's own call)
+      api/opn_api/routes.py         POST /groupings, POST /groupings/signatures (feature F35;
+                                    the signature takes the web session), D35_OWNED_BY_F35,
+                                    PURPOSES
+      api/opn_api/pending.py        SUBMISSION_KINDS += grouping, grouping-signature
+      api/opn_api/appends.py        APPEND_CHECKS: what the gate checks, for the two PR bodies
+      api/opn_api/glosses.py        STATUS: grouping-superseded is 409 (one line)
+      gate/opn_gate/codes.py        grouping-absent is emitted by both now (source "both")
+      api/opn_api/mcp/writes.py     submit_grouping, sign_grouping
+      api/opn_api/mcp/bijection.py  two rows, quoting D-35's cell
+      api/opn_api/mcp/server.py     two titles
+      api/opn_api/mcp/schemas/{submit_grouping,sign_grouping}/v1.json  the pass-through envelope
+      docs/architecture_decisions.html   one row in D-35's plain-path table, marked v3.53
+      api/tests/test_routes.py, test_mcp_surface.py   the owned set and the frozen WRITES set
+    Green:
+      $ uv run --frozen pytest -q api/tests/test_groupings_route.py
+      39 passed in 15.74s
+
+04  MUTANTS (in memory, a pytest plugin with monkeypatch; no file touched;
+    PYTHONDONTWRITEBYTECODE=1). Each wrong implementation turns a test red, over the two new
+    files (48 tests):
+      no-preflight       (the gate's check skipped)                  18 failed, 30 passed
+      no-role-check      (anyone signs)                               2 failed, 46 passed
+      sign-anything      (a grouping not on the record is signed)    25 failed, 23 passed
+                         (broad: it patches the shared host read, so the write's reads go too)
+      empty-scratch      (the check runs over an empty tree)         12 failed, 36 passed
+      no-overlay         (the gate reads the tree's old product)      7 failed, 41 passed
+      first-not-shown    (the bundle picks its own grouping)          1 failed, 47 passed
+      always-attested    (attested without an attestation)            1 failed, 47 passed
+
+05  THE GUIDE. gate/agents/AGENTS.md gains "Groupings and imported proofs (D-37, D-38 v3.53)"
+    before "Rate limits" (what a grouping is, that it is commentary and earns nothing, what
+    get_node carries, how to read declarations.json, members, anchors, how to submit and sign,
+    every refusal code) and two rows in the MCP appendix. The request is shown in a `json` fence,
+    which the guide's runner does not execute.
+    NOT DONE HERE: the guide's byte copy in the graph repository. The copy test skips in this
+    worktree, as it does for every agent:
+      SKIPPED gate/tests/test_walkthrough.py:235: .../worktrees/open_proof_network_graph/AGENTS.md
+              is not checked out beside this repo
+      SKIPPED gate/tests/test_finding_guide_tester_0924.py:131: the graph repo is not checked out
+    So the graph's AGENTS.md must be copied from this one when the branch lands (the lead's, with
+    OPN_GRAPH_CHECKOUT at a graph worktree).
+
+06  make lint / make types / the fast tier.
+    First `make lint`: exit 2, ten findings, all mine (two unused noqa, long lines in the new
+    files and in routes.PURPOSES, and PLR0915 on products.generate, which the two statements I
+    had added took from 50 to 52). The bundle loop moved into context.render_target, so generate
+    is shorter than it was. Then:
+      $ make lint     exit 0   All checks passed! 1129 files already formatted
+      $ make types    exit 0   gate 500, api 328, site 186 source files, no issues
+    First fast tier: 6 failed, 8144 passed — every one a table that holds *each* write tool or
+    *each* body-taking route to a row, which is what those tables are for:
+      test_finding_unknown_fields    WRITE_ROUTES: two rows (a stray key is refused on both)
+      test_mcp_auth                  MINIMAL: two rows (no bearer -> the 401 envelope, no push)
+      test_mcp_search_surface        (reads the same MINIMAL)
+      test_mcp_equivalence           WRITES: two rows, so each operation is driven against its
+                                     route on a second harness and the pushes compared
+      test_finding_mcp_context_budget  submit_grouping's description was 1,334 > 1,000: cut to
+                                     965; and the legacy tools/list was 130,304 > 125,000.
+    The list's budget: measured 124,993 without the two operations and 129,556 with them after
+    trimming (+4,563, 3.7%; submit_grouping 2,885, sign_grouping 1,680). The pin had 7 characters
+    left, so it moved to 130,000 with the measurement in the test's own comment, as each earlier
+    addition recorded its own. The three-tool surface a client reads does not grow.
+    Then lint and types again (exit 0, exit 0) and the fast tier again:
+      $ uv run --frozen pytest -q -m "not lean and not docker and not network and not harness"
+      8152 passed, 480 skipped, 283 deselected, 2 warnings in 820.24s (0:13:40)
+    251 of the skips read the sibling graph checkout (no gate.yml on the graph refs / the graph
+    repo is not checked out), the rest are Playwright and a case-folding filesystem.
+    Not run: the lean and docker tiers (nothing here is Lean-facing; no docker by the brief),
+    the network tier (no live call was made by this task).
+
+07  JUDGMENT CALLS, as spec Q entries for the lead to number (also in the report).
+  a. The bundle reads the product, not the records, for "shown". Which grouping is shown needs
+     the gate's signer and the order of merges; a host reader has neither (F10-Q7). Both
+     builders read targets/<id>/groupings.json through the reader and then the shown record;
+     the gate's render reads the product it has just made through context.Overlay. A service
+     that derives a bundle for a graph whose groupings.json is stale repeats the stale choice,
+     as it repeats a stale graph.json.
+  b. context/v12's two keys are optional and absent, never null, where a target has neither;
+     the goldens moved by the schema string alone.
+  c. Imports are named, not enumerated. A Reader lists files and never directories, so
+     imports/ cannot be walked through the seam. A bundle names the imports the node's own
+     META.yaml declares (meta/v8) and those groupings.json's coverage lists. A node that
+     declares none, on a target with an import and no grouping, carries none. Enumerating would
+     need a directory listing on the Reader protocol and on the host seam (a Contents call, or
+     the tree read), which is a change to F10's seam.
+  d. `attested` is read, not verified: an import-attestation/v1 file is on the graph for the
+     record's tree hash. The gate verifies the signature where a proof is checked (F35-R6); a
+     host reader verifies nothing (F10-Q7).
+  e. The bundle's grouping is a summary: the first 100 groups (context.GROUPS_MAX) with
+     groups_total, each without its summary, members (a count) and quoted phrase; the record's
+     path is given. Five hundred groups at the title cap stay inside the 256 KiB bundle (tested).
+     Differences are not in the bundle.
+  f. Titles are demarcated ({untrusted, source, text}); authors, urls, labels and sections are
+     bare, as a literature record's references are. The author is bare as groupings.json has it.
+  g. Routes: POST /groupings and POST /groupings/signatures. The write takes a bearer only
+     (web=False): the site's form is F36's, and a session route nobody calls is a door nobody
+     tests. The signature takes the web session or a bearer with a GitHub login, as
+     POST /literature/confirm does, and has an MCP operation as confirm_literature has (an
+     approval has none, by D-35 v3.33's "only a person"; the brief asked for both operations).
+  h. The service validates nothing of its own on the record: it writes schema, target, author
+     and date, and the gate's check judges the rest, so a malformed record is grouping-invalid
+     with the gate's field, not record-invalid. Every refusal is 400 except grouping-superseded
+     (409, a race, as record-not-head is). No dry_run and no amends: not asked.
+  i. The scratch tree: a member node the committed graph.json lists is taken as on the graph (a
+     directory is made); one it does not list is looked for by its META.yaml. So a submission
+     naming thousands of nodes costs one product read, not thousands of host reads.
+  j. The signature route checks that the grouping is on the record (404 grouping-absent, which
+     the catalog now lists as emitted by both) and the signer's role, as POST /approvals checks a
+     version and a role; it does not run the gate's signature check before opening, as
+     POST /approvals does not. It shares the approvals' hourly limit.
+  k. A grouping and its signature are recorded as kinds `grouping` and `grouping-signature` and
+     are not "words" in the service's lane rule (pending.WORDS_KINDS_ON_TARGET), so they wait
+     with building work. Making them words is one entry there and one in the actor's rule.
+  l. The author-names-another rule of the explainer route applies to a grouping too.
