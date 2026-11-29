@@ -1,0 +1,60 @@
+F35-T9 — the mapping brief, and the site's least (D-37, D-6 v3.53)
+branch f35-t9-site, cut from origin/f35-t1-decisions (7c10cc5a), 2026-11-29
+
+== 1. seams at today's behaviour, then the red run ==
+Seams first (so red is the defect, not a missing name): model.GroupingsView,
+TargetView.groupings (loader returns None), TargetView.imported, Renderer.grouping_section and
+Renderer.imported_mark (both return ""), render.GROUPING_LABEL, `$grouping` in target.html.
+
+$ uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" site/tests/test_grouping_outline.py
+17 failed, 3 passed in 59.39s
+  every failure an assertion on the page ("the problem page has no grouping section",
+  `where.count('class="term tag tag-outline imported-mark"') == 1` -> 0 == 1, ...); none a
+  missing name or a fixture error. The three green pin what must not change: the golden page of
+  a target with no groupings.json byte for byte, no section on the other targets of a grouped
+  graph, no section from a product of an unknown version.
+
+== 2. built ==
+site/opn_site/model.py     GroupingsView; _load_groupings (groupings.json by a version SET,
+                           GROUPINGS_SCHEMAS; the shown record through opn_gate.groupings.load,
+                           held to schema and content hash); TargetView.groupings, .imported
+site/opn_site/render.py    Renderer.grouping_section and its parts; imported_mark in status_head
+                           (problem page) and problem_row (problems list); cited_urls takes the
+                           shown grouping's document urls and no other; the page's "rendered from"
+                           list names groupings.json and the shown record
+site/opn_site/templates/target.html   `$grouping` after `$proved_in_words` (empty without a product)
+site/opn_site/static/site.css         one block, .grouping … and .imported-mark
+site/tests/test_grouping_outline.py   20 tests
+docs/grouping_brief.md     the mapping brief (not on the Docs tab; nothing in site/ reads it)
+No new JavaScript, no new page, no schema, gate or spec change.
+
+== 3. green ==
+$ uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" site/tests/test_grouping_outline.py
+20 passed in 2.11s
+$ make lint        -> All checks passed! / 1127 files already formatted   (exit 0)
+$ make types       -> gate 500, api 325, site 187 source files, no issues  (exit 0)
+$ uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" site/tests gate/tests/test_groupings_product.py
+1161 passed, 90 skipped in 151.90s
+  the 90 skips are the site's Playwright browser tests (no playwright in the frozen venv), as on
+  the base branch; none is this task's.
+
+== 4. the screenshots (Playwright 1.58.0, chromium; fixture site served on 127.0.0.1) ==
+task-9-1440.png, task-9-390.png   the section, signed grouping shown, two others listed
+task-9-imported-1440.png, -390.png, task-9-imported-row.png   the imported mark
+measured:
+  width 1440: scrollWidth 1440, clientWidth 1440, section 876x1035, elements past the viewport [], katex spans 2
+  width 390:  scrollWidth 390,  clientWidth 390,  section 358x1619, elements past the viewport [], katex spans 2
+  imported page: scrollWidth 1440 at 1440, 390 at 390; rows with the mark on the problems list: 1
+looked at: label line, title, documents, nested outline (Counting lemmas under Proposition 2.1
+behind a rule), "not formalized" in the warning colour on Proposition 3.1 alone, TeX set by KaTeX
+in the summary, the quote in italics, differences as a two-row list, coverage, the two other
+readings. First 390 capture broke "not formalized" over two lines; the mark is nowrap now.
+
+== 5. seen and left alone ==
+- an imported, proved target's head still says "No steward yet (steward it)": the steward
+  exemption is F35-T6's (R7), not this task's.
+- status_head draws a hollow dot beside "proved" (its map is keyed "resolved", the word is
+  "proved"); on main too, not touched.
+- targets/index.json carries no `origin`; the site reads it from target.yaml (target/v4).
+- groupings.json does not carry a signature's file path; the site finds the file among the
+  tree's schema-valid signatures by (grouping, signer, date) and links it when found.

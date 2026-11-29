@@ -21,6 +21,7 @@ from opn_gate import (
     evidence,
     explainers,
     glosses,
+    groupings,
     intake,
     layout,
     literature,
@@ -30,6 +31,7 @@ from opn_gate import (
     schemas,
     sections,
     signed,
+    sources,
     watch,
 )
 from opn_gate import graph as graphmod
@@ -639,6 +641,27 @@ def _retired(claim: dict[str, Any]) -> bool:
 
 
 @dataclass(frozen=True)
+class GroupingsView:
+    """F35-T9 (D-37 v3.53): a target's ``groupings.json`` and the one grouping it shows.
+
+    ``product`` is the validated product. ``shown`` is the shown grouping's own record
+    (``grouping/v1``), read from the tree and held to its content hash, or ``None`` when the
+    product shows none or the file does not read. The rest is what the page links: each valid
+    signature's file, each held document's main file, and how many declarations each
+    module-prefix member covers (``None`` where the import has no index)."""
+
+    product: dict[str, Any]
+    shown: dict[str, Any] | None = None
+    shown_path: str | None = None  # relative to the graph root
+    #: (grouping hash, signer, date) -> the signature's file, relative to the graph root
+    signature_paths: dict[tuple[str, str, str], str] = field(default_factory=dict)
+    #: document id -> its held source's main file, relative to the graph root
+    held: dict[str, str] = field(default_factory=dict)
+    #: (import, module prefix) -> the declarations under it
+    under: dict[tuple[str, str], int | None] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class TargetView:
     target_id: str
     graph: dict[str, Any]
@@ -674,10 +697,19 @@ class TargetView:
     #: F26-R16: the review's records under ``targets/<t>/review/``; ``None`` for a target with
     #: no review (no ``review.yaml``).
     review_records: ReviewView | None = None
+    #: F35-T9 (D-37 v3.53): ``groupings.json`` and the grouping it names as shown; ``None`` for
+    #: a target with no such product, whose page is then what it was before groupings existed.
+    groupings: GroupingsView | None = None
 
     @property
     def root(self) -> str:
         return str(self.graph["root"])
+
+    @property
+    def imported(self) -> bool:
+        """F35-T9 (D-6 v3.53): the record marks the target's proof as entered with its authors'
+        Lean (``origin: imported``, ``target/v4``); absent on every other target."""
+        return (self.record or {}).get("origin") == "imported"
 
     def gloss_subject(
         self, kind: str, *, node: str | None = None, module: str | None = None
@@ -1580,6 +1612,79 @@ def _version(
     )
 
 
+#: F35-T9: the ``groupings.json`` versions this generator renders, and the record versions it
+#: reads for the shown grouping. Sets, never a pin (D-34; the 2026-10-18 rule): name every
+#: version the live graph may still carry.
+GROUPINGS_FILE = groupings.PRODUCT_FILE
+GROUPINGS_SCHEMAS: tuple[str, ...] = ("groupings/v1",)
+GROUPING_SCHEMAS: tuple[str, ...] = ("grouping/v1",)
+
+
+def _load_groupings(root: Path, target_dir: Path) -> GroupingsView | None:
+    """F35-T9 (D-37 v3.53): the target's ``groupings.json`` and the grouping it shows.
+
+    No product, no view: a target without groupings renders as it always did. The section is a
+    display aid, so a product that does not read — malformed, another version, naming another
+    target — is skipped with a warning and the page goes without it (C7; the 2026-09-17 rule).
+    The shown grouping is read from the tree through the gate's own loader, which holds each
+    file to its schema and to the hash it is named for; one that does not pass is not shown as
+    the grouping the product names, and none of its urls is allowed on a page."""
+    path = target_dir / GROUPINGS_FILE
+    if not path.is_file():
+        return None
+    try:
+        doc = schemas.load_json(path)
+    except schemas.SchemaError as exc:
+        log.warning("%s skipped: it does not validate: %s", path, exc)
+        return None
+    if doc.get("schema") not in GROUPINGS_SCHEMAS or doc.get("target") != target_dir.name:
+        log.warning("%s skipped: it is %s for %s", path, doc.get("schema"), doc.get("target"))
+        return None
+    shown = next(
+        (
+            g
+            for g in groupings.load(target_dir)
+            if g.hash == doc["shown"] and g.doc.get("schema") in GROUPING_SCHEMAS
+        ),
+        None,
+    )
+    if shown is None and doc["shown"] is not None:
+        log.warning("%s: the shown grouping %s does not read", path, str(doc["shown"])[:12])
+    signature_paths = {
+        (s.grouping, s.signer, s.date): s.path.relative_to(root).as_posix()
+        for s in reversed(groupings.load_signatures(target_dir))  # the first file wins
+    }
+    held: dict[str, str] = {}
+    under: dict[tuple[str, str], int | None] = {}
+    if shown is not None:
+        for document in shown.doc["documents"]:
+            sha = document["source"]
+            record = sources.load(target_dir, str(sha)) if sha is not None else None
+            if record is None:
+                continue
+            main = sources.source_dir(target_dir, str(sha)) / str(record["main"])
+            if main.is_file():
+                held[str(document["id"])] = main.relative_to(root).as_posix()
+        indexes: dict[str, groupings.Index | None] = {}
+        for group in shown.doc["groups"]:
+            for member in group["members"]:
+                if "modules" not in member:
+                    continue
+                name, prefix = str(member["import"]), str(member["modules"])
+                if name not in indexes:
+                    indexes[name] = groupings.load_index(target_dir, name)
+                index = indexes[name]
+                under[name, prefix] = len(index.under(prefix)) if index is not None else None
+    return GroupingsView(
+        product=dict(doc),
+        shown=dict(shown.doc) if shown is not None else None,
+        shown_path=shown.path.relative_to(root).as_posix() if shown is not None else None,
+        signature_paths=signature_paths,
+        held=held,
+        under=under,
+    )
+
+
 def _load_definitions(root: Path, target_dir: Path) -> tuple[LeanFile, ...]:
     """F20-T8 (R13): each definition module under ``defs/``, by path, as the products list them."""
     defs = target_dir / glosses.DEFS_DIR
@@ -1640,5 +1745,6 @@ def load_site(root: Path, commit: str) -> Site:
             review=dict(graph["review"]) if isinstance(graph.get("review"), dict) else None,
             open_pairs=[dict(p) for p in graph.get("open_pairs") or []],
             review_records=_load_review(root, target_dir),
+            groupings=_load_groupings(root, target_dir),
         )
     return site
