@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: 1 / (↑x * Real.log ↑x)
+  justification: 'WellSeparatedSet A includes A ⊆ (1, ∞) (the docstring''s ''A ⊆ (1, ∞)''), so every x in A has x > 1 and log x > 0: the divisor x · log x is positive and never zero.'
+- checker: junk-value
+  location: Real.log ↑x
+  justification: WellSeparatedSet A includes A ⊆ (1, ∞), so every x in A has x > 1; Real.log is only taken of a value above 1, never a non-positive one.

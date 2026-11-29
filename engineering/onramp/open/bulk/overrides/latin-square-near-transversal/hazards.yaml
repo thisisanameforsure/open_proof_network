@@ -1,0 +1,3 @@
+- checker: nat-sub
+  location: n - 1
+  justification: A near-transversal of a latin square of order n has n - 1 cells (the definition's docstring). The truncation only bites at n = 0, where the empty latin square has the empty selection; the conjecture is about n ≥ 1, unaffected.

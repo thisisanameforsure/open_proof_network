@@ -1,0 +1,3 @@
+- checker: nat-sub
+  location: Fintype.card σ - 1
+  justification: (n - 1)^2 is the docstring's Černý bound for a DFA with n states. The truncation only bites at n = 0 states, where (0 - 1)^2 = 0 and the empty word is the only candidate; for n ≥ 1 the subtraction is exact.

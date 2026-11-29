@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: 1 / (↑n + 1)
+  justification: The denominator is a natural number plus one cast to the reals, at least 1, never zero. The docstring says 'The first sequence is indexed by n+1 to start at positive sizes', so this is M(n+1)^(1/(n+1)).
+- checker: div-zero
+  location: 1 / 2 ^ k
+  justification: The denominator 2^k is positive for every k, so the division is never by zero; it is the docstring's exponent 1/2^k in a_k^(1/2^k).
