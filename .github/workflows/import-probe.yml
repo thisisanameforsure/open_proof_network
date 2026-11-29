@@ -30,7 +30,99 @@ env:
   PIN_TOOLCHAIN: leanprover/lean4:v4.33.1
   PIN_MATHLIB: 0df444a360eaa60ab8c11dca51a86af692955474
 jobs:
+  # Erdős 339 (both density clauses): a third candidate, asked 2026-11-29. Six Apache-2.0 files at
+  # Lean 4.32.1 plus two modules its bootstrap.py cuts from plby/lean-proofs' Erdos339.lean at the
+  # same pinned commit (sha256-checked; read before this job ran it: it fetches one URL and writes
+  # two files). Here: does it build at the network's pin instead of its own.
+  probe339:
+    name: probe (Erdős 339)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      E339_REPO: https://github.com/x2515102083/erdos339-upper-density
+      E339_SHA: 0efb66fcc18ce26d38496e971a5d2b59d3dfa9b4
+    steps:
+      - name: Install elan and the pinned toolchain
+        run: |
+          curl -sSfL https://github.com/leanprover/elan/releases/latest/download/elan-x86_64-unknown-linux-gnu.tar.gz | tar xz
+          ./elan-init -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$PIN_TOOLCHAIN"
+      - name: Fetch the repository at its pinned commit and run its bootstrap
+        run: |
+          git clone -q "$E339_REPO" probe
+          cd probe
+          git checkout -q "$E339_SHA"
+          python3 -I bootstrap.py
+          wc -c Erdos339/*.lean Util/*.lean
+      - name: Move the project to the network's pin
+        working-directory: probe
+        run: |
+          mkdir -p ../out
+          cat lakefile.toml
+          echo "$PIN_TOOLCHAIN" > lean-toolchain
+          cat > lakefile.toml <<EOF
+          name = "Erdos339"
+          defaultTargets = ["Erdos339"]
+
+          [[lean_lib]]
+          name = "Erdos339"
+
+          [[lean_lib]]
+          name = "Util"
+
+          [[require]]
+          name = "mathlib"
+          git = "https://github.com/leanprover-community/mathlib4.git"
+          rev = "$PIN_MATHLIB"
+          EOF
+          rm -f lake-manifest.json
+          lake update 2>&1 | tail -5
+          set -o pipefail
+          lake exe cache get 2>&1 | tail -3
+          test -f .lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean
+      - name: "339: build at the pin"
+        if: always()
+        working-directory: probe
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o ../out/339.time lake build 2>&1 | tee ../out/339.log | tail -60
+      - name: "339: the repository's own audit (statements and axioms)"
+        if: always()
+        working-directory: probe
+        run: |
+          set -o pipefail
+          cat Audit.lean
+          /usr/bin/time -v -o ../out/339-audit.time lake env lean Audit.lean 2>&1 | tee ../out/339-audit.log | tail -60
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "erdos339 $E339_SHA  pin $PIN_TOOLCHAIN mathlib $PIN_MATHLIB"
+            for t in 339 339-audit; do
+              f="out/$t.time"
+              if [ -f "$f" ]; then
+                echo "$t: exit $(awk -F': ' '/Exit status/{print $2}' "$f")," \
+                     "wall $(awk -F'): ' '/Elapsed/{print $2}' "$f")," \
+                     "peak-rss $(awk -F': ' '/Maximum resident/{printf "%d MiB", $2/1024}' "$f")," \
+                     "errors $(grep -c '^error' "out/$t.log" || true)"
+              else
+                echo "$t: not run"
+              fi
+            done
+            grep -h "depends on axioms" out/339-audit.log || true
+            grep -hm5 -A8 'error' out/339.log out/339-audit.log || true
+          } | tee out/summary.txt >> "$GITHUB_STEP_SUMMARY"
+          cat out/summary.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: import-probe-339
+          path: out/
+          if-no-files-found: error
+  # Answered by run 46259101152 (engineering/evidence/F35/task-0.txt); re-asked only by hand.
   probe:
+    if: github.event_name == 'workflow_dispatch'
     name: probe (Erdős ${{ matrix.dev }})
     runs-on: ubuntu-24.04
     timeout-minutes: 355

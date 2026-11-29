@@ -33,4 +33,67 @@ info: ErdosProblems/Erdos753.lean:598:0: 'Erdos753.not_erdos_753' depends on axi
 info: OpnProbe/E753.lean:20:0: 'OpnProbe753.root' depends on axioms: [propext, Classical.choice, Quot.sound]
 Build completed successfully (2350 jobs).
 
-== Erdős 964: appended when its job ends
+== Erdős 964 — same run, job 'probe (Erdős 964)' (11:52:26Z to 12:13:00Z)
+source 8822f7ddef30fadbd92e1c6ab4ed897af356af5e  boundedgaps ffbb65c21afc8a36ace67720f1b0df1c63d26bd1  pin leanprover/lean4:v4.33.1 mathlib 0df444a360eaa60ab8c11dca51a86af692955474
+runner: 4 cpu, 15701 MiB
+753: not run
+753-statement: not run
+964-gpy: exit 0, wall 19:41.70, cpu-user 3496.26 s, peak-rss 7169 MiB, errors 0, built 591
+964: exit 0, wall 0:46.01, cpu-user 130.48 s, peak-rss 6889 MiB, errors 0, built 0
+964-statement: exit 0, wall 0:06.43, cpu-user 6.94 s, peak-rss 6655 MiB, errors 0, built 0
+--- axioms
+info: ErdosProblems/Erdos964.lean:1565:0: 'Erdos964.erdos_964' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [9299/9299] Built OpnProbe.E964 (3.1s)
+info: OpnProbe/E964.lean:22:0: 'OpnProbe964.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: OpnProbe/E964.lean:23:0: 'OpnProbe964.paper' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (9299 jobs).
+--- first errors
+--- built oleans outside Mathlib
+1.2G	probe/.lake/build
+1.2G	probe/.lake/packages/BoundedGaps/BoundedGaps/.lake/build
+
+== patches.log
+applied formalpantheon-v4.33.0.patch
+applied formalpantheon-v4.33.0-s2.patch
+applied boundedgaps-linter-v4.33.0.patch
+ 47 files changed, 106 insertions(+), 100 deletions(-)
+
+== 964-gpy.time / 964.time / 964-statement.time
+[964-gpy]
+	User time (seconds): 3496.26
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 19:41.70
+	Maximum resident set size (kbytes): 7341476
+	Exit status: 0
+[964]
+	User time (seconds): 130.48
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:46.01
+	Maximum resident set size (kbytes): 7055280
+	Exit status: 0
+[964-statement]
+	User time (seconds): 6.94
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.43
+	Maximum resident set size (kbytes): 6815516
+	Exit status: 0
+
+== modules built: BoundedGaps 417, ErdosProblems 175
+== slowest modules (s)
+382 BoundedGaps.Maynard.SmallKGeneratedCertificate
+173 BoundedGaps.Maynard.SmallKNumeratorGrouping
+172 BoundedGaps.Maynard.SmallKGrouping
+130 BoundedGaps.Maynard.SmallKNumeratorGeneratedRows
+40 ErdosProblems.Erdos964
+35 BoundedGaps.Foundations.Admissible
+
+== 964-statement.log (tail)
+ℹ [9298/9299] Replayed ErdosProblems.Erdos964
+info: ErdosProblems/Erdos964.lean:1565:0: 'Erdos964.erdos_964' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [9299/9299] Built OpnProbe.E964 (3.1s)
+info: OpnProbe/E964.lean:22:0: 'OpnProbe964.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: OpnProbe/E964.lean:23:0: 'OpnProbe964.paper' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (9299 jobs).
+
+== Sources read 2026-11-29
+arXiv:2505.00727v2 e-print source: main.tex 189 lines 7267 bytes, main.bbl, 00README.json; one \label (thm:GGPY); licence CC BY 4.0 per the listing
+Alon, Choice numbers of graphs; a probabilistic approach: not on arXiv (API search au:Alon ti:"choice numbers" = 0 results; 0802.2157 is Gutner's)
+plby/lean-proofs: GitHub licence null; no licence or permission text in README.md, ErdosProblems/README.md or AGENTS.md at 8822f7dd
+frenzymath/FormalPantheon: Apache-2.0

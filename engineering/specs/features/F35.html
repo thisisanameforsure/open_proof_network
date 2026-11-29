@@ -12,8 +12,8 @@
 <p class="subtitle">An already-proved theorem enters with the Lean its authors wrote, verbatim, as a
 development the gate builds and attests once; a node&rsquo;s proof may then name a theorem of that
 development. A grouping record names sets of nodes and declarations, summarises them, and anchors them to
-places in a paper. DRAFT: proposes two decisions (D-37, D-38) that do not exist yet; nothing here is built
-until the owner approves the amendment (Q1).</p>
+places in a paper. Proposes two decisions, D-37 and D-38, which the owner approved on
+2026-11-29 (Q1) and T1 applies.</p>
 
 <h2>1. Summary</h2>
 <p>Two settled results are the first cases, and their authors have agreed: Erd&#337;s 753 (N. Alon,
@@ -36,8 +36,13 @@ attestation. Fidelity review, steward signing, attestations, the ledger and the 
 unchanged.</p>
 <p>The probe (T0) showed this on Erd&#337;s 753: the file builds unchanged at Lean 4.33.1 in 5 seconds,
 peak 3.0 GiB, and a statement restated apart from the authors&rsquo; namespace is proved by
-<code>Erdos753.erdos_753_negation</code> with the standard three axioms. Erd&#337;s 964&rsquo;s cost is
-recorded in &sect;6 when its run ends.</p>
+<code>Erdos753.erdos_753_negation</code> with the standard three axioms. Erd&#337;s 964 builds at the pin
+too: 592 modules in 20 minutes, peak 7.2 GiB, and both of its statements are proved by naming the
+authors&rsquo; theorems (&sect;6).</p>
+<p>The correspondence is drawn against the paper&rsquo;s LaTeX source, not its PDF: labelled theorems and
+line numbers are what an anchor can name and a checker can resolve. Eberhard&rsquo;s arXiv source is one
+189-line file under CC BY 4.0, and the graph holds it. Alon&rsquo;s 1992 paper is not on arXiv and has no
+public source (Q12).</p>
 <p>A paper and its Lean were not written to correspond. Alon&rsquo;s paper has six numbered results and the
 Lean proves two of them, one in a weaker form; Eberhard&rsquo;s paper is three pages with no numbered
 lemma, its Lean has 59, and nine tenths of the Lean proves a theorem the paper only cites. A
@@ -139,7 +144,8 @@ everything on the brief&rsquo;s parked list.</p>
     be quoted, R11); an ordered list of groups, each with an id, a title, a one- or two-sentence summary, a
     <code>kind</code> (<code>paper-item</code>, <code>cited-result</code>, <code>definitions</code>,
     <code>plumbing</code>, <code>agent-proposed</code>), an optional parent, its members, an optional anchor
-    (document, label or section, page, and a short quoted phrase), and <code>formalized</code>; a list of
+    (document, and at least one of: a LaTeX <code>\label</code>, a line range of the held source, a
+    section, a page; and optionally a short quoted phrase), and <code>formalized</code>; a list of
     differences, each naming a member, what the document says, what the Lean says, and a relation
     (<code>equal</code>, <code>stronger</code>, <code>weaker</code>, <code>more-general</code>,
     <code>different-definition</code>, <code>partial</code>); the author, the drafting model, the date, and
@@ -150,7 +156,9 @@ everything on the brief&rsquo;s parked list.</p>
     tree or the import&rsquo;s <code>declarations.json</code> (<code>grouping-member-unknown</code>); a
     declaration or node in two groups neither of which is the other&rsquo;s ancestor
     (<code>grouping-member-twice</code>); a parent cycle; a group with no members that is not
-    <code>formalized: false</code>; an anchor naming a document the record does not list; a quoted phrase
+    <code>formalized: false</code>; an anchor naming a document the record does not list; a label or a line range that the held source
+    does not contain (<code>grouping-anchor-unresolved</code>); a quoted phrase that is not in the held
+    source at that anchor; a quoted phrase
     from a document whose text may not be quoted, or longer than the limit in &sect;6. Any number of
     groupings of one target may coexist (as competing skeletons do, D-31).</td></tr>
   <tr><td>F35-R10</td><td>An active steward of the target, or a curator, may sign a grouping
@@ -159,16 +167,24 @@ everything on the brief&rsquo;s parked list.</p>
     superseded, who signed it, and which one is <em>shown</em>: the newest signed and unsuperseded, else
     the newest unsuperseded. For an imported target it shall also publish the coverage: declarations in no
     group, and groups marked not formalized.</td></tr>
-  <tr><td>F35-R11</td><td>The graph shall hold a source document&rsquo;s text
-    (<code>targets/&lt;id&gt;/sources/&lt;sha256&gt;.&lt;ext&gt;</code>) only when its licence is in the
-    allowlist or the grouping&rsquo;s target carries a recorded permission from the rights holder (who,
-    date, scope, where kept). Otherwise the document is cited by URL and hash and never copied, and quoted
-    phrases are refused (R9). This is intake&rsquo;s rule for statements (F11-Q24) applied to prose.</td></tr>
+  <tr><td>F35-R11</td><td>The graph shall hold a source document as its LaTeX source,
+    <code>targets/&lt;id&gt;/sources/&lt;sha256&gt;/</code> with every file of the e-print as fetched and a
+    record <code>source.yaml</code> (<code>source/v1</code>: title, authors, origin URL, version, the
+    archive&rsquo;s sha256, licence, the top-level file), only when its licence is in the allowlist or the
+    record carries a permission from the rights holder (who, date, scope, where kept). Otherwise the
+    document is cited by URL and hash and never copied, anchors to it may name a section and a page only,
+    and quoted phrases are refused (R9). This is intake&rsquo;s rule for statements (F11-Q24) applied to
+    prose. A source directory is added in the <code>import</code> mode (R2), by a curator.</td></tr>
   <tr><td>F35-R12</td><td>The context bundle of a node of a target with groupings shall carry the shown
     grouping, the source documents&rsquo; references, and for an imported target the import record and the
     path of its declaration index, through the existing read path (D-28); the service shall expose one
     write, a grouping submission, held to R9 before any pull request opens (F13-T21&rsquo;s rule), and one
     signature route.</td></tr>
+  <tr><td>F35-R14</td><td><code>opn-gate source fetch-arxiv &lt;id&gt;v&lt;n&gt;</code> shall download that
+    version&rsquo;s e-print source, refuse an identifier without a version, unpack it reading the archive as
+    untrusted data (no path outside the directory, no links, a size limit), read the licence from the
+    listing&rsquo;s metadata, and stage the directory and record of R11. It shall refuse a PDF-only e-print
+    (<code>source-no-latex</code>) and never run TeX.</td></tr>
   <tr><td>F35-R13</td><td>When a graph is re-pinned to a new toolchain or Mathlib commit, an import&rsquo;s
     attestation at the old pin shall not satisfy R6. The re-pin shall name each import and either rebuild it
     (a new attestation beside the old) or record repairs, held to F25&rsquo;s rule for ports: proof bodies
@@ -229,9 +245,15 @@ from Mathlib&rsquo;s cache:</p>
   <tr><td>Erd&#337;s 753</td><td>1 (28 KB)</td><td>4.8 s</td><td>3.0 GiB</td><td>builds unchanged; statement
     proved by naming the theorem; axioms <code>propext</code>, <code>Classical.choice</code>,
     <code>Quot.sound</code></td></tr>
-  <tr><td>Erd&#337;s 964</td><td>175 (813 KB) + BoundedGaps 651 (5.0 MB)</td><td colspan="3">pending: the run
-    is recorded in <code>engineering/evidence/F35/task-0.txt</code></td></tr>
+  <tr><td>Erd&#337;s 964</td><td>175 (813 KB) + 417 of BoundedGaps&rsquo; 651 (the part imported)</td>
+    <td>20 min 28 s wall, 60 min CPU; slowest module 6 min 22 s</td><td>7.2 GiB</td><td>builds with the
+    source&rsquo;s three patches; both statements proved by naming the theorems (6 s, peak 6.7 GiB); the
+    same three axioms; 1.2 GiB of oleans</td></tr>
+  <tr><td>Erd&#337;s 339</td><td colspan="4">asked 2026-11-29 (Q11); job <code>probe339</code></td></tr>
 </table>
+<p>Two of these numbers break today&rsquo;s caps and are Q10: a node whose one-line proof imports Erd&#337;s
+964 peaks at 6.7 GiB against <code>step3_caps.memory_mib</code> of 4096, and its oleans are 1.2 GiB to
+fetch on every gate run.</p>
 <p>The import build has its own caps, set per import in its record and bounded by the hosted runner&rsquo;s
 six hours. A node that names an import pays step 3 and step 4 for its own one-line module only, inside
 <code>step3_caps</code> as today, plus the fetch of the import&rsquo;s oleans. A vendored tree is limited to
@@ -254,7 +276,7 @@ hand files), F18 (<code>used</code>), F20 and F22 (explainer mode and signatures
 F25 (port repairs), F26 (formalization review).</p>
 
 <h2>9. Open questions / judgment calls</h2>
-<p><strong>F35-Q1 &mdash; Two new decisions, proposed (the owner&rsquo;s to approve before T1).</strong>
+<p><strong>F35-Q1 &mdash; Two new decisions (approved by the owner, 2026-11-29).</strong>
 <em>D-37, groupings:</em> a grouping is a recorded artifact of the graph repository, commentary on
 structure and never evidence, accepted by path check, content-hashed, attributed to a person and a drafting
 model, immutable, corrected by a superseding record; groupings of one target may compete; a steward&rsquo;s
@@ -266,7 +288,7 @@ node&rsquo;s statement never imports it; such a target is on the formalization t
 exempt from the steward rule and never credited as novelty. This amends D-3 (two new directories),
 D-4 (steps 2 to 4 for a node with an import), D-6 (a fourth intake kind) and D-31 (&ldquo;prose is never
 an artifact&rdquo; stands: a grouping, like an explainer, is not one).</p>
-<p><strong>F35-Q2 &mdash; Vendor the files, or pin a commit?</strong> Vendored (R1). Everything in the
+<p><strong>F35-Q2 &mdash; Vendor the files, or pin a commit? (the owner, 2026-11-29: vendor.)</strong> Vendored (R1). Everything in the
 network is rebuildable from the graph, and a repository named by commit can be deleted or made private; the
 record then names bytes nobody can fetch. The cost is 5.8 MB in the graph&rsquo;s history for Erd&#337;s
 964. The alternative, a commit and a tree hash with the files fetched at build time, is one field&rsquo;s
@@ -275,13 +297,21 @@ difference in the record and can be chosen per import later if size becomes a pr
 layers with different owners: the main file (D. Chin and models; no licence stated in the file or either
 repository it passed through), the 174 GPY modules (B. Alexeev&rsquo;s commit of 2026-08-25; none stated),
 and BoundedGaps (frenzymath/FormalPantheon, Apache-2.0, plus three compatibility patches from
-plby/lean-proofs). The owner reports that everyone has agreed. R3 needs each grant written down with a
-date and a licence before the import pull request; BoundedGaps needs only its notice.</p>
-<p><strong>F35-Q4 &mdash; Alon&rsquo;s text.</strong> The owner has Alon&rsquo;s approval. The paper appeared
-in <em>Combinatorics, Probability and Computing</em> (1992) and the PDF carries no licence, so the
-publisher may hold the copyright in the published text. R11 records the author&rsquo;s permission and
-proceeds on it; the record says whose permission it is.</p>
-<p><strong>F35-Q5 &mdash; What a Lean bump does to an import.</strong> Every target pins one toolchain, and
+plby/lean-proofs). The owner reports that everyone has agreed, and ruled on 2026-11-29 that B. Alexeev&rsquo;s permission is
+taken at the level of his repository: one grant, scope <code>plby/lean-proofs</code>, covers every file of
+his there, the GPY modules and the patches included. The repository itself states no licence, so the grant
+record still has to say which listed licence the permission is under and where it is kept; D. Chin&rsquo;s
+main file needs its own. BoundedGaps needs only its notice.</p>
+<p><strong>F35-Q4 &mdash; Which text (the owner, 2026-11-29: the arXiv version, and its LaTeX).</strong> The
+graph holds the arXiv e-print source and anchors to it (R11, R14); a journal&rsquo;s typeset version is
+cited and never copied. For Eberhard that is arXiv:2505.00727v2, CC BY 4.0, the accepted version.</p>
+<p><strong>F35-Q12 &mdash; Alon&rsquo;s paper has no arXiv version (open; the owner&rsquo;s).</strong> Searched
+2026-11-29: nothing by Alon under that title; arXiv:0802.2157 with a similar title is S. Gutner&rsquo;s. The
+only public text is the PDF on the author&rsquo;s page, with no licence stated, from a 1992 journal. Until
+Alon supplies a source file under his recorded permission, R11 holds nothing for Erd&#337;s 753 and its
+grouping anchors by section and page with no quotations. That is enough for the coverage map and the
+differences; it is not enough for a page that shows the author&rsquo;s text.</p>
+<p><strong>F35-Q5 &mdash; What a Lean bump does to an import (the owner, 2026-11-29: as drafted).</strong> Every target pins one toolchain, and
 BoundedGaps already needed 47 patched files to move from 4.32 to 4.33. R13 keeps a proved node proved by
 the attestation it merged under and says plainly that it is not reproducible at the new pin until someone
 repairs the import. The stricter alternative, refusing a re-pin until every import rebuilds, would let one
@@ -304,12 +334,34 @@ files (T0 checks that it elaborates).</p>
 4.29.1 copy on <code>main</code>; the same repository&rsquo;s <code>src/latest</code> copy at
 <code>8822f7dd</code> is the 4.33.0 text and builds at the pin, so the import takes that one.</p>
 
+<p><strong>F35-Q10 &mdash; The caps a node meets when its proof imports a large development (open; the
+owner&rsquo;s).</strong> T0 measured 6.7 GiB to elaborate one line that imports Erd&#337;s 964, because the
+import&rsquo;s environment is loaded whole; step 3 allows 4096 MiB, and <code>step3_caps</code> is part of
+the trust base every target agrees on. Proposed: an import&rsquo;s attestation records the peak memory its
+entry theorems need, and a node declaring that import is given that much plus a margin, bounded by a
+ceiling in the gate-spec (the hosted runner has 16 GiB). The 1.2 GiB of oleans is fetched once per gate
+run of such a node, three nodes in all for these two targets, so it costs minutes and not design.</p>
+<p><strong>F35-Q11 &mdash; Erd&#337;s 339 as a third case (asked by the owner, 2026-11-29).</strong>
+<code>x2515102083/erdos339-upper-density</code> at <code>0efb66fc</code> proves both density clauses of
+Erd&#337;s 339 (Hegyv&aacute;ri, Hennecart and Plagne, 2003). It is six small files under Apache-2.0 at Lean
+4.32.1, plus two modules its <code>bootstrap.py</code> cuts out of <code>plby/lean-proofs</code>&rsquo;
+<code>Erdos339.lean</code> at the same commit this spec pins, with one proof line changed. Its own notice
+calls that upstream file its remaining limitation, because the file has no licence; the repository-level
+grant of Q3 removes it. What it needs that the first two do not: the import record must be able to say
+that a vendored file was <em>derived</em> from a source by a named script (R1&rsquo;s patches cover a diff,
+not a cut); whether it builds at 4.33.1 is job <code>probe339</code>; the three authors of the paper have
+not been asked; and the paper is a 2003 journal article, so Q12&rsquo;s gap applies to it too.</p>
+
 <h2>10. Status</h2>
-<div class="rule"><strong>status:</strong> draft &mdash; written 2026-11-29 from the owner&rsquo;s brief of
-2026-11-28 and six rulings of 2026-11-29 (landing route C; all authors agreed; Alon&rsquo;s permission;
-964&rsquo;s root and second node; formalization track with an imported marker; F35). The decisions
-amendment of Q1 is not applied &middot; <strong>Tasks:</strong> <strong>T0</strong> in progress (753 &#10003;
-2026-11-29, run 46259101152; 964 running) &middot; T1&ndash;T12 not started</div>
+<div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, with Q10, Q11 and Q12 open
+&mdash; written from the owner&rsquo;s brief of 2026-11-28 and two rounds of rulings on 2026-11-29 (landing
+route C; all authors agreed; 964&rsquo;s root and second node; formalization track with an imported marker;
+F35; then: the amendment approved, vendoring, B. Alexeev&rsquo;s grant at repository level, the Lean-bump
+rule, the arXiv LaTeX source as the text). The decisions amendment is approved and not yet applied (T1)
+&middot; <strong>Tasks:</strong> <strong>T0 &#10003; 2026-11-29</strong> (run 46259101152: 753 builds at the pin
+in 4.8 s, 964 in 20 min 28 s, every statement proved by naming the authors&rsquo; theorem, axioms standard;
+<code>engineering/evidence/F35/task-0.txt</code>; the 339 job added after) &middot; T1&ndash;T12 not
+started</div>
 
 <h2>Tasks</h2>
 <table>
@@ -345,8 +397,9 @@ amendment of Q1 is not applied &middot; <strong>Tasks:</strong> <strong>T0</stro
     (R7; AC4).</td><td><code>gate/opn_gate/cli.py</code>, <code>intake.py</code>, <code>ledger.py</code>,
     <code>steward.py</code></td><td>T5</td>
     <td><code>uv run pytest gate/tests/test_intake_import_proof.py</code></td></tr>
-  <tr><td>F35-T7</td><td>The grouping record: mode, checks, signature, <code>groupings.json</code>, source
-    documents and permissions (R8&ndash;R11; AC5, AC7).</td>
+  <tr><td>F35-T7</td><td>The grouping record: mode, checks, signature, <code>groupings.json</code>; source
+    documents held as LaTeX, <code>source fetch-arxiv</code>, anchors resolved against the held source,
+    permissions (R8&ndash;R11, R14; AC5, AC7).</td>
     <td><code>gate/opn_gate/groupings.py</code>, <code>modes.py</code>, <code>products.py</code></td>
     <td>T2</td><td><code>uv run pytest gate/tests/test_grouping.py gate/tests/test_groupings_product.py</code></td></tr>
   <tr><td>F35-T8</td><td>The service: the grouping write and the signature route, refusals before a pull
