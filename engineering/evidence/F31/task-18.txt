@@ -1,0 +1,23 @@
+F31-T18 (Q20) — each choice in "Retire this route…" says what it does to the route. 2026-11-29.
+
+Why: the owner filed #2078 and #2166 to remove erdos-257's route through the fifteen special cases;
+both merged and were drawn, and the route stayed, because each retired a split under the primes
+case. The lead said "Retiring a split takes away every route through it". Service log for
+2026-11-29 before 11:34Z: no POST /shelvings; the live control, driven in headless Chromium with a
+faked session at 1440, 1024 and 390, sent the right body for the root's split. #2203 (11:34:39Z,
+merged 11:35:47Z) is the filing on the problem's own split.
+
+Red (root seam added unread, so the tests fail on the missing words): task-18-red.txt, 5 failed.
+Green: uv run --frozen python -m pytest site/tests/test_retire_choice_words.py  -> 5 passed
+Site suite: 1132 passed, 89 skipped (Playwright not in the venv). make lint, make types: clean.
+
+Live shape: site rendered for erdos-257 alone from graph origin/main e97ffc63 products (index and
+frontier narrowed to the one target, link check off since the other 442 targets are absent).
+32 choices across the page's routes; e.g.
+  route 1 · Split of Erdős problem 257: greedy walk       -> Removes this route. "Erdős problem 257" keeps its other split.
+  route 1 · Split of no rational is an infinite greedy sum -> Does not remove this route: it would then end at "…", left as one open statement. Only what is beneath that statement goes.
+  route 2 · Split of Erdős problem 257: case split         -> Removes this route. "Erdős problem 257" keeps its other split.
+Screenshots (faked steward session): task-18-chooser-1440.png, task-18-chooser-390.png; both
+effect lines visible, no sideways overflow (scrollWidth - innerWidth = 0 at both widths).
+
+Not done: the button in each choice still reads "Retire this route" (F34-T55's label).
