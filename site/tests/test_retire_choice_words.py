@@ -25,14 +25,14 @@ ROOT = "erdos-257"
 NAMES = {ROOT: "Erdős problem 257", "primes": "the primes case", "tt": "the §5 set-up"}
 
 
-def row(rid: str, *, cut: bool = False) -> RouteRow:
+def row(rid: str, *, cut: bool = False, shelving: str | None = None) -> RouteRow:
     node = rid.split("@", maxsplit=1)[0]
     return RouteRow(
         id=rid,
         node=node,
         partial=f"attempts/{rid.replace('@', '-')}-partial.lean",
         approach=f"approach of {rid}",
-        shelving="retired by someone" if cut else None,
+        shelving=shelving or ("retired by someone" if cut else None),
         cut=cut,
         holes=(),
     )
@@ -81,6 +81,16 @@ def test_a_split_already_cut_is_no_other_live_split() -> None:
     rows = {r.id: r for r in (row(f"{ROOT}@2"), row("primes@1"), row("primes@2", cut=True))}
     said = choices(a_set(f"{ROOT}@2", "primes@1"), rows)["primes"]
     assert said.startswith("Does not remove this route")
+
+
+def test_a_retired_split_with_a_proved_hole_left_is_no_other_live_split() -> None:
+    """Live, 2026-11-29: #2203 retired the problem's case split, and one of its holes (proved, and
+    used by a proof, so never shelved) stayed, so the row is not ``cut``; the page then said the
+    problem "keeps its other split" of the one split left. A split shelving has touched is dead."""
+    dead = row(f"{ROOT}@2", shelving="closes nothing (a hole is shelved and unproved)")
+    rows = {r.id: r for r in (row(f"{ROOT}@1"), dead)}
+    said = choices(a_set(f"{ROOT}@1"), rows)[ROOT]
+    assert said == "Removes this route."
 
 
 def test_the_lead_no_longer_says_every_split_removes_the_route() -> None:

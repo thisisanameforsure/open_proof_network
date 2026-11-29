@@ -2080,3 +2080,14 @@ The law of the project:
   the script as a subprocess with no `PYTHONPATH` is the one that sees it. And an incident's second
   half can already be fixed: the hour-long render was F14-T28's, two minutes now, measured before
   anything was built for it.
+- 2026-11-29 — The owner filed two retirements on erdos-257 that could not do what he wanted, and
+  a third that did (F31-T18–T20, Q20). **A sentence beside a control is a claim about the record**:
+  "Retiring a split takes away every route through it" is false wherever the split is its
+  statement's only one, because a cut then takes that statement directly; each choice now says its
+  own effect. **Ask the log before debugging the click**: "it's not working" was no request at all
+  that morning, which one filter over the service's access log showed, and the control was then
+  driven on the live page with a faked session and an intercepted POST. **Check the live page
+  after the deploy, in the state the record is actually in**: my render before #2203 could not
+  show a retired split that is not `cut` (one proved, used hole stays unshelved), and the deployed
+  words called it a live split. And a sync Playwright route handler that sleeps blocks the page's
+  own waits: hold the route and fulfil it later.

@@ -228,7 +228,13 @@ def retire_effect(
     stays. A cut takes a statement directly only where it has no live split (F27-R7), so retiring
     a statement's only live split leaves the route ending at that statement; the route goes only
     where the statement has another live split, or is the problem itself."""
-    others = sum(1 for o in route_rows.values() if o.node == r.node and o.id != r.id and not o.cut)
+    # live: shelving has done nothing to it (``shelving_words`` is None) — a retired split whose
+    # proved, used hole stays unshelved is not ``cut`` and is dead all the same (T20)
+    others = sum(
+        1
+        for o in route_rows.values()
+        if o.node == r.node and o.id != r.id and not o.cut and o.shelving is None
+    )
     name = name_of(r.node)
     if others:
         rest = "its other split" if others == 1 else f"its {others} other splits"
