@@ -1,0 +1,11 @@
+F31-T19 (Q20) — a filing says it is being sent. 2026-11-29.
+
+Why: the owner on #2203: "from a UI perspective it didn't do anything immediately, i had to wait a
+bit". Service log, 2026-11-28T19:26:31Z: "POST /shelvings ... status=201 ms=12423". In that time
+the page only disabled its buttons.
+
+Red: task-19-red.txt (2 failed: no .act-sending within a second of the click against a fake
+service that answers after 2 s; the script names no such line).
+Green: uv run --with 'playwright==1.58.0' python -m pytest site/tests/test_shelving_progress.py \
+  site/tests/test_shelving_controls.py site/tests/test_f34_retire_header.py  -> 19 passed
+The line is a role=status span, shown on the click and removed on any answer or failure.

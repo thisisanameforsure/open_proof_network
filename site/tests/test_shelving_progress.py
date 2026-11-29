@@ -27,6 +27,7 @@ import http.server
 import json
 import re
 import threading
+import time
 from collections.abc import Iterator
 from html import unescape
 from pathlib import Path
@@ -119,6 +120,7 @@ class Service(http.server.BaseHTTPRequestHandler):
     pull: dict[str, Any] | None = pull()  # swapped by the tests
     listing: dict[str, Any] = {"open": [], "awaiting_render": []}  # noqa: RUF012
     seen: list[str] = []  # noqa: RUF012
+    post_delay: float = 0.0  # the live filing takes about twelve seconds (F31-T19)
 
     def log_message(self, *_args: object) -> None:
         return
@@ -170,6 +172,7 @@ class Service(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        time.sleep(Service.post_delay)
         self.reply(201, {"pr_number": PR, "pr_url": f"{REPO}/pull/{PR}", "branch": "append/x"})
 
 
@@ -238,6 +241,39 @@ def file_retirement(page: Any, origin: str) -> None:
     page.locator(SLOT + " textarea").fill("A distraction.")
     page.locator(SLOT + " button.send").click()
     page.wait_for_selector(SLOT + " .act-progress")
+
+
+def test_a_filing_says_it_is_being_sent_while_the_service_works(fresh: Served) -> None:
+    """F31-T19: the owner, 2026-11-29, of #2203: "it didn't do anything immediately, i had to wait
+    a bit". The live ``POST /shelvings`` took 12.4 s and the page only disabled its buttons."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    Service.post_delay = 2.0
+    try:
+        with sync_api.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            open_problem(page, fresh.origin)
+            row = page.locator(
+                "li.route-row", has=page.locator(f'.retire-act[data-partial="{LATER}"]')
+            )
+            row.locator(".route-retire summary").click()
+            page.locator(SLOT + " button").click()
+            page.locator(SLOT + " textarea").fill("A distraction.")
+            page.locator(SLOT + " button.send").click()
+            sending = page.locator(SLOT + " .act-sending")
+            sending.wait_for(state="visible", timeout=1000)  # at once, not when it answers
+            assert "Filing" in sending.inner_text()
+            assert sending.get_attribute("role") == "status"
+            page.wait_for_selector(SLOT + " .act-progress", timeout=10000)
+            assert page.locator(SLOT + " .act-sending").count() == 0
+            browser.close()
+    finally:
+        Service.post_delay = 0.0
+
+
+def test_the_script_says_a_filing_is_being_sent() -> None:
+    script = (render.STATIC / "shelve.js").read_text(encoding="utf-8")  # as served, not as loaded
+    assert "act-sending" in script and "Filing" in script
 
 
 def steps(page: Any) -> dict[str, list[str]]:

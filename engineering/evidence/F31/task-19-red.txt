@@ -1,0 +1,5 @@
+E           playwright._impl._errors.TimeoutError: Locator.wait_for: Timeout 1000ms exceeded.
+E           Call log:
+E             - waiting for locator("li.route-row .retire-act[data-partial=\"attempts/20260924T000000Z-bob-partial.lean\"] .act-sending") to be visible
+E       assert ('act-sending' in '// Shelve, unshelve or retire from the site (F31-T11; D-14 v3.47). A page is static: a\n// statement\'s page carries ...mber) + ")");\n        });\n      });\n    }).catch(function () { /* the page stays as rendered */ });\n  });\n})();\n')
+2 failed, 6 deselected in 5.10s

@@ -1834,6 +1834,8 @@ svg.dag[data-view^="hard/"] .node.harder, svg.dag[data-view^="hard/"] .junction.
    the route standing is set in ink so it is not read past */
 .retire-effect { flex-basis: 100%; color: var(--muted); font-size: 12px; }
 .retire-effect.stays { color: var(--ink); font-weight: 600; }
+/* F31-T19: the line shown while a filing is being sent */
+.act-sending { display: block; flex-basis: 100%; margin-top: var(--s2); color: var(--muted); font-size: 13px; }
 /* the statements on no route: a quiet line under the drawing, to §2 */
 .off-route-line { margin: var(--s3) 0 0; font-family: var(--sans); font-size: 13px; }
 .off-route-line a { color: var(--muted); text-decoration: underline; }

@@ -236,7 +236,15 @@
   // --- the controls -------------------------------------------------------------------------
   function post(host, body, controls, out) {
     controls.forEach(function (c) { c.disabled = true; });
+    // F31-T19: the service opens a pull request before it answers (about ten seconds); say so at
+    // once, so a press of "File it" is seen to have done something
+    out.textContent = "";
+    var sending = el("span", { "class": "act-sending", role: "status" },
+      "Filing\u2026 the service is opening the record, about ten seconds.");
+    host.appendChild(sending);
+    function sent() { if (sending.parentNode) { sending.parentNode.removeChild(sending); } }
     O.call("POST", "/shelvings", body).then(function (r) {
+      sent();
       if (r.status === 201 && r.data && typeof r.data.pr_number === "number") {
         var entry = {
           pr: r.data.pr_number,
@@ -257,6 +265,7 @@
       out.textContent = O.errorText(r);
       controls.forEach(function (c) { c.disabled = false; });
     }, function () {
+      sent();
       out.textContent = O.errorText(null);
       controls.forEach(function (c) { c.disabled = false; });
     });
