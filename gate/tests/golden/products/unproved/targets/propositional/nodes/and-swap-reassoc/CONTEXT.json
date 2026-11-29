@@ -65,7 +65,7 @@
   },
   "rendered_from": "5555555555555555555555555555555555555555",
   "review": null,
-  "schema": "context/v11",
+  "schema": "context/v12",
   "shelved": null,
   "statement": {
     "decl": "OpnProp.and_swap_reassoc",
