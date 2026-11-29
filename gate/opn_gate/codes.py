@@ -4152,6 +4152,55 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "An import is a finished proof. Take a version of the source with no sorry under the "
         "entry theorem and vendor it as a new import name.",
     ),
+    # --- F35-T5: a node that names an import (D-4 v3.53; grouped, not in letter order) ---------
+    "import-cache-missing": (
+        "gate",
+        4,
+        "A node lists an imported development whose compiled modules the olean cache does not "
+        "hold for this tree at this pin (or the graph names no cache, or the cache did not "
+        "answer). A node's gate run fetches an import's modules and never rebuilds them.",
+        "Nothing is wrong with the proof. The gate's owner runs the import build for that "
+        "import again with its upload step (opn-gate import-build --upload); then submit again.",
+    ),
+    "import-olean-mismatch": (
+        "gate",
+        4,
+        "A compiled module fetched from the olean cache for an imported development is missing "
+        "or does not hash to what the import's attestation names; the details name the module "
+        "and both hashes. A cached module is used only at the attested hash.",
+        "Nothing is wrong with the proof. The cache's copy is damaged or is not the attested "
+        "build: the gate's owner publishes the attested build again (opn-gate import-build "
+        "--upload); then submit again.",
+    ),
+    "import-unattested": (
+        "gate",
+        4,
+        "A node lists an imported development that has no attestation the node's proof can rest "
+        "on: none on the tree, one of another vendored tree, or one built at another toolchain "
+        "or Mathlib commit than the target's gate-spec pins. The details name the field.",
+        "The gate's owner runs the import build for that import at the target's pin (opn-gate "
+        "import-build), which writes and signs its attestation; then submit again. After a "
+        "re-pin every import needs a build at the new pin.",
+    ),
+    "proof-import-undeclared": (
+        "gate",
+        2,
+        "A proof, an alternate or a partial's assembly imports a module of an imported "
+        "development its node's META.yaml does not list, or, on a node that lists one, a module "
+        "that belongs to no imported development of the target.",
+        "Import only modules of the developments listed under `imports` in the node's "
+        "META.yaml, in the lines directly after the statement's own imports. The list is "
+        "written by a curator at intake and is not something a submission can change.",
+    ),
+    "statement-imports-import": (
+        "gate",
+        2,
+        "A Statement.lean, Witness.lean, Context.lean, Relation.lean or a defs/ module imports "
+        "a module of an imported development. A statement stands on the library and the "
+        "target's defs/ alone; only a proof may name an import.",
+        "State the theorem over Mathlib and the target's own definitions, and remove the "
+        "import; the proof is where the development's theorem is named.",
+    ),
 }
 
 CATALOG: dict[str, Code] = {code: Code(*row) for code, row in _ROWS.items()}

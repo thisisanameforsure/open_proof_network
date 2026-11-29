@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from opn_gate import graph as graphmod
-from opn_gate import layout, schemas
+from opn_gate import layout, node_imports, schemas
 from opn_gate.diagnostic import Diagnostic
 from opn_gate.toolchain import (
     CloseRequest,
@@ -117,6 +117,7 @@ def stage(  # noqa: PLR0915 — one walk, every kind of staged node in it
             layout.parse_statement(statement.read_text(encoding="utf-8")),
             chosen.read_text(encoding="utf-8"),
             node_id,
+            node_imports.roots_for(nodes_dir / node_id),  # F35-R6: import lines stand beside
         )
 
     def visit(node_id: str, chain: tuple[str, ...]) -> None:

@@ -19,9 +19,10 @@ from opn_gate.pipeline import Verdict
 from opn_gate.steps.base import RunContext
 from opn_gate.toolchain import ResolvedToolchain
 
-#: v8 (F32-R5, D-5 v3.49): carried_by; v7 (F25-R3, D-23 v3.37): automation; v6 (F08-T27): the
-#: footprint
-SCHEMA = "attestation/v8"
+#: v9 (F35-R6, D-4 v3.53): imports, on the record of a node that lists one and absent from
+#: every other; v8 (F32-R5, D-5 v3.49): carried_by; v7 (F25-R3, D-23 v3.37): automation; v6
+#: (F08-T27): the footprint
+SCHEMA = "attestation/v9"
 #: One list, defined in ``bounce`` because this module imports that one (F07-T5).
 ACCEPTED_SCHEMAS: tuple[str, ...] = bounce.ACCEPTED_SCHEMAS
 MASKED_FIELDS: tuple[str, ...] = ("runner", "merge_commit", "signature")
@@ -110,6 +111,14 @@ def build(  # noqa: PLR0913 — one argument per fact the record carries
             "timestamp": clock().astimezone(UTC).strftime(TIMESTAMP_FORMAT),
         },
     }
+    # F35-R6 (D-4 v3.53): the import attestations the run rested on, and what the proof term
+    # uses of each. A function of the tree: the attestation files' own hashes and step 8's
+    # reading. Left out of the record of a node that lists no import.
+    from opn_gate import node_imports  # noqa: PLC0415 — the steps import this module
+
+    rested_on = node_imports.attested(verdict.data, measured=footprint_of(verdict) is not None)
+    if rested_on is not None:
+        doc["imports"] = rested_on
     return schemas.validate(doc, SCHEMA)
 
 

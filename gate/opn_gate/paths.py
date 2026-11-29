@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import subprocess
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -112,7 +112,11 @@ def check_statement_hash(statement: Statement, meta: dict[str, object]) -> Diagn
 
 
 def check_proof_is_statement(
-    statement: Statement, proof_text: str, *, node_id: str | None = None
+    statement: Statement,
+    proof_text: str,
+    *,
+    node_id: str | None = None,
+    import_roots: Sequence[str] = (),
 ) -> Diagnostic | None:
     """R19: Proof.lean is Statement.lean with only the sorry body replaced.
 
@@ -126,14 +130,19 @@ def check_proof_is_statement(
     F08-R16: and with its *use lines* (``opn_gate.uses``), which declare what the proof draws on
     beyond the statement's header. They are removed before the comparison, so everything else
     in the file is held to the statement exactly as before; what they may name is
-    ``uses.check``'s question, and step 2 asks it of the same text."""
+    ``uses.check``'s question, and step 2 asks it of the same text.
+
+    F35-R6 (D-4 v3.53): ``import_roots`` are the module roots of the imported developments the
+    node's ``META.yaml`` lists; an import line under one stands beside the use lines and is
+    removed with them (``layout.split_uses``). Which development a line may name is
+    ``node_imports.artifact_problem``'s question."""
     from opn_gate import uses  # noqa: PLC0415 — uses reads layout, as this module does
 
     prefix = statement.prefix
     # F08-R16: use lines are the artifact's declaration, not part of the statement's text; with
     # them taken out, the rule below is the one it always was.
     written = proof_text
-    proof_text, _declared = uses.split(prefix, proof_text, node_id)
+    proof_text, _declared = uses.split(prefix, proof_text, node_id, import_roots)
     if node_id is not None and not proof_text.startswith(prefix):
         allowed = layout.with_own_context(prefix, node_id)
         if allowed != prefix and _without_helpers(allowed, proof_text)[0].startswith(allowed):

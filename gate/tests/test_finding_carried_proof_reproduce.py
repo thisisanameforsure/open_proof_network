@@ -91,7 +91,7 @@ def test_reproduce_a_born_proved_hole_writes_its_record_beside_the_partials(
     path = out / "hole-attestations" / f"{H1}.json"
     assert docs[-1] == {"hole_attestation": str(path)}
     doc = schemas.load_json(path)
-    assert schemas.violations(doc, "attestation/v8") == []
+    assert schemas.violations(doc, "attestation/v9") == []
     for key in ("node_id", "statement_hash", "artifact_hash", "steps", "verdict", "footprint",
                 "carried_by", "graph_commit", "trust_base"):  # fmt: skip
         assert doc[key] == committed[key], key
@@ -171,7 +171,7 @@ def test_a_declared_automation_block_is_copied_like_every_declared_field(
     (F32-R5), so a partial that declared one must still reproduce on either record."""
     root, merge, partial, hole = merge_attested(tmp_path, seam, capsys)
     doc = dict(partial if node == ROOT else hole, automation=AUTOMATION)
-    assert schemas.violations(doc, "attestation/v8") == []
+    assert schemas.violations(doc, "attestation/v9") == []
     path = committed_file(tmp_path, "declared.json", doc)
     code, docs, _err = reproduce(
         capsys, seam, root, merge, node, tmp_path / "r", "--compare", str(path)

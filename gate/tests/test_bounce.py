@@ -126,9 +126,9 @@ def test_a_block_that_is_not_an_object_or_not_an_accepted_schema_bounces(tmp_pat
     assert d.attestation_hash == schemas.content_hash(b"[1, 2]")
     assert d.signature_kind is None
 
-    future = samples.attestation(schema="attestation/v9")
+    future = samples.attestation(schema="attestation/v10")
     d = bounce.evaluate(policy(ctx, bounce.render_block(future)))
-    assert d.bounced and "'attestation/v9' is not accepted" in (d.reason or "")
+    assert d.bounced and "'attestation/v10' is not accepted" in (d.reason or "")
 
     d = bounce.evaluate(policy(ctx, "```json\nopn-precheck-attestation\n\n```"))
     assert d.bounced and "not valid JSON" in (d.reason or "")

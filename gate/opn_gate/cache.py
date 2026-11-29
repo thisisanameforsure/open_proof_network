@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from opn_gate import config, defs, layout, schemas
+from opn_gate import config, defs, layout, node_imports, schemas
 from opn_gate import graph as graphmod
 from opn_gate.objectstore import HttpStore, ObjectStore, ObjectStoreError
 from opn_gate.steps import stage as staging
@@ -96,7 +96,8 @@ class Built:
 def proved_order(tg: graphmod.TargetGraph) -> list[str]:
     """Every proved node that can be built from proved nodes alone, each after what it rests on:
     its deps and (F08-R19) the nodes its merged proof uses. A node is left out when anything it
-    rests on is — a module whose import was not built would fail the whole cache."""
+    rests on is — a module whose import was not built would fail the whole cache. A node
+    whose ``META.yaml`` lists an imported development (F35-R6) is left out the same way."""
     proved = {n for n, s in tg.statuses.items() if s == "proved"}
     order: list[str] = []
     seen: set[str] = set()
@@ -106,6 +107,12 @@ def proved_order(tg: graphmod.TargetGraph) -> list[str]:
         if node_id in seen:
             return True
         if node_id not in proved or node_id in left_out or node_id not in tg.nodes:
+            return False
+        # F35-R6: a proof that names an imported development compiles only beside that
+        # development's oleans, which this build does not fetch; the node is left out, with
+        # whatever rests on it, and is compiled by each run that needs it (one line).
+        if node_imports.listed(tg.nodes[node_id].path):
+            left_out.add(node_id)
             return False
         left_out.add(node_id)  # until built: a loop of uses in a damaged tree builds nothing
         node = tg.nodes[node_id]
