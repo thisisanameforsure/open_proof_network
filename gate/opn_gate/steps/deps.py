@@ -20,7 +20,7 @@ import subprocess
 from pathlib import Path
 
 from opn_gate import graph as graphmod
-from opn_gate import judging, layout, schemas, uses
+from opn_gate import judging, layout, node_imports, schemas, uses
 from opn_gate.steps.base import RunContext, StepResult
 from opn_gate.steps.replay import PROOF_MODULE
 from opn_gate.steps.witness import metaprogram_failure
@@ -168,8 +168,14 @@ class DepsStep:
             for lm in graphmod.proved_lemmas(node.path.parent, node.meta.get("lemmas"))
             if lm not in declared
         ]
+        # F35-R6 (D-4 v3.53): a constant of a module an import's attestation names is a use of
+        # that import and of nothing else; every other constant is classified as it always was.
+        held = node_imports.held_in(ctx.data)
+        import_uses, constants = node_imports.split_constants(
+            result.doc.get("constants") or [], held
+        )
         used_nodes, offences = classify(
-            result.doc.get("constants") or [],
+            constants,
             own=node.node_id,
             declared=[*declared, *node_uses, *lemmas],
         )
@@ -183,6 +189,13 @@ class DepsStep:
                 f"declared dep {d!r} contributes no constant to the proof" for d in unused
             ],
         }
+        if held:  # absent for a node that lists no import: the record is what it was
+            ctx.data["deps"]["imports"] = import_uses
+            ctx.data["deps"]["warnings"].extend(
+                f"import {name!r} contributes no constant to the proof"
+                for name, found in import_uses.items()
+                if not found
+            )
         # F08-R18: what the declared uses came to, beside what the node already depended on. A
         # definition module that contributes no constant may still be needed (a notation, an
         # instance the proof elaborates through), so it is recorded and never refused.

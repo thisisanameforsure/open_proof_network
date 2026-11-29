@@ -65,15 +65,17 @@ def test_carried_by_is_required_and_nullable() -> None:
 
 def test_every_reader_accepts_every_version_and_the_writer_emits_v8(tmp_path: Path) -> None:
     """A reader keeps a set (the 2026-10-18 log: a set derived from the current constant drops
-    the version before it); the writer emits v8 with ``carried_by: null``."""
-    assert attestation.SCHEMA == "attestation/v8"
-    assert tuple(f"attestation/v{n}" for n in range(1, 9)) == bounce.ACCEPTED_SCHEMAS
+    the version before it); the writer emits ``carried_by: null`` (since F35-T5 under v9, which
+    is v8 plus an optional field this record does not carry)."""
+    assert attestation.SCHEMA == "attestation/v9"
+    assert tuple(f"attestation/v{n}" for n in range(1, 10)) == bounce.ACCEPTED_SCHEMAS
     assert attestation.ACCEPTED_SCHEMAS == bounce.ACCEPTED_SCHEMAS
     ctx = make_context(tmp_path)
     verdict = pipeline.run_steps(ctx)
     doc = attestation.build(ctx, verdict, graph_commit=None)
-    assert doc["schema"] == "attestation/v8" and doc["carried_by"] is None
-    assert schemas.violations(doc, "attestation/v8") == []
+    assert doc["schema"] == "attestation/v9" and doc["carried_by"] is None
+    assert schemas.violations(doc, "attestation/v9") == []
+    assert schemas.violations({**doc, "schema": "attestation/v8"}, "attestation/v8") == []
     # carried_by is a fact of the tree, so D-5's comparison does not mask it.
     assert "carried_by" not in attestation.MASKED_FIELDS
     assert attestation.compare(doc, {**doc, "carried_by": CARRIED_BY}) == ["carried_by"]

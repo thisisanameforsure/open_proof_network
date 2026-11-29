@@ -28,7 +28,7 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 
-from opn_gate import cache, defs, judging, layout, sandbox
+from opn_gate import cache, defs, judging, layout, node_imports, sandbox
 from opn_gate.steps import artifact, meaning
 from opn_gate.steps import stage as staging
 from opn_gate.steps.artifact import ALTERNATE_KEY, PARTIAL_KEY
@@ -135,9 +135,18 @@ class KernelReplayStep:
                 **first.details,
                 problems=[p.message for p in staged.problems],
             )
+        # F35-R6 (D-4 v3.53): the imports the node lists, each held to its attestation at this
+        # pin and fetched from the cache at the attested hashes, then put where the node's
+        # compile finds them. Nothing of the node is built when one is refused.
+        target_dir = layout.gate_spec_path(ctx.graph_root, ctx.claim.target_id).parent
+        held = node_imports.hold(target_dir, node.meta, ctx.spec, ctx.workdir)
+        if not isinstance(held, list):
+            return StepResult(ok=False, diagnostic=held)
+        if held:
+            ctx.data[node_imports.KEY] = held
+            node_imports.stage(held, staged.build)
         try:
             # F11-R2, F01-Q2: ``Defs.*`` first — a node's Context and Proof may import them.
-            target_dir = layout.gate_spec_path(ctx.graph_root, ctx.claim.target_id).parent
             problem = defs.compile_all(
                 ctx.toolchain, tc, target_dir, ctx.workdir, timeout_s=ctx.wallclock_s
             )
@@ -157,6 +166,10 @@ class KernelReplayStep:
             if problem is not None:
                 return StepResult(ok=False, diagnostic=problem)
             judging.collect_modules(judge, staged.build, staged.order)
+            # F35-R6: an import's modules reach the judging calls from the verified copy, never
+            # from the build directory the compile above could write. The replay below does not
+            # name them: with Mathlib pinned they stand as their attestation left them.
+            node_imports.stage(held, judge.modules)
             # F08-R17, T28: an artifact that claims the statement is held to the statement's own
             # meaning before anything is replayed; the guard leaves the build as it found it.
             changed = meaning.guard(ctx, tc, staged, judge)

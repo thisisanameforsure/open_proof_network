@@ -26,7 +26,7 @@ Anything else is an extra entry and is named in the diagnostic.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -267,6 +267,18 @@ _NODE_USE = rf"{NODES_PREFIX}\.«[a-z0-9][a-z0-9-]*»\.{USED_STEM}"
 USE_LINE_RE = re.compile(rf"import[ \t]+(?P<module>{_DEFS_USE}|{_NODE_USE})[ \t]*")
 
 
+#: One import line of a module of an imported development (F35-R6), without its newline: any
+#: module name; whether it is one the node may import is asked of the name (``under``).
+IMPORT_LINE_RE = re.compile(
+    r"import[ \t]+(?P<module>[A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*)[ \t]*"
+)
+
+
+def under(module: str, roots: Sequence[str]) -> bool:
+    """Whether ``module`` is one of ``roots`` or lies beneath one (``Fix`` holds ``Fix.Main``)."""
+    return any(module == root or module.startswith(root + ".") for root in roots)
+
+
 def used_node(module: str) -> str | None:
     """The node ``Nodes.«<id>».Proof`` names; ``None`` for any other module."""
     kind, node_id = module_origin(module)
@@ -286,8 +298,15 @@ def _imports_end(text: str) -> int:
     return end
 
 
-def split_uses(prefix: str, text: str, node_id: str | None) -> tuple[str, tuple[str, ...]]:
+def split_uses(
+    prefix: str, text: str, node_id: str | None, roots: Sequence[str] = ()
+) -> tuple[str, tuple[str, ...]]:
     """``text`` with its use lines removed, and the modules they name, in the order written.
+
+    ``roots`` (F35-R6, D-4 v3.53) are the module roots of the imported developments the node's
+    ``META.yaml`` lists: an ``import`` line naming a module under one stands in the same run of
+    lines, beside the use lines and in any order with them, and is taken out and reported with
+    them. With no roots this is the function it was.
 
     ``prefix`` is the statement's text up to its ``:=`` (``Statement.prefix``). The use lines
     are the run of lines directly after the statement's last import, or after the node's own
@@ -315,6 +334,10 @@ def split_uses(prefix: str, text: str, node_id: str | None) -> tuple[str, tuple[
             if end == -1:
                 break
             line = USE_LINE_RE.fullmatch(text[pos:end])
+            if line is None and roots:
+                line = IMPORT_LINE_RE.fullmatch(text[pos:end])
+                if line is not None and not under(line.group("module"), roots):
+                    line = None
             if line is None:
                 break
             modules.append(line.group("module"))
@@ -338,7 +361,9 @@ def _with_block(base: str, rest: str) -> bool:
     return found > len(preamble) and rest[found - 1] == "\n"
 
 
-def node_uses(statement: Statement | Diagnostic, text: str, own: str) -> tuple[str, ...]:
+def node_uses(
+    statement: Statement | Diagnostic, text: str, own: str, roots: Sequence[str] = ()
+) -> tuple[str, ...]:
     """The other nodes whose merged proof an artifact of ``statement`` uses: its use lines
     that name ``Nodes.«<id>».Proof`` (``split_uses``), in order, each once; never ``own``.
     None for a text that is not the statement with use lines (a counterexample, a vacuity
@@ -346,7 +371,7 @@ def node_uses(statement: Statement | Diagnostic, text: str, own: str) -> tuple[s
     if not isinstance(statement, Statement):
         return ()
     found: list[str] = []
-    for module in split_uses(statement.prefix, text, own)[1]:
+    for module in split_uses(statement.prefix, text, own, roots)[1]:
         node_id = used_node(module)
         if node_id is not None and node_id != own and node_id not in found:
             found.append(node_id)
@@ -359,10 +384,13 @@ def merged_uses(node_dir: Path) -> tuple[str, ...]:
     proof, statement = node_dir / "Proof.lean", node_dir / "Statement.lean"
     if not proof.is_file() or not statement.is_file():
         return ()
+    from opn_gate import node_imports  # noqa: PLC0415 — node_imports reads this module
+
     return node_uses(
         parse_statement(statement.read_text(encoding="utf-8")),
         proof.read_text(encoding="utf-8"),
         node_dir.name,
+        node_imports.roots_for(node_dir),
     )
 
 
@@ -392,9 +420,20 @@ def check_imports(node_dir: Path, node_id: str) -> list[Diagnostic]:
     and, in ``Proof.lean`` alone, another node's ``Proof`` module where a use line stands
     (F08-R18; ``split_uses``). A line of that shape anywhere else is refused as it always was.
     Whether the node may be used is step 2's question of a submission (``opn_gate.uses``);
-    this is the layout's, of any tree."""
+    this is the layout's, of any tree.
+
+    F35-R6 (D-38, D-4 v3.53): a module of an imported development of the target is refused by
+    its own codes. No statement, witness or context may import one
+    (``statement-imports-import``); a ``Proof.lean`` may, where the node's ``META.yaml`` lists
+    the development (``proof-import-undeclared`` otherwise, and for any other module a node
+    that lists an import brings in)."""
+    from opn_gate import node_imports  # noqa: PLC0415 — node_imports reads this module
+
     found: list[Diagnostic] = []
     own_context = node_module(node_id, "Context")
+    developments = node_imports.developments(node_dir.parent.parent)
+    # read only where the target holds a development: every other node costs nothing more
+    listed = node_imports.listed(node_dir) if developments else ()
     for name in ("Statement.lean", "Proof.lean", "Witness.lean", "Context.lean"):
         path = node_dir / name
         if not path.is_file():
@@ -407,6 +446,17 @@ def check_imports(node_dir: Path, node_id: str) -> list[Diagnostic]:
         )
         for module in imports_of(text):
             kind, _ = module_origin(module)
+            if name != "Proof.lean":
+                problem = node_imports.statement_problem(name, module, developments)
+                if problem is not None:
+                    found.append(problem)
+                    continue
+            elif kind == "other" and (listed or developments):
+                problem = node_imports.proof_problem(name, module, developments, listed)
+                if problem is not None:
+                    found.append(problem)
+                if problem is not None or node_imports.owner(module, developments) in listed:
+                    continue
             allowed = (
                 kind in ("library", "defs")
                 or (name != "Context.lean" and module == own_context)

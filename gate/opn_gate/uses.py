@@ -32,6 +32,7 @@ nothing here is live on a graph before its re-pin (D-35).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -75,16 +76,27 @@ def node_of(module: str) -> str | None:
     return layout.used_node(module)
 
 
-def split(prefix: str, text: str, node_id: str | None) -> tuple[str, Uses]:
+def split(
+    prefix: str, text: str, node_id: str | None, import_roots: Sequence[str] = ()
+) -> tuple[str, Uses]:
     """``text`` with its use lines removed, and the uses they declare (``layout.split_uses``,
-    the one reading of a use line: the same for a submission and for a merged proof)."""
-    rest, modules = layout.split_uses(prefix, text, node_id)
-    return rest, Uses(modules)
+    the one reading of a use line: the same for a submission and for a merged proof).
+
+    F35-R6: with ``import_roots`` the import lines of a development the node lists are removed
+    too. They are not uses (a use names something of this target's own tree) and are left out
+    of ``Uses``; ``node_imports.declared`` reads them."""
+    rest, modules = layout.split_uses(prefix, text, node_id, import_roots)
+    return rest, Uses(tuple(m for m in modules if not layout.under(m, import_roots)))
 
 
-def declared(statement: layout.Statement, text: str, node_id: str | None) -> Uses:
+def declared(
+    statement: layout.Statement,
+    text: str,
+    node_id: str | None,
+    import_roots: Sequence[str] = (),
+) -> Uses:
     """The uses an artifact of ``statement`` declares (``split``'s second half)."""
-    return split(statement.prefix, text, node_id)[1]
+    return split(statement.prefix, text, node_id, import_roots)[1]
 
 
 def defs_file(target_dir: Path, module: str) -> Path:

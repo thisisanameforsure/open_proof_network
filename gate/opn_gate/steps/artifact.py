@@ -686,8 +686,13 @@ def _run_compiled(
         siblings=stage_siblings(probes, node),
         ancestors=stage_ancestors(probes, node),
     )
-    seam = judging.confined(ctx.toolchain, read_only=[judge.modules, build, probes])
-    return run(ctx, tc, compiled, kind, seam=seam, search_path=[build])
+    # F35-R6: an assembly that imports a listed development finds its modules on the search
+    # path, as it finds Mathlib's: from the verified copies, which no compile could write.
+    from opn_gate import node_imports  # noqa: PLC0415 — beside its one use here
+
+    held = [item.directory for item in node_imports.held_in(ctx.data)]
+    seam = judging.confined(ctx.toolchain, read_only=[judge.modules, build, probes, *held])
+    return run(ctx, tc, compiled, kind, seam=seam, search_path=[build, *held])
 
 
 def judge(ctx: RunContext, tc: ResolvedToolchain) -> StepResult:
