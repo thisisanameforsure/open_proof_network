@@ -314,6 +314,9 @@ Role = Literal[
     "review-exhibit",  # review/exhibits/<id>.json beside <id>.lean: a kernel-checked result
     "pair-proof",  # review/pair-proofs/<a>--<b>--<direction>--<stamp>-<author>.yaml (F26-T16)
     "review-signature",  # review/signatures/<role>-<date>-<n>.yaml: a signer's decision
+    # F35-R1 (D-38 v3.53): an imported development under targets/<id>/imports/<name>/.
+    "import-record",  # imports/<name>/import.yaml: where each vendored file came from
+    "import-source",  # imports/<name>/src/<path>: the authors' Lean, byte for byte
 ]
 
 #: Roles that claim nothing and merge on schema and path checks alone (F07-R9).
@@ -433,6 +436,7 @@ SCHEMAS_FOR_ROLE: dict[Role, tuple[str, ...]] = {
     "review-signature": ("review-signature/v1",),
     "display-name": ("display-name/v1", "display-name/v2"),  # v2: the GitHub login (v3.51)
     "operator-record": ("operator/v1",),  # F34-T13 (D-19 v3.51)  # F25-R6 (D-3 v3.37)
+    "import-record": ("import/v1",),  # F35-R1 (D-38 v3.53)
 }
 
 #: Roles whose file name is the SHA-256 of the file (D-31 annexes; D-3 explainers and glosses).
@@ -531,6 +535,33 @@ REVIEW_ROLES_BY_DIR: dict[str, Role] = {
 }
 #: The review records that carry a Lean file beside the YAML (or JSON), named for the record.
 REVIEW_LEAN_ROLES: tuple[Role, ...] = ("candidate", "intent-test", "review-exhibit")
+#: F35-R1 (D-38 v3.53): a target's imported developments, ``imports/<name>/`` each: the record
+#: and the vendored tree under ``src/``, which may nest as the authors' modules do.
+IMPORTS_DIR = "imports"
+IMPORT_RECORD_FILE = "import.yaml"
+IMPORT_SRC_DIR = "src"
+#: F35-R4, R5: what the import build writes beside the record. A job's files, never a pull
+#: request's: ``locate`` gives them no role, so a submission touching one is refused by path.
+IMPORT_JOB_FILES: tuple[str, ...] = ("attestation.json", "declarations.json")
+#: The roles of an import pull request (mode ``import``), and nothing else's.
+IMPORT_ROLES: tuple[Role, ...] = ("import-record", "import-source")
+#: A path under ``src/``, in ``import/v1``'s own grammar for one (its ``src_path``), with no
+#: empty segment and no trailing slash: what a file of the tree can be called.
+_IMPORT_SRC_PATH_RE = re.compile(r"^(?!/)(?!.*(^|/)\.\.?(/|$))(?!.*//)[A-Za-z0-9._/+-]+(?<!/)$")
+
+
+def import_parts(path: str) -> tuple[str, str, str] | None:
+    """``(target, name, rest)`` for a path inside ``targets/<target>/imports/<name>/``, whatever
+    ``rest`` is; ``None`` for any other path. The import mode asks it of a path ``locate`` gave
+    no role, to say the file is outside the import's two places (F35-R2)."""
+    m = _TARGET_PATH_RE.match(path)
+    if m is None or not _ID_RE.match(m.group("target")):
+        return None
+    head, _, tail = m.group("rest").partition("/")
+    name, _, rest = tail.partition("/")
+    if head != IMPORTS_DIR or not rest or not _ID_RE.match(name):
+        return None
+    return m.group("target"), name, rest
 
 
 def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — one per D-3 entry
@@ -581,6 +612,18 @@ def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — 
                 suffixes = (".json", ".lean")
             if _is_flat(leaf, suffixes):
                 return Located(role, path, target_match.group("target"), None)
+            return None
+        # F35-R1 (D-38 v3.53): an imported development's record and its vendored files. The
+        # attestation and the declaration index beside them are the import build's (R4, R5).
+        if head == IMPORTS_DIR:
+            directory, _, leaf = name.partition("/")
+            if not _ID_RE.match(directory):
+                return None
+            if leaf == IMPORT_RECORD_FILE:
+                return Located("import-record", path, target_match.group("target"), None)
+            inside = leaf.removeprefix(IMPORT_SRC_DIR + "/")
+            if inside != leaf and _IMPORT_SRC_PATH_RE.match(inside):
+                return Located("import-source", path, target_match.group("target"), None)
             return None
         if head == "status" and _is_flat(name, YAML_SUFFIXES):
             return Located("target-status", path, target_match.group("target"), None)

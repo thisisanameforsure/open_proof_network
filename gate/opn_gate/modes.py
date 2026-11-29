@@ -53,6 +53,12 @@ So the diff is classified into exactly one mode before anything else runs:
                  D-14 v3.26): which node of its target the statement was proposed for, by the
                  node's proposer or a listed curator (``check_proposed_for``). Nothing is built
                  and nothing is derived from it. A proposal may carry its node's first record
+``import``       an imported development (F35-R1 to R3, D-38 v3.53): a new
+                 ``targets/<id>/imports/<name>/import.yaml`` and the files under its ``src/``,
+                 and nothing else, by a listed curator. Read as bytes and never built: the
+                 record validates, the tree hashes to what it records, every file is Lean or a
+                 licence text supplied by exactly one licensed source, and a merged import is
+                 never changed (``check_import``); a correction is a new ``<name>``
 ===============  ==========================================================================
 
 A diff that fits none of them is rejected at step 2, naming the paths — never guessed at.
@@ -88,6 +94,7 @@ from opn_gate import (
     evidence,
     fidelity,
     glosses,
+    imports,
     intake,
     layout,
     ledger,
@@ -132,6 +139,7 @@ Mode = Literal[
     "review-signature",
     "review-job",
     "pair-proof",  # F26-T16 (R8): a contributor's settled pair direction
+    "import",  # F35-R2 (D-38 v3.53): an imported development, vendored by a listed curator
 ]
 
 #: F25-R5, R6 (D-3, D-10 v3.37): the two records outside the node, each a mode of its own and
@@ -163,6 +171,9 @@ RECORD_MODES: dict[Role, Mode] = {
 PANEL_ROLES: tuple[Role, ...] = ("steward", "writeup", "motion", "vote")
 #: The modes that run the Lean pipeline; the others never build a proof (R9, R10; F08-R2).
 BUILDING_MODES: tuple[Mode, ...] = ("proof", "partial", "alternate")
+#: The curator's own modes: step 9 is a second listed curator when there is one (F08-R8, D-22),
+#: and waived as ``single-curator`` when there is not. An import is taken in as a target is.
+CURATOR_REVIEWED_MODES: tuple[Mode, ...] = ("curator", "intake", "import")
 #: F08-R8: the graph's role file — the founder's, and the only one at Stage 0 (F08 §7).
 CURATORS_FILE = "curators.json"
 #: F08-R8, D-22: why step 9 is not asked of a curator PR while the founder is the only curator.
@@ -321,7 +332,7 @@ class Classification:
         """Step 9 is a review of a *statement's* claim; an append makes none (F07-Q4), a
         proposal is admitted mechanically (D-29), and a curator record needs a second curator
         only when there is one (F08-R8)."""
-        if self.mode in ("curator", "intake"):
+        if self.mode in CURATOR_REVIEWED_MODES:
             return bool(self.reviewers)
         if self.mode == "alternate":
             # D-4 v3.13: the statement met step 9 when the first proof merged, and a later proof
@@ -345,7 +356,7 @@ class Classification:
     @property
     def review_waived(self) -> str | None:
         """Why step 9 is not asked when the mode would otherwise ask it — for the record."""
-        if self.mode in ("curator", "intake") and not self.reviewers:
+        if self.mode in CURATOR_REVIEWED_MODES and not self.reviewers:
             return WAIVER_SINGLE_CURATOR
         return None
 
@@ -626,6 +637,11 @@ def classify(  # noqa: PLR0911, PLR0912 — one return and one branch per reject
     roles_present = {loc.role for loc in located}
     if roles_present & set(RECORD_MODES):
         return _classify_record(located, target_id, roles_present, author, service_login)
+    # F35-R2: an imported development is a pull request of its own, and a curator's.
+    if roles_present & set(paths.IMPORT_ROLES):
+        return _classify_import(
+            located, target_id, roles_present, author=author, curators=curators or Curators()
+        )
 
     # A new node directory is one whose definition files are added; a status record outside
     # every new directory, or a versioned directory, is a curator's act (F08-R8).
@@ -794,6 +810,47 @@ def _classify_record(
         tuple(located),
         author=author,
         by_service=author is not None and author == service_login,
+    )
+
+
+def _classify_import(
+    located: list[Located],
+    target_id: str,
+    roles: set[Role],
+    *,
+    author: str | None,
+    curators: Curators,
+) -> Classification:
+    """F35-R2 (D-38 v3.53): import records and vendored files, alone, by a listed curator.
+
+    Every change is an addition under ``imports/<name>/``: ``_locate_change`` has already
+    refused a modification or deletion (``import-immutable``) and a file that is neither the
+    record nor under ``src/`` (``import-path``). The shape and the author are all the diff can
+    say; the record, the tree's hash, the file kinds, the licences and whether the directory is
+    already merged or attested are ``check_import``'s, which reads the tree. Nothing is built
+    and nothing is admitted: the development is built once, by the import build (R4).
+    """
+    if not roles <= set(paths.IMPORT_ROLES):
+        return Classification(None, target_id, None, tuple(located), (_mixed(roles),))
+    if author is None or author not in curators.logins:
+        who = "unknown" if author is None else repr(author)
+        return Classification(
+            None,
+            target_id,
+            None,
+            tuple(located),
+            (
+                Diagnostic(
+                    "curator-unlisted",
+                    f"a development is imported by a curator (D-38, F35-R2) and the pull "
+                    f"request's author ({who}) is not listed in {CURATORS_FILE}",
+                    {"author": author, "listed": sorted(curators.logins)},
+                ),
+            ),
+        )
+    reviewers = tuple(sorted(curators.logins - {author}))
+    return Classification(
+        "import", target_id, None, tuple(located), reviewers=reviewers, author=author
     )
 
 
@@ -1152,6 +1209,31 @@ def _locate_change(change: Change, located: list[Located]) -> list[Diagnostic]:
             )
         ]
     where = paths.locate(change.path)
+    inside = paths.import_parts(change.path)
+    if inside is not None and inside[2] not in paths.IMPORT_JOB_FILES:
+        # F35-R2: inside an import directory the refusals have names of their own. Its two job
+        # files (the attestation, the declaration index) stay no submission's path, below.
+        _target, name, _rest = inside
+        if where is None:
+            return [
+                Diagnostic(
+                    "import-path",
+                    f"{change.path}: an import directory holds {paths.IMPORT_RECORD_FILE} and "
+                    f"the vendored files under {paths.IMPORT_SRC_DIR}/, and nothing else "
+                    "(F35-R2)",
+                    {"path": change.path, "status": change.status, "import": name},
+                )
+            ]
+        if change.status != "A":
+            return [
+                Diagnostic(
+                    "import-immutable",
+                    f"{change.path}: a merged import's files may not be "
+                    f"{_verb(change.status)}; a correction is a new import beside {name!r}, "
+                    "under a name of its own (F35-R2, D-38)",
+                    {"path": change.path, "status": change.status, "import": name},
+                )
+            ]
     if where is None:
         return [
             Diagnostic(
@@ -1386,6 +1468,8 @@ def check(  # noqa: PLR0912, PLR0915 — one branch per role with a check of its
             problems.extend(check_target_record(graph_root, located))
     if classification.mode == "curator":
         problems.extend(check_definitions(graph_root, classification))
+    if classification.mode == "import":
+        problems.extend(check_import(graph_root, classification, base))
     if classification.mode == "proposal":
         problems.extend(check_proposal(graph_root, classification, base))
     if classification.mode == "fidelity":
@@ -1499,6 +1583,88 @@ def _gloss_anchor_warnings(graph_root: Path, located: Located) -> list[Diagnosti
             {"path": located.path},
         )
     ]
+
+
+def check_import(
+    graph_root: Path, classification: Classification, base: BaseReader | None
+) -> list[Diagnostic]:
+    """F35-R1 to R3 (D-38 v3.53): each import directory the pull request adds to, read as bytes.
+
+    In order, stopping at the first that refuses a directory: it is not attested, on the base
+    or in the checkout (``import-immutable``: an attestation names the tree, and nothing joins
+    it after); its record arrives in this pull request (a record already there is a merged
+    import, ``import-immutable``; none at all, ``import-path``); the record satisfies
+    ``import/v1`` and names the directory it is in (``record-invalid``, with the field); and
+    then the tree itself (``imports.check_tree``): the budget, the file kinds, one source per
+    file, the licences, the hash.
+    """
+    added = {loc.path for loc in classification.located}
+    names = sorted(
+        {parts[1] for loc in classification.located if (parts := paths.import_parts(loc.path))}
+    )
+    problems: list[Diagnostic] = []
+    for name in names:
+        rel_dir = f"targets/{classification.target_id}/{paths.IMPORTS_DIR}/{name}"
+        record_rel = f"{rel_dir}/{paths.IMPORT_RECORD_FILE}"
+        attestation_rel = f"{rel_dir}/{paths.IMPORT_JOB_FILES[0]}"
+        if (graph_root / attestation_rel).exists() or (
+            base is not None and base(attestation_rel) is not None
+        ):
+            problems.append(
+                Diagnostic(
+                    "import-immutable",
+                    f"{rel_dir}/ has an import attestation, which names its tree; nothing is "
+                    f"added to it or changed in it. A correction is a new import beside "
+                    f"{name!r}, under a name of its own (F35-R2, D-38)",
+                    {"path": rel_dir, "import": name},
+                )
+            )
+            continue
+        if record_rel not in added:
+            merged = (graph_root / record_rel).is_file()
+            problems.append(
+                Diagnostic(
+                    "import-immutable",
+                    f"{record_rel} is already merged and records the tree it was merged with; "
+                    f"nothing is added to that tree. A correction is a new import beside "
+                    f"{name!r}, under a name of its own (F35-R2, D-38)",
+                    {"path": rel_dir, "import": name},
+                )
+                if merged
+                else Diagnostic(
+                    "import-path",
+                    f"{rel_dir}/ has no {paths.IMPORT_RECORD_FILE}; vendored files arrive "
+                    "with the record that says where each came from (F35-R1)",
+                    {"path": record_rel, "import": name},
+                )
+            )
+            continue
+        located = Located("import-record", record_rel, str(classification.target_id), None)
+        data = _read(graph_root, located)
+        if isinstance(data, Diagnostic):
+            problems.append(data)
+            continue
+        invalid = _check_schema(located, data, code="record-invalid")
+        if invalid:
+            problems.extend(invalid)
+            continue
+        doc = _document(located, data)
+        assert isinstance(doc, dict)  # _check_schema just parsed the same bytes
+        placed = [
+            Diagnostic(
+                "record-invalid",
+                f"{record_rel}: `{field}` is {doc[field]!r}, and the record is in "
+                f"{rel_dir}/, so it is {expected!r} (F35-R1)",
+                {"path": record_rel, "schema": "import/v1", "field": field},
+            )
+            for field, expected in (("target", classification.target_id), ("name", name))
+            if doc[field] != expected
+        ]
+        if placed:
+            problems.extend(placed)
+            continue
+        problems.extend(imports.check_tree(graph_root / rel_dir, rel_dir, doc))
+    return problems
 
 
 def check_definitions(graph_root: Path, classification: Classification) -> list[Diagnostic]:

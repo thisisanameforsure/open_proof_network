@@ -78,6 +78,9 @@ MERGE_LINES: dict[str, Line | None] = {
     # F26-T16 (R8, Q22): a settled pair direction is review work, credited on D-19's review
     # line under the target's root; the gate checked it before the merge.
     "pair-proof": "review",
+    # F35-R2, R7 (D-38 v3.53): vendoring someone else's Lean earns nothing; the proofs that name
+    # it are credited to the import's authors when they merge (F35-T6).
+    "import": None,
 }
 #: D-21, F11 §7: the curator of a target earns no proof credit on it. They chose the statement,
 #: its decomposition and its difficulty, so a proof of one of its nodes is not a result they

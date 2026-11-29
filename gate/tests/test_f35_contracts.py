@@ -386,8 +386,6 @@ def test_target_v4_adds_origin_and_nothing_else() -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "targets/erdos-753/imports/alon-choice/import.yaml",
-        "targets/erdos-753/imports/alon-choice/src/ErdosProblems/Erdos753.lean",
         "targets/erdos-753/imports/alon-choice/attestation.json",
         "targets/erdos-753/imports/alon-choice/declarations.json",
         "targets/erdos-753/sources/" + SHA + "/source.yaml",
@@ -397,6 +395,23 @@ def test_target_v4_adds_origin_and_nothing_else() -> None:
     ],
 )
 def test_no_mode_may_touch_the_new_directories_yet(path: str) -> None:
-    """Until T3 and T7 give them modes, a submission touching these paths is refused as any
-    unknown path is; the contracts alone open no door."""
+    """Until T7 gives the sources and groupings a mode, a submission touching these paths is
+    refused as any unknown path is; and an import's attestation and declaration index are the
+    import build's for good (F35-R4, R5). T3 gave the record and ``src/`` their roles."""
     assert paths.locate(path) is None
+
+
+@pytest.mark.parametrize(
+    ("path", "role"),
+    [
+        ("targets/erdos-753/imports/alon-choice/import.yaml", "import-record"),
+        (
+            "targets/erdos-753/imports/alon-choice/src/ErdosProblems/Erdos753.lean",
+            "import-source",
+        ),
+    ],
+)
+def test_the_import_mode_owns_the_record_and_the_vendored_tree(path: str, role: str) -> None:
+    """F35-T3: what ``test_no_mode_may_touch_the_new_directories_yet`` held closed until now."""
+    located = paths.locate(path)
+    assert located is not None and located.role == role

@@ -1447,6 +1447,58 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Find the step that admitted its goal (the checker's warnings name the declaration) and "
         "prove it with a named lemma.",
     ),
+    "import-file-kind": (
+        "gate",
+        None,
+        "A file under an import's src/ is not Lean source (.lean) or a licence text (LICENSE, "
+        "LICENSE.txt, NOTICE, NOTICE.txt), or is a link; a vendored tree holds the authors' "
+        "Lean and its licence texts as regular files, and nothing else (F35-R2, D-38).",
+        "Curators: leave the named file out of the vendored tree (build files, data and "
+        "binaries are not imported), then recompute tree_sha256.",
+    ),
+    "import-immutable": (
+        "gate",
+        None,
+        "A pull request changes an import that is already merged, or adds to one an import "
+        "attestation already names; an import's record and tree never change (F35-R2, D-38).",
+        "Curators: stage the correction as a new import under a name of its own, beside the "
+        "old one.",
+    ),
+    "import-path": (
+        "gate",
+        None,
+        "A file of an import is out of place: inside imports/<name>/ but neither import.yaml "
+        "nor under src/, or under src/ and covered by no source's `dest` or by more than one, "
+        "or vendored with no import.yaml beside it (F35-R1, R2).",
+        "Curators: keep the directory to import.yaml and src/, and give every file of src/ "
+        "exactly one source whose `dest` names it (a file, or a directory ending in /).",
+    ),
+    "import-too-large": (
+        "gate",
+        None,
+        "An import's vendored tree is over the budget of 16 MiB or 2,000 files (F35 §6).",
+        "Curators: vendor only the modules the entry theorems need; a larger development is a "
+        "question for the gate's owner before it is an import.",
+    ),
+    "import-tree-mismatch": (
+        "gate",
+        None,
+        "An import record's tree_sha256 is not the hash of the files under src/ beside it "
+        "(opn_gate.imports.tree_hash): a byte, a name or a file differs from what the record "
+        "names (F35-R2).",
+        "Curators: fetch the files again at the recorded commit; if the tree is the intended "
+        "one, write the `computed` hash the refusal prints into the record.",
+    ),
+    "import-unlicensed": (
+        "gate",
+        None,
+        "A source of an import states no licence on the allowlist (Apache-2.0, MIT, CC-BY-4.0, "
+        "BSD-3-Clause) and the record carries no grant for it, or its repository is on "
+        "intake's denylist (F35-R3). Silence is not permission.",
+        "Curators: record the licence the source's files state, or the rights holder's grant "
+        "(who, the date, which listed licence, what it covers, where it is kept); without "
+        "either the source is not imported.",
+    ),
     "import-unknown-node": (
         "api",
         None,
