@@ -1,0 +1,33 @@
+F28-T13 carried live, 2026-11-30 (the owner: "merge 148 and 147 and re-pin")
+
+1. Network PR #147 (alon-753, drafts and logs): ci 46503635511 green on all three tiers. Merged 22:51Z
+   as 236107f9.
+2. Network PR #148 (root-closure-context, F28-T13): ci 46504621289 fast and harness tiers green; the
+   Lean tier ended 264 passed, 4 skipped, 4 errors in 2:16:22. The four errors are setup errors of
+   gate/tests/test_onramp_docker.py (2) and gate/tests/test_wave_docker.py (2): `docker build` of the
+   Mathlib image failed at the Dockerfile's elan step (line 43). The underlying download error was not
+   found in the log. Every closure test passed on the real toolchain, including
+   test_finding_root_closure_context*.py and test_close_compose.py; #147's Lean tier built the same
+   image and passed during the same hours. Merged on the owner's instruction after reading the log,
+   22:52Z, main 38848a84291fae7d3371903b2ce20ed0156e7e2c (a Log conflict in engineering/CLAUDE.md,
+   both sides kept). ci on main 46531291031 is the full-tier confirmation (pending when this was written).
+3. api-deploy on main: success. GET /health -> {"ok":true,"store":"dynamodb",...}.
+4. Tag gate-38848a84; image-publish 46531316428 success. Digests (docker buildx imagetools inspect):
+     gate-38848a84                        sha256:d27c9a60c9b9838585588d2229ac6c7679322603c8e92e6b36a8f67f6b7b0314
+     gate-38848a84-mathlib-0df444a360ea   sha256:8b145d86dbcda222be565b3192362caf4cf0463129051f7a87dd8f78ef316d4b
+5. Graph re-pin from a detached worktree at origin/main a281aaf1fd (no run in flight; base unchanged
+   at push). Old pin 0b54e7c6; `git diff --stat 0b54e7c6 38848a84 -- gate/schemas` empty; gate code in
+   the range: close.py, steps/stage.py (T13), routes.py (F31-T20). AGENTS.md byte-identical, not
+   copied. pin_image.py over 544 targets (543 Mathlib, tutorial plain, zagier-conjecture last, all
+   with --api-url): 544/544 name 38848a84, olean_cache_url kept, the devcontainer keeps its name and
+   OPN_API. --check: erdos-753 and goldbach ok; tutorial reports the devcontainer runs the Mathlib
+   image, as at every earlier re-pin.
+     git push origin HEAD:refs/heads/main      a281aaf1fd..1dd8b05f25
+   gate run 46533898858 success; render 46533952671 (dispatched by it) success; bot commit ea19ec6afa
+   "gate: render 38848a84291f". frontier.json 653 entries / 651 claimable before and after; erdos-753
+   21/21 proved before and after; info.json protocol_version 3.52.
+6. site-deploy 46533957057 success, 46534343953 in progress when written;
+   https://openproofnetwork.org/rendered-from.txt = 1dd8b05f25 at that moment.
+Not yet shown live: the sweep closing an intake-written root. erdos-753's root was closed by its
+explicit proof (#2256) before the re-pin; the first live demonstration is the next root whose holes
+all read proved.
