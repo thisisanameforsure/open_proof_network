@@ -515,7 +515,10 @@ guide&rsquo;s graph copy is prepared on a local graph branch and not pushed) &mi
 fixture</strong> (<code>intake import-proof</code> and <code>import-proof-file</code>, <code>ledger/v3</code>,
 the notices; AC4; 32 fast tests, one real-toolchain run end to end, 14 mutants;
 <code>engineering/evidence/F35/task-6.txt</code>; Q25&ndash;Q29; <em>not shown</em>: the sandbox, Mathlib, a
-live merge) &middot; with T6 merged: <code>make verify</code> 8662 passed &middot; T10&ndash;T12 not
+live merge) &middot; with T6 merged: <code>make verify</code> 8662 passed &middot; <strong>CI run 46318471440 (2026-11-30) green on all three tiers</strong>,
+the first time the sandboxed tests of T4 to T6 ran at all: real toolchain and sandbox 276 passed in 1 h 43 min,
+<code>test_import_build.py</code> 6, <code>test_import_proof.py</code> 2 (the real-toolchain and the sandboxed
+one-line proof), <code>test_intake_import_proof.py</code> 1; still not shown: anything on Mathlib &middot; T10&ndash;T12 not
 started; T10 waits on the owner (the re-pin, the graph workflow of Q20, the guide&rsquo;s graph copy)</div>
 
 <h2>Tasks</h2>
