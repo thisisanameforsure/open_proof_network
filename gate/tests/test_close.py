@@ -79,12 +79,16 @@ def tree_of(tmp_path: Path, *nodes: str) -> Path:
 @pytest.fixture
 def staged(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[outline_graph.Found]:
     """Replace the staging with a recorder that answers a Job, and the children's statements with
-    a fixed reading, so a test sees exactly what reaches the join."""
+    a fixed reading, so a test sees exactly what reaches the join. Like the staging it stands for,
+    it leaves the artifact staged as the job's file (the join reads it, F28-T13)."""
     seen: list[outline_graph.Found] = []
 
     def build(*args: Any, **kw: Any) -> outline.Job:
+        tree: Path = args[2]
         found: outline_graph.Found = args[3]
         seen.append(found)
+        merged = layout.graph_nodes_dir(tree, found.target) / found.node / found.artifact.path
+        (tmp_path / "Proof.lean").write_bytes(merged.read_bytes())
         return outline.Job(
             target=found.target,
             node=found.node,

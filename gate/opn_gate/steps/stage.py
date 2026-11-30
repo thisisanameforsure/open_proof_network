@@ -191,7 +191,8 @@ def stage_closure(src: Path, dest: Path) -> Joined | None:
     if text is not None:
         (dest / "Proof.lean").write_text(str(text), encoding="utf-8")
         return None
-    shutil.copy(src / str(record["source"]["path"]), dest / "Proof.lean")
+    assembly = (src / str(record["source"]["path"])).read_text(encoding="utf-8")
+    (dest / "Proof.lean").write_text(join_source(assembly, src.name), encoding="utf-8")
     nodes_dir = src.parent
     children: list[tuple[str, str]] = []
     for child in record["link"]["inputs"]:
@@ -203,6 +204,23 @@ def stage_closure(src: Path, dest: Path) -> Joined | None:
     statement = layout.parse_statement((src / "Statement.lean").read_text(encoding="utf-8"))
     decl = statement.decl_name if isinstance(statement, layout.Statement) else ""
     return Joined(decl=decl, children=tuple(children))
+
+
+def join_source(assembly: str, node_id: str) -> str:
+    """The text the join (``opn-close``) elaborates for a node's merged ``assembly``: the
+    assembly importing the node's own ``Context`` (F28-T13, Q18).
+
+    A node reaches its holes through that module, and the join names each hole's theorem. Every
+    statement the service writes carries the line (F08-T13, F07-T23); a root is written by intake
+    from the curator's text and does not, nor does a statement older than the line, and a
+    statement is never edited (D-3) — so the sweep could close none of them (found live on
+    ``erdos-753``: "erdos_753__h1 is not declared"). The line goes where
+    ``layout.with_own_context`` puts it, which is the one header step 2 already allows a
+    submitted closing proof of the same node (F00-T10); an assembly that carries it is returned
+    unchanged. Only the staged copy has it: the merged file and its hash in the record stay as
+    the gate attested them. The generated Context imports proved nodes' modules alone, and the
+    kernel still checks the node's theorem at the type the assembly's own text states."""
+    return layout.with_own_context(assembly, node_id)
 
 
 def closure_source(node_dir: Path) -> Path | None:
