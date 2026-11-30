@@ -2091,3 +2091,21 @@ The law of the project:
   show a retired split that is not `cut` (one proved, used hole stays unshelved), and the deployed
   words called it a live split. And a sync Playwright route handler that sleeps blocks the page's
   own waits: hold the route and fulfil it later.
+- 2026-11-30 — Alon's choice-number paper went onto the graph as calibration target `erdos-753` in
+  under five hours from one ask: a new statement written from the paper, a blind second
+  formalization, a checker that proved the two and the registry's equivalent, then six proving
+  lanes; all 21 nodes proved (graph #2222–#2304), every numbered result its own node, Corollary
+  1.3's two cited random-graph facts proved too (`engineering/evidence/alon-753/`). Four things
+  worth keeping. **Write every result's statement before any proof, and have someone try to break
+  them**: the plan fixed the hole shapes, so lanes proved offline against the exact text while the
+  merge lane (one Mathlib gate run per merge) caught up; the floors the paper omits mattered once
+  (the halving step and the recurrence only met with a floor), and one intermediate inequality of
+  the paper is false on part of its range. **An agent that ends its turn behind a background loop
+  is silent, not dead**: two lanes stalled 100 minutes with no notification and came back with a
+  stale picture; briefs now say poll in the foreground, and a stale log means a nudge. **A root
+  written by intake cannot be closed by the sweep** (its statement imports no Context), and
+  nothing runs the sweep when the lane is empty; a closing proof and one filed explainer worked
+  round both. **Words starve the render**: each merged gloss cancels the queued render, so the
+  root read open for 25 minutes after its proof merged; hold prose until the proofs are in.
+  Agents quoted three- and four-word phrases of the paper in comments; an audit agent with an
+  n-gram scan is cheap and belongs in every run that works from an author's file.
