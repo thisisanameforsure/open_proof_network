@@ -19,9 +19,9 @@ from typing import Any
 
 import pytest
 from harness import TARGET
-from test_decompositions import HOLE_IDS
+from test_decompositions import HOLE_IDS, add_hole, merged_partial
+from test_products import ROOT_NODE, nodes_dir
 from test_products import attest as gate_attest
-from test_products import nodes_dir
 from test_routes_view import render_tree, two_routes
 
 from opn_site import render
@@ -29,8 +29,16 @@ from opn_site import render
 PAGE = f"problems/{TARGET}/index.html"
 
 
+#: F34-T58: the open statement beside the proved pair. A route with nothing open is drawn whole
+#: (``test_finding_proved_route_open``), so the route these tests fold keeps one thing open.
+STILL_OPEN = f"{ROOT_NODE}--h4"
+
+
 def proved_pair(root: Path) -> Path:
-    """``two_routes`` with both holes of the first split proved: that route has nothing open."""
+    """``two_routes`` with a third hole on the first split and its first two proved: the route
+    holds two proved statements, which fold, beside one that is open."""
+    add_hole(root, STILL_OPEN, "hopen")
+    merged_partial(root, 7, ["hden", "hrem", "hopen"], annex=None)
     for n, hole in enumerate(HOLE_IDS, start=20):
         d = nodes_dir(root) / hole
         (d / "Proof.lean").write_text(
@@ -86,6 +94,13 @@ def browser() -> Iterator[Any]:
         b.close()
 
 
+def folded_route(pages: dict[str, str]) -> str:
+    """The route that folds. (F34-T58: it has a statement open, so it need not be the route the
+    page opens on; the browser tests reach it by its bookmark.)"""
+    lays = layouts_of(pages[PAGE])
+    return next(k for k in lays if k.endswith("~open")).removesuffix("~open")
+
+
 def shown(page: Any) -> list[str]:
     return list(
         page.evaluate(
@@ -95,10 +110,12 @@ def shown(page: Any) -> list[str]:
     )
 
 
-def test_the_fold_is_a_box_that_opens_in_place(served: str, browser: Any) -> None:
+def test_the_fold_is_a_box_that_opens_in_place(
+    served: str, browser: Any, pages: dict[str, str]
+) -> None:
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.emulate_media(reduced_motion="reduce")
-    page.goto(served, wait_until="load")
+    page.goto(f"{served}#view={folded_route(pages)}", wait_until="load")
     box = page.locator(".route-outline .fold-box")
     box.wait_for(state="visible")
     assert "2 proved statements" in box.inner_text()
@@ -134,9 +151,7 @@ def test_the_route_is_laid_out_folded_and_each_fold_has_an_open_layout(
 ) -> None:
     page = pages[PAGE]
     lays = layouts_of(page)
-    home = re.search(r'<svg class="dag" data-home="([^"]+)"', page)
-    assert home is not None
-    key = home.group(1)
+    key = folded_route(pages)
     folded = set(lays[key]["nodes"])
     fold_ids = [n for n in folded if n.startswith("fold:")]
     assert len(fold_ids) == 1 and not set(HOLE_IDS) & folded
@@ -152,12 +167,12 @@ def test_the_route_is_laid_out_folded_and_each_fold_has_an_open_layout(
 
 
 def test_clicking_the_box_lays_the_tree_out_again_with_the_fold_open(
-    served: str, browser: Any
+    served: str, browser: Any, pages: dict[str, str]
 ) -> None:
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.emulate_media(reduced_motion="reduce")
-    page.goto(served, wait_until="load")
-    home = page.get_attribute("svg.dag:not(.band)", "data-home")
+    home = folded_route(pages)
+    page.goto(f"{served}#view={home}", wait_until="load")
     assert page.get_attribute("svg.dag:not(.band)", "data-view") == home
     box = page.locator("svg.dag:not(.band) g.node.fold:not(.off-view)")
     assert box.count() == 1
@@ -175,6 +190,6 @@ def test_clicking_the_box_lays_the_tree_out_again_with_the_fold_open(
     page.keyboard.press("Escape")
     page.wait_for_function(
         "k => document.querySelector('svg.dag:not(.band)').getAttribute('data-view') === k",
-        arg=home,
+        arg=page.get_attribute("svg.dag:not(.band)", "data-home"),
     )
     page.close()
