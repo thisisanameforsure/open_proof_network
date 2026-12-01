@@ -43,11 +43,10 @@ PATH = ".github/workflows/merge.yml"
 #: render.yml) is built on ``f32-t5-gate`` and goes first while it is a graph branch.
 #: ``t1119-actor`` (F07-T81, T82: words and reports inert to a building lane, and an append
 #: sub-lane per target) reached main 2026-11-20 with the re-pin to network 90807562, and came
-#: out then.
+#: out then. ``f07-t91-cone`` (F07-T91), ``f07-t90-replay-once`` (F07-T90) and
+#: ``f14-t22-intake-lane`` (F14-T22) all reached main by 2026-12-01 (graph #2305) and came out
+#: then: a local branch left behind on main would shadow ``origin/main`` with an older file.
 REFS = (
-    "f07-t91-cone",  # F07-T91: a lone proof against its cone; first while it is a graph branch
-    "f07-t90-replay-once",  # F07-T90: one replay per merge; first while it is a graph branch
-    "f14-t22-intake-lane",
     "audit-b-workflows",
     "origin/main",
     "f07-t25-merge-actor",
