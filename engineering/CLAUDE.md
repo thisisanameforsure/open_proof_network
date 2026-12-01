@@ -2131,3 +2131,17 @@ The law of the project:
   **Measure the safe-looking guard before keeping it**: "the graph must be rendered past every walked
   commit" spared 0 of 46, because the actor updates seconds after a merge and before its render; judging
   each unrendered commit's paths against the last rendered graph spared 44 with the same argument.
+- 2026-12-01 — Eberhard's divisor-ratio paper (Erdős 964) went onto the graph as calibration target
+  `erdos-964` in one evening (graph #2349–#2380), afresh from the paper because no licence grant
+  for the existing Lean has arrived: root, the paper's theorem, ten step nodes, four proved and
+  five resting on their predecessors, the cited sieve theorem (GGPY Cor. 2.1) one open node with a
+  literature proposal. Three things worth keeping. **A hole cannot be typed `earlier step → this
+  step` when the earlier step is not to be proved**: step 7 would ask its witness for a proof of
+  the open theorem, so every hole is its bare statement and each dependent step is a partial on
+  its own node whose holes restate siblings (lemma edges, v3.38); the lane brief had said
+  otherwise and the struct agent caught it against the guide. **Words starve partials**: every
+  merge on a target moves main and re-gates each open partial, so words were held until the five
+  partials merged, then filed in one burst (22 words PRs in ten minutes). **A known-in-the-
+  literature node written from the citing paper is not the cited theorem until someone compares
+  it**: (T) follows Eberhard's sentence, not the printed IMRN corollary; the record says so.
+  Evidence in `engineering/evidence/eberhard-964/`.
