@@ -1377,8 +1377,8 @@ PLAIN_CUE = (
 FIGURE_CAPTION = (
     "<strong>Figure 1.</strong> The selected route as a tree: each statement above the "
     'statements its proof needs; a dot <span class="cap-dot" aria-hidden="true"></span> joins '
-    "statements proved together. Proved statements fold into one box. Select a statement to read "
-    "it in the panel."
+    "statements proved together. Proved statements fold into one box, except on a route with "
+    "nothing open, which is drawn whole. Select a statement to read it in the panel."
 )
 PLAIN_CAPTION = "Select a statement to see its record."
 

@@ -1,0 +1,39 @@
+F34-T58 — a route with nothing open is drawn whole (the owner, 2026-12-01:
+"for proven routes, the proven nodes are not collapsed").
+
+The defect, on the live site (rendered from graph ea19ec6afa): /problems/erdos-753/ opened on
+the view "sel", whose layout holds 1 node (the root): the published set stops at a proved
+statement (F27-R13), the root is proved, and the page has had no "Stop at proved" control since
+F34-Q7. The proof was reachable only at the bookmark #view=follow/sel (13 nodes).
+
+Red first (site/tests/test_finding_proved_route_open.py, before the change):
+  test_a_route_with_nothing_open_is_named_whole_and_never_folded[proved_doc|closable_doc]
+      AssertionError: ([], 'sel')            (no route named whole)
+  test_the_page_opens_with_the_proof_drawn
+      AssertionError: {'t'} == {'t','t--a','t--b','t--a--h1','t--a--h2'}   (the root alone)
+  (The browser test's first draft passed on the old code: its page had no stylesheet, so nothing
+  was hidden. It was made to fail on the defect before the code was touched.)
+
+The change: one_view.whole_routes names the picker's routes whose set has nothing open
+(svg data-whole); with_folds leaves them unfolded; their count is of what they draw; graph.js
+draws each as its follow/ twin, on opening, from a bookmark of the plain key and on Escape.
+A route with something open is drawn as before, its proved subtrees folded.
+
+Green: the 4 new tests. Seven older tests had pinned a route with nothing open being folded;
+their fixture (test_f34_folds.proved_pair, test_f34_round3.three_proved) now keeps one statement
+open on the folded route, and the browser tests reach that route by its bookmark.
+  site suite with browser tests (playwright 1.58): 1270 passed, 3 failed — the 3 known reds,
+  which fail the same way on a detached worktree of origin/main 38848a84:
+    test_finding_lemma_edge::test_measured_in_a_browser
+    test_web_flows::test_a_stranger_sees_edit_and_no_approve
+    test_web_flows::test_a_curator_sees_withdraw
+  ruff check, ruff format --check, make types: clean.
+
+On a full render of the live graph (ea19ec6afa, 3645 pages), four problems have a whole route:
+  erdos-753      Route 1 · 10 statements, 0 open   (was: 1 statement, 0 open)
+  euclid-primes  5 statements, 0 open
+  erdos-1050     3 statements, 0 open
+  tutorial       1 statement, 0 open
+erdos-753 in a browser, 1440 and 390 wide: view follow/sel, 10 statements drawn, hash empty,
+no fold line, no page error, scrollWidth = viewport; on the phone the outline has 10 rows.
+Screenshots: task-58-erdos-753-1440.png, task-58-erdos-753-390.png.

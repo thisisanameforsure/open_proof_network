@@ -2112,6 +2112,16 @@ The law of the project:
 
 - 2026-11-30 — The closure sweep could not close any root (F28-T13, Q18): the join elaborates the merged assembly under its statement's header, a node reaches its holes only through its own Context module, and intake has never written that import (the service and the hole writer do), so `erdos-753`'s root failed with "erdos_753__h1 is not declared" while four service-written parents closed in the same run. The join now stages the assembly with the line, the header step 2 already lets a submitted proof carry (F00-T10). Three things worth keeping. **A finding left "for the owner" in a Q entry is a live defect with a date on it**: Q17 named this exact message and both ways out ten days earlier, on a tutorial variant, and the first real root to finish paid for it. **A comment can assert what no code does**: `child_statement` says a hole imports its Context "as an intake root imports its own"; no intake path ever did, and 542 of 542 live roots show it. Count the record before believing a docstring about it. **A fix for immutable files goes where they are read**: writing the line at intake would have reached no existing root. Also: adding a seam at today's behaviour (the rule for an honest red) broke three tests whose staging recorder left no staged file; run the neighbours' tests with the seam in, before the fix. And `until … ! pgrep -f <pattern>` waited on itself again (2026-09-17).
 
+- 2026-12-01 — The owner could not find the erdos-753 proof on its own page: a proved root's published
+  set is the root alone (F27-R13 stops at a proved statement), and Q7 had taken the toggle off the
+  page, so a finished proof was the one thing the drawing would not show. A route with nothing open
+  is now drawn whole (F34-T58, Q35). Two things worth keeping. **A browser test on a hand-built page
+  needs the stylesheet**: views are hidden by a CSS class, so without `site.css` every pill was
+  "visible" and the red test passed on the defect. **Seven older tests had pinned the defect's own
+  case** (a route with nothing open, folded); the fixture was restated to the rule they were about
+  (a proved subtree beside an open statement), not deleted. Also: after a new mode ships, look at
+  the page of the first thing that finishes in it — "all 21 proved" was true and the page showed one box.
+
 - 2026-12-01 — Mike asked why the graph is slow and what breaks with more users; the answer, measured, was
   that 63 of 65 re-gates of a proof were for a merge on a node it neither is nor rests on, and the re-gate
   count grows with the square of a busy target's queue. F07-T91 gates a lone proof against its cone. Two

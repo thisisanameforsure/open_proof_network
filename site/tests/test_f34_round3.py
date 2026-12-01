@@ -29,7 +29,7 @@ from typing import Any
 import fixture
 import pytest
 from harness import TARGET
-from test_decompositions import HOLE_IDS
+from test_decompositions import HOLE_IDS, add_hole, merged_partial
 from test_f34_folds import proved_pair
 from test_f34_route_count import layouts_of
 from test_one_view import browser, off_route
@@ -258,6 +258,16 @@ def three_proved(root: Path) -> Path:
     proved statements under the problem and the second with one. Over both routes together the
     three are one run of proved siblings, which is what the outline used to fold and count."""
     root = proved_pair(root)
+    # F34-T58: the second route keeps a statement open too (a route with nothing open is drawn
+    # whole, and would make the first strictly harder)
+    add_hole(root, f"{ROOT_NODE}--h5", "hfive")
+    merged_partial(
+        root,
+        9,
+        ["hthree", "hfive"],
+        path="attempts/20260924T000000Z-bob-partial.lean",
+        annex=None,
+    )
     d = nodes_dir(root) / THIRD
     (d / "Proof.lean").write_text(
         (d / "Statement.lean").read_text(encoding="utf-8").replace("sorry", "trivial"),
