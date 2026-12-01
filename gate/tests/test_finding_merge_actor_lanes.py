@@ -502,8 +502,22 @@ def test_the_actor_reads_no_post_merge_run_and_no_contributor_file(
     assert "actions" not in doc["jobs"]["merge"]["permissions"]
     # the lane is read from the host's list of a pull request's paths, never from its content
     assert "pulls/{number}/files" in script and "compare/{sha}...{main}" in script
-    assert "contents/" not in script and "raw.githubusercontent" not in script
+    # restated by F07-T91: this was `"contents/" not in script`. The rule is that the actor reads
+    # nothing a contributor wrote; it may read one product the post-merge job renders, a target's
+    # graph.json, at main's head, and no other file
+    assert script.count("contents/") == 1
+    assert "contents/targets/{target}/graph.json?ref={main}" in script
+    assert "raw.githubusercontent" not in script
     assert "lane_of=lane_of" in script and "tip_of=tip" in script
+
+
+def test_a_lone_proofs_spare_reaches_its_staleness(doc: dict[Any, Any]) -> None:
+    """F07-T91: `behind_of` counts with the spare `spare_for` builds from a pull request's paths."""
+    (step,) = [s for s in doc["jobs"]["merge"]["steps"] if s.get("id") == "pick"]
+    script = str(step["run"])
+    assert "spare = spare_for(files_of(number), graph_of)" in script
+    assert "stale_count(walk, lane_of(number), spare)" in script
+    assert "graphs = {}" in script and "if target not in graphs:" in script
 
 
 def test_a_decision_reads_each_pull_requests_staleness_once(doc: dict[Any, Any]) -> None:
