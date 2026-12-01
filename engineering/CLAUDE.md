@@ -2121,3 +2121,13 @@ The law of the project:
   case** (a route with nothing open, folded); the fixture was restated to the rule they were about
   (a proved subtree beside an open statement), not deleted. Also: after a new mode ships, look at
   the page of the first thing that finishes in it — "all 21 proved" was true and the page showed one box.
+
+- 2026-12-01 — Mike asked why the graph is slow and what breaks with more users; the answer, measured, was
+  that 63 of 65 re-gates of a proof were for a merge on a node it neither is nor rests on, and the re-gate
+  count grows with the square of a busy target's queue. F07-T91 gates a lone proof against its cone. Two
+  things worth keeping. **Ask what can turn a green verdict red, not what the verdict reads**: the read map
+  had five whole-target reads, and three of them (step 9's root, shelving's footprints, a new ancestor) can
+  only loosen a green proof, because no proof may rest on an unproved node; the actor merges only greens.
+  **Measure the safe-looking guard before keeping it**: "the graph must be rendered past every walked
+  commit" spared 0 of 46, because the actor updates seconds after a merge and before its render; judging
+  each unrendered commit's paths against the last rendered graph spared 44 with the same argument.

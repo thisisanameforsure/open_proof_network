@@ -1,0 +1,45 @@
+F07-T91 red run against the seam at today's behaviour (graph f07-t91-cone 7ed29a54f7)
+uv run --frozen pytest gate/tests/test_finding_merge_actor_cone.py -q
+E       assert 2 == 0
+E       assert 2 == 0
+E       assert 3 == 0
+E       assert 3 == 2
+E       AssertionError: assert [] == ['t1']
+E       AssertionError: assert None == ('t1', 'v--h2')
+E       AssertionError: assert None == {'b', 'c', 'r'}
+FAILED gate/tests/test_finding_merge_actor_cone.py::test_a_sibling_holes_proof_does_not_put_a_proof_behind
+FAILED gate/tests/test_finding_merge_actor_cone.py::test_a_partial_on_another_branch_and_the_holes_it_makes_do_not
+FAILED gate/tests/test_finding_merge_actor_cone.py::test_a_root_proof_is_spared_what_lies_beside_it
+FAILED gate/tests/test_finding_merge_actor_cone.py::test_a_commit_counts_once_whatever_it_spares
+FAILED gate/tests/test_finding_merge_actor_cone.py::test_the_graph_is_read_only_for_a_lone_proof
+FAILED gate/tests/test_finding_merge_actor_cone.py::test_proof_node_names_the_one_node_a_lone_proof_proves
+FAILED gate/tests/test_finding_merge_actor_cone.py::test_the_cone_is_both_ways_and_closed
+7 failed, 43 passed in 0.26s
+
+== measurement that motivated it (graph origin/main ea19ec6afa, 2026-12-01)
+400 merged PRs 2026-11-23..2026-11-30; open->merge median: append 2.2 min, intake 5.7, propose 8.6, submit 18.1 (p90 80.5)
+gate runs per merged submit PR: median 2, max 5; building gate job median 351 s; postmerge for a building merge median 474 s
+of 65 updates of merged proofs/proposals: 63 caused by merges on nodes neither the PR's own nor in its META deps closure
+
+== green (graph branch f07-t91-cone)
+uv run --frozen pytest -q gate/tests/test_finding_merge_actor_cone.py -> 50 passed
+every merge-actor test file (test_finding_merge_actor_*.py, test_merge_actor_steward.py, test_finding_queue_order_is_the_actors.py, test_finding_postmerge_catch_up.py) -> 303 passed
+one test restated: test_finding_merge_actor_lanes.py::test_the_actor_reads_no_post_merge_run_and_no_contributor_file ('contents/' not in script -> exactly one contents/ read, targets/{target}/graph.json at main)
+
+== mutants of the shipped text (in memory, a pytest plugin; MUTANT=<name>)
+no-cone: 18 failed, 32 passed in 0.20s
+down-only: 11 failed, 39 passed in 0.13s
+shelving: 1 failed, 49 passed in 0.10s
+unknown-spared: 3 failed, 47 passed in 0.11s
+any-file: 1 failed, 49 passed in 0.10s
+no-lemmas: 1 failed, 49 passed in 0.10s
+
+== replay of the record through the shipped pick.py (engineering/evidence/F07/task-91-replay.py)
+count (kind, stale before, stale after):
+44 ('lone proof', 'stale before', True, 'stale after', False)
+2 ('lone proof', 'stale before', True, 'stale after', True)
+1 ('other', 'stale before', False, 'stale after', False)
+18 ('other', 'stale before', True, 'stale after', True)
+
+== live probe: the raw contents read the actor makes
+gh api -H 'Accept: application/vnd.github.raw+json' repos/<graph>/contents/targets/erdos-849/graph.json?ref=<main> -> graph/v16 100 nodes; largest graph.json on main is 154990 bytes (erdos-1094)
