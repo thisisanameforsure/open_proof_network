@@ -1770,6 +1770,7 @@ SUBMISSION_KINDS: tuple[str, ...] = (
     "defect-claim",
     "revision-request",
     "display-name",
+    "explanation",  # F38-R5: a building append under the target (F38-Q5)
     # stewards, panels, shelvings, registrations
     "steward",
     "motion",

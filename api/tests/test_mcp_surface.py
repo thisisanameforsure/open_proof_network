@@ -80,6 +80,7 @@ WRITES = {
     "set_display_name",  # F25-T4: D-3, D-19, D-35 v3.37, the names-and-registrations row
     "register_target",  # F25-T4: D-10, D-35 v3.37, idem
     "submit_candidate",  # F26-T10: D-9, D-35 v3.39, the reviews row's one tool
+    "submit_explanation",  # F38-T3: D-35 v3.54, the explanations row's one tool (none signs)
 }
 
 
@@ -201,6 +202,7 @@ def test_results_match_schemas(harness: Harness, tmp_path: Path) -> None:
         "list_open_pairs": {"target_id": TARGET},
         "list_sufficient_sets": {"target_id": TARGET},
         "submit_candidate": {"target_id": TARGET, "lean": "theorem x : True := trivial\n"},
+        "submit_explanation": {"target_id": TARGET, "record": "schema: explanation/v1\n"},
         "register_target": {
             "target_id": TARGET,
             "registry": "palomar",

@@ -2563,11 +2563,12 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Fix the field the message names; get_schema gives the record's shape.",
     ),
     "record-not-head": (
-        "gate",
+        "both",
         None,
         "A gloss or explainer supersedes a version that is not the current head of a chain of "
         "its own subject: one already superseded, withdrawn, of another file or proof, or not "
-        "on the record (F20-R6, F21-R13, D-3 v3.31).",
+        "on the record (F20-R6, F21-R13, D-3 v3.31); or an explanation's supersedes is not the "
+        "head of its target's chain, null exactly when the chain is empty (F38-R3, D-3 v3.54).",
         "Supersede the head the message names (opn-gate gloss revise writes it), or set "
         "supersedes to null to start a chain of your own.",
     ),
@@ -3888,6 +3889,50 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         None,
         "No gloss or explainer version with that hash exists on the node or target.",
         "Read the version hash from the page or get_node, and approve a version that has merged.",
+    ),
+    # --- F38-T3: POST /explanations and explanation approvals (R5; D-3, D-35 v3.54) -----------
+    "author-not-bearer": (
+        "api",
+        None,
+        "An explanation record's author is not the pseudonym of the token that sent it; the "
+        "service files a record for the identity that sends it and no other (F38-R5).",
+        "Set author to your own pseudonym (the message names it), or send the record with the "
+        "author's own token.",
+    ),
+    "explanation-target-differs": (
+        "api",
+        None,
+        "An explanation record names a target other than the one it is filed under (F38-R2).",
+        "Send target_id equal to the record's target, or correct the record's target.",
+    ),
+    "explanation-root-unproved": (
+        "api",
+        None,
+        "The target's root is not proved in the published graph.json; an explanation is of a "
+        "settled proof (F38-R2, D-3 v3.54).",
+        "File the explanation once the root is proved; graph.json's root and its status say when.",
+    ),
+    "explanation-statement-unknown": (
+        "api",
+        None,
+        "A part of an explanation names a statement the target's published graph.json does not "
+        "list (F38-R2).",
+        "Name statements by the node ids in the target's graph.json, then send it again.",
+    ),
+    "explanation-hash-differs": (
+        "api",
+        None,
+        "A part of an explanation names a statement at a hash other than the statement_hash the "
+        "target's graph.json publishes: it was drafted against another statement (F38-R2).",
+        "Redraft the part from the graph as it stands, with the hash in details.published, and "
+        "re-render if what the part says changed.",
+    ),
+    "version-superseded": (
+        "api",
+        None,
+        "An approval names an explanation version that a later version supersedes; a signature "
+        "names the head of the chain (F38-R4).",
+        "Watch the head version the message names (details.head) and sign that one.",
     ),
 }
 

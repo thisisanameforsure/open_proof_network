@@ -356,6 +356,44 @@ def with_pin(h: Harness, token: str) -> dict[str, Any]:
     return {}
 
 
+PROVED_ROOT = "already-proved"  # proved in the fixture's graph.json, made its root below
+#: F38-T3: the script of an explanation of the fixture target, filed by ``alice``.
+EXPLANATION = (
+    "schema: explanation/v1\n"
+    f"target: {TARGET}\n"
+    "supersedes: null\n"
+    "author: alice\n"
+    "drafted_with: null\n"
+    "date: '2026-12-02'\n"
+    "licence: CC-BY-4.0\n"
+    f"read_at: {'a' * 40}\n"
+    "title: The fixture, explained\n"
+    "voice: {provider: example, voice_id: v1, rate: 100}\n"
+    "row_pause: 0.5\n"
+    f"media: {{video: '{'1' * 64}', manifest: '{'2' * 64}', captions: '{'3' * 64}', "
+    "seconds: 30}\n"
+    "parts:\n"
+    "- id: p1\n"
+    "  title: The root\n"
+    "  says: It holds.\n"
+    "  kind: part\n"
+    f"  statements: [{{id: {PROVED_ROOT}, hash: '{'6' * 64}'}}]\n"
+    "  rows:\n"
+    "  - {id: p1r1, narration: It holds., screen: 'True', context: false, speaks_formula: false}\n"
+)
+
+
+def with_proved_root(h: Harness, token: str) -> dict[str, Any]:
+    """F38-T3: the fixture's graph.json with a proved node as its root, so an explanation of the
+    target is fileable."""
+    path = f"targets/{TARGET}/graph.json"
+    graph = json.loads(h.githost.files[path])
+    graph["root"] = PROVED_ROOT
+    h.githost.files[path] = json.dumps(graph).encode()
+    h.context.files.clear()
+    return {}
+
+
 def postmortem() -> dict[str, Any]:
     doc = samples.postmortem()
     del doc["schema"], doc["node"]
@@ -504,6 +542,13 @@ WRITES: dict[str, tuple[dict[str, Any], str, dict[str, Any], Setup]] = {
         "POST /reviews/{target_id}/candidates",
         {"lean": "theorem OpnProp.c : True := trivial\n", "models": [], "read_others": False},
         with_review,
+    ),
+    # F38-T3 (D-35 v3.54): an explanation, body for body, on a target whose root is proved.
+    "submit_explanation": (
+        {"target_id": TARGET, "record": EXPLANATION},
+        "POST /explanations",
+        {"target_id": TARGET, "record": EXPLANATION},
+        with_proved_root,
     ),
 }
 

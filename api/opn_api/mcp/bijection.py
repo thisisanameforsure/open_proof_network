@@ -272,6 +272,13 @@ TABLE: tuple[Row, ...] = (
         ("POST /reviews/{target_id}/candidates",),
         "reviews: submit_candidate, and the intent signer's and the signers' acts (v3.39)",
     ),
+    # F38-T3 (D-3, D-35 v3.54): D-35's row "explanations", its one tool; no tool signs.
+    Row(
+        "submit_explanation",
+        "write",
+        ("POST /explanations",),
+        "explanations: submit_explanation (v3.54)",
+    ),
 )
 
 BY_TOOL: dict[str, Row] = {row.tool: row for row in TABLE}
