@@ -1,0 +1,26 @@
+F14-T38 — a namespace is another registry file's only when that file is imported
+2026-12-02
+
+Finding. The dry run of gate/tools/wave.py over the 982 research-open catalog rows not on the
+graph (catalog at registry d8d031d, --min-score -100, the live index of the day) refused 233 as
+"opens another registry file's namespace: a cross-file statement". 223 of the 233 import no other
+problem file. The namespaces were Mathlib's: Nat 89, Set 67, SimpleGraph 52, Matrix 25, Rat,
+Lean, NumberField, FirstOrder, AlgebraicGeometry; registry_namespaces counted any namespace any
+problem file declares, and problem files extend Nat, Set, SimpleGraph. 122 rows had no other
+reason. A Lean file sees another problem file only through an import, so the rule now takes the
+namespaces of the problem files the file imports (imported_namespaces); an import the checkout
+cannot resolve counts as every problem namespace, so such a file stays refused.
+
+Red first: gate/tests/test_finding_wave_cross_file_scope.py
+  FAILED test_opening_a_mathlib_namespace_another_file_extends_is_not_cross_file
+    ("erdos:7102": opens another registry file's namespace (Nat))
+  1 failed, 1 passed
+Restated: test_wave.py fixture 7039 opened Erdos7001 without importing it, which Lean refuses as
+an unknown namespace; it now imports 7001 as green-77 imports 507.
+After: test_finding_wave_cross_file_scope.py + test_wave.py + test_finding_wave_id_collisions.py
+  51 passed
+
+Dry run, same inputs, before → after:
+  drafted 135 → 239, refused 847 → 743; newly drafted 104, newly refused 0.
+  The ten rows that import a problem file stay refused for hand curation (erdos:1145, 252, 393,
+  40, 554, 668, 683, 891, green_77, green_88).

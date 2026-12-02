@@ -1,0 +1,73 @@
+# ruff: noqa: RUF001 — the registry fixtures are Lean source, with its double-struck letters
+"""F14-T38: a namespace is another file's only when that file is imported.
+
+The 2026-12-02 dry run over the 982 open rows not yet on the graph refused 233 as cross-file
+statements, and 223 of them import no other problem file: they open Mathlib's own namespaces
+(`Nat` 89 times, `Set` 67, `SimpleGraph` 52, `Matrix` 25), which some problem file somewhere also
+extends. A file can see another problem file's declarations only through an import, so the rule
+counts the namespaces of the problem files a file imports, and nothing else.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from test_wave import MODULE_HEAD, catalog_doc, load_tool, registry_file, write_registry
+
+#: A problem file that extends Mathlib's `Nat` namespace with a definition of its own.
+EXTENDS_NAT = (
+    f"{MODULE_HEAD}namespace Nat\n\ndef Seven (n : ℕ) : Prop := n = 7\n\nend Nat\n\n"
+    "namespace Erdos7101\n\n/--\nA question about 7101.\n-/\n@[category research open, AMS 11]\n"
+    "theorem erdos_7101 : ∀ n : ℕ, n = n := by\n  sorry\n\nend Erdos7101\n"
+)
+#: Opens `Nat`, imports no problem file: Mathlib's namespace, not 7101's.
+OPENS_NAT = registry_file(7102, " : ∀ n : ℕ, n.succ ≠ 0", before="open Nat\n\n")
+#: Imports 7001 and opens its namespace: a cross-file statement (green-77's shape).
+IMPORTS_7001 = registry_file(7103, " : ∀ n : ℕ, n = n", before="open Erdos7001\n\n").replace(
+    "public import FormalConjecturesUtil\n",
+    "public import FormalConjecturesUtil\npublic import FormalConjectures.ErdosProblems.«7001»\n",
+)
+
+
+def run(tmp_path: Path) -> str:
+    fc, catalog, _doc = write_registry(tmp_path)
+    problems = fc / "FormalConjectures" / "ErdosProblems"
+    for n, text in {7101: EXTENDS_NAT, 7102: OPENS_NAT, 7103: IMPORTS_7001}.items():
+        (problems / f"{n}.lean").write_text(text, encoding="utf-8")
+    doc: dict[str, Any] = catalog_doc()
+    base = dict(doc["rows"][0])
+    for n in (7101, 7102, 7103):
+        doc["rows"].append(
+            {
+                **base,
+                "key": f"erdos:{n}",
+                "file": f"FormalConjectures/ErdosProblems/{n}.lean",
+                "decl": f"erdos_{n}",
+                "statements": [f"erdos_{n}"],
+                "docstring": f"A question about {n}.",
+                "nexus_attempted": [f"erdos_{n}"],
+            }
+        )
+    catalog.write_text(json.dumps(doc), encoding="utf-8")
+    out = tmp_path / "wave"
+    argv = ["--catalog", str(catalog), "--fc", str(fc), "--out", str(out)]
+    argv += ["--key", "erdos:7102", "--key", "erdos:7103"]
+    assert load_tool().main(argv) == 0
+    return (out / "REPORT.md").read_text(encoding="utf-8")
+
+
+def test_opening_a_mathlib_namespace_another_file_extends_is_not_cross_file(
+    tmp_path: Path,
+) -> None:
+    report = run(tmp_path)
+    assert "`erdos:7102` → `erdos-7102/`" in report, report
+
+
+def test_opening_an_imported_problem_files_namespace_is_cross_file(tmp_path: Path) -> None:
+    report = run(tmp_path)
+    assert (
+        "`erdos:7103`: opens another registry file's namespace (Erdos7001): a cross-file "
+        "statement, curate by hand" in report
+    ), report

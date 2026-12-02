@@ -191,8 +191,13 @@ EXTRA: dict[int, str] = {
         7038, " : ∀ n : ℕ, n ≫ 0", before='local infix:50 " ≫ " => fun (a b : ℕ) => b ≤ a\n\n'
     ),
     # F14-T25 (green-77, 6 rows): the file opens another registry file's namespace; a cross-file
-    # statement is curated by hand.
-    7039: registry_file(7039, " : ∀ n : ℕ, n = n", before="open Erdos7001\n\n"),
+    # statement is curated by hand. The file imports the one whose namespace it opens, as green-77
+    # does (F14-T38: only an imported file's namespace is another file's).
+    7039: registry_file(7039, " : ∀ n : ℕ, n = n", before="open Erdos7001\n\n").replace(
+        "public import FormalConjecturesUtil\n",
+        "public import FormalConjecturesUtil\n"
+        "public import FormalConjectures.ErdosProblems.«7001»\n",
+    ),
     # F14-T25 (erdos-1135, 4 rows): the statement is another statement's type.
     7040: registry_file(7040, " : type_of% erdos_7001"),
     7031: (

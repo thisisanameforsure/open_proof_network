@@ -735,6 +735,29 @@ def registry_namespaces(fc: Path) -> frozenset[str]:
     return frozenset(out)
 
 
+_PROBLEM_IMPORT_RE = re.compile(
+    r"^(?:public\s+)?(?:meta\s+)?import\s+FormalConjectures\.(\S+)", re.M
+)
+
+
+def imported_namespaces(text: str, fc: Path) -> frozenset[str]:
+    """Every namespace declared by the problem files a file imports (F14-T38): the only other
+    problem files whose declarations it can see. `FormalConjectures.ErdosProblems.«507»` is
+    `FormalConjectures/ErdosProblems/507.lean`. An import the checkout does not hold counts as
+    every problem namespace, so a file that cannot be read stays refused."""
+    out: set[str] = set()
+    for module in _PROBLEM_IMPORT_RE.findall(text):
+        parts = re.findall(r"«[^»]*»|[^.]+", module)
+        *dirs, name = (p.strip("«»") for p in parts)
+        path = fc.joinpath("FormalConjectures", *dirs, f"{name}.lean")
+        if not path.is_file():
+            return registry_namespaces(fc)
+        for m in declared_namespaces(path.read_text(encoding="utf-8")):
+            out.add(m)
+            out.add(m.split(".")[0])
+    return frozenset(out)
+
+
 def drop_namespaces(line: str, names: set[str]) -> str:
     """An `open` line without the namespaces in `names`, or "" when none is left. A line with a
     selection or a renaming (`open Nat (factorial)`, `hiding`, `renaming`) is kept whole."""
@@ -1318,12 +1341,12 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
             "the statement is another statement's type (`type_of%`): curate by hand"
         )
     here = set(declared_namespaces(text))
-    foreign = sorted(
-        ns for ns in opened_namespaces(text) if ns in registry_namespaces(fc) and ns not in here
-    )
+    theirs = imported_namespaces(text, fc)
+    foreign = sorted(ns for ns in opened_namespaces(text) if ns in theirs and ns not in here)
     if foreign:
         # green-77 (run 2): `open Erdos507` names a namespace another registry file declares, which
-        # the file imports; the statement's meaning reaches across files.
+        # the file imports; the statement's meaning reaches across files. Only an imported file
+        # counts (F14-T38): `open Nat` in a file importing none is Mathlib's `Nat`.
         draft.reasons.append(
             f"opens another registry file's namespace ({', '.join(foreign)}): a cross-file "
             "statement, curate by hand"
