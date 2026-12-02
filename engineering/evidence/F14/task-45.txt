@@ -1,0 +1,19 @@
+F14-T45 — a definition with explicit universes is declared by its name (2026-12-03)
+
+Finding (admission run 3, 46971683886, network 00c0d50b): erdos-75, -111, -918, -1068 and -1175 refused
+`statement-elaboration`, "The environment does not contain `SimpleGraph.chromaticCardinal`". The
+library declares `noncomputable def chromaticCardinal.{u} {V : Type u} (G : SimpleGraph V)` in
+Combinatorics/SimpleGraph/Coloring/Vertex.lean. `_DEFINITION_RE` allowed `.` anywhere in a name, so
+it indexed `chromaticCardinal.` (the dot before `{u}`), which no statement writes; the module was
+never ported. Two declarations in the registry have the universe-suffixed form.
+
+Red first: gate/tests/test_finding_wave_universe_names.py
+  test_a_universe_suffixed_definition_is_indexed_by_its_name
+    FAILED — `erdos-7113/` drafted with no port
+Fix: a dot in a declared name must be followed by more name.
+After: the six wave-driver test files — 50 passed.
+
+Live check: the driver at T44+T45 over run 3's 83 refused keys against the registry at d8d031d,
+each draft's defs/ compared with run 3's: exactly seven changed, all additions —
+  erdos-75, -111, -918, -1068, -1175   + CombinatoricsSimpleGraphClique, CombinatoricsSimpleGraphColoringVertex
+  mod-216-of-a, unique-primitive-108   + NumberTheoryPrimitive (T44)

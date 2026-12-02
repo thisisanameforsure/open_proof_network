@@ -172,7 +172,10 @@ MATHLIB_NAMESPACES: frozenset[str] = frozenset(
 )  # fmt: skip
 _DEFINITION_RE = re.compile(
     r"^\s*(?:@\[[^\]]*\]\s*)?(?:noncomputable\s+|protected\s+|private\s+|public\s+)*"
-    r"(?:def|abbrev|structure|class|inductive)\s+(?P<name>[A-Za-z_][A-Za-z0-9_.']*)"
+    # A dot in a name is followed by more name: `chromaticCardinal.{u}` declares `chromaticCardinal`
+    # (F14-T45).
+    r"(?:def|abbrev|structure|class|inductive)\s+"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*)"
 )
 #: A namespace name may carry guillemets (`Arxiv.«1601.03081»`, the registry's arXiv papers).
 _NAMESPACE_RE = re.compile(r"^\s*(?P<kind>namespace|section|end)\b\s*(?P<name>[A-Za-z0-9_.'«»]*)")
