@@ -1,0 +1,76 @@
+F38-T2 — the gate half of explanations (R1 to R4; AC1 to AC3). Worktree opn-f38-gate, branch f38-gate.
+
+## Seam (today's behaviour)
+paths.py: roles `explanation`, `explanation-signature` located at target level, in APPEND_ROLES,
+SCHEMAS_FOR_ROLE; `explanation` in CONTENT_HASHED_ROLES. modes.py: both dispatched before the
+generic append branch to `check_explanation` / `check_explanation_signature`, which return [].
+
+## Red run (2026-12-02), against the seam
+$ uv run --frozen pytest -q gate/tests/test_explanation_mode.py -p no:cacheprovider
+E       AssertionError: assert [] == ['content-hash-name']          (AC1, renamed file)
+E       AssertionError: assert set() == {'explanation-structure'}
+E       AssertionError: assert [] == ['explanation-target']
+E       AssertionError: assert [] == ['explanation-fork']
+E       AssertionError: assert [] == ['explanation-root-open']      (AC2)
+E       AssertionError: assert [] == ['graph-unreadable']
+E       AssertionError: assert [] == ['signer-unlisted']            (AC3)
+E       AssertionError: assert [] == ['signature-invalid']
+E       AssertionError: assert [] == ['explanation-target']
+9 failed, 4 passed in 1.88s
+Every failure is the seam answering [] where a refusal is due; none is a missing name.
+(A first red of test_an_unloadable_target_is_refused_by_name was the test's own order — it built
+the document after breaking META — fixed in the test before this run.)
+The 4 that pass at the seam: a second version, a rival merged after the base, a version and its
+signature in one pull request, and the ledger test (cli reads signatures by role, so nothing to do).
+Baseline before T2: test_error_codes already failed on T1's reader codes explanation-absent and
+explanation-media-differs having no catalog row.
+
+## Built
+gate/opn_gate/paths.py — roles `explanation` (targets/<id>/explanation/<hash>.yaml) and
+  `explanation-signature` (targets/<id>/explanation/signed/<hash>-<n>.yaml), located at target
+  level beside the target gloss; both APPEND_ROLES, neither MODIFIABLE_ROLES; SCHEMAS_FOR_ROLE
+  explanation/v1 and explanation-signature/v1; `explanation` CONTENT_HASHED. check_content_hash_name's
+  `expected` now carries the path's own suffix (.yaml here, .md for annex/explainer/gloss as before).
+gate/opn_gate/explanations.py — added `structure_problems(path, doc)` (R3: part/row ids unique, row
+  id begins `<part>r`, `part` names >=1 statement, `steward-words` none); tree-free, so the service
+  may call it. No existing public name changed.
+gate/opn_gate/modes.py — `check_explanation` (name, schema, target, structure, root proved via
+  graph.load_target, each named statement's id and statement_hash, supersedes == head or null when
+  the chain is empty) and `check_explanation_signature` (schema, target, signature_problems, head,
+  steward-or-curator via real_identities, check_approval_signature, check_signer_opener), dispatched
+  in `check` before the generic append branch. The SSH opener rule needs the PR author, so the
+  classification carries it for `explanation-signature` as for literature/shelving.
+  Judgment: the chain is read on the base plus the PR's own files (F22-T11), so a replay on main's
+  tip is not refused for a version merged after it; without a base (check_as_service, the
+  service's pre-flight) the checkout is read. A PR adding two versions of one chain is refused
+  (the second's head is the base's): a pull request files one version.
+gate/opn_gate/codes.py — rows for explanation-absent and explanation-media-differs (T1's reader,
+  previously uncatalogued: test_error_codes was red on the base), and explanation-target,
+  -root-open, -statement-unknown, -statement-hash, -structure, -fork, -not-head. Reused:
+  content-hash-name, record-invalid, graph-unreadable, signer-unlisted, signature-invalid,
+  signer-not-opener, affirmation-differs, signature-name.
+Ledger: cli._SIGNATURE_SCHEMAS / _added_signatures are keyed by role (gloss, explainer), so an
+  explanation signature credits nobody; held by test_a_signed_explanation_earns_nothing_on_the_ledger.
+Merge actor: test_every_inert_role_is_an_append_role asserts APPEND_ROLES ∪ words ⊇ INERT, so new
+  append roles cannot break it; it and test_finding_merge_actor_workflow pass unchanged. Per F38-Q5
+  the actor's own grammar does not list explanation paths as inert, so they are building appends.
+
+## Green run
+$ uv run --frozen pytest -q gate/tests/test_explanation_mode.py -p no:cacheprovider
+13 passed in 3.48s
+$ uv run --frozen pytest -q gate/tests/test_explanation_mode.py gate/tests/test_explanations_reader.py
+    gate/tests/test_error_codes.py gate/tests/test_paths.py gate/tests/test_modes.py
+    gate/tests/test_finding_merge_actor_words.py gate/tests/test_finding_merge_actor_workflow.py
+    gate/tests/test_shelving_mode.py gate/tests/test_gloss_chains.py gate/tests/test_literature.py
+    gate/tests/test_modes_registration.py gate/tests/test_schemas.py -p no:cacheprovider
+493 passed in 41.19s
+Also (roles enumerated): test_gloss_schema, test_bench, test_finding_b_revise_v2, test_proposed_for,
+test_review_schemas, test_pair_proof_contract, test_finding_guide_curator_records,
+test_postmortem_v2 — 304 passed with the set above.
+make lint: exit 0. make types: exit 0.
+
+## Mutants (PYTHONDONTWRITEBYTECODE=1, __pycache__ cleared, modes.py restored by cmp)
+not-head rule off   -> test_only_a_steward_signs_the_head FAILED
+fork rule off       -> test_a_fork_or_a_second_chain_is_refused FAILED
+stale-hash rule off -> test_an_open_root_or_a_stale_hash_is_refused FAILED
+root-open rule off  -> test_an_open_root_or_a_stale_hash_is_refused FAILED

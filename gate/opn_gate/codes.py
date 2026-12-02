@@ -1789,6 +1789,65 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "the steward's or curator's own key (via: ssh) or made through the site (via: "
         "approval-key).",
     ),
+    # F38 (D-3 v3.54): explanations of a settled proof and their signatures.
+    "explanation-absent": (
+        "gate",
+        None,
+        "The explanation signature names a version that is not under the target's explanation/.",
+        "Sign a version that has merged, or file the version in the same pull request.",
+    ),
+    "explanation-media-differs": (
+        "gate",
+        None,
+        "The explanation signature repeats a video or manifest hash other than the version's.",
+        "Sign the version whose video you watched; a new render is a new version (F38-Q1).",
+    ),
+    "explanation-target": (
+        "gate",
+        None,
+        "The explanation or its signature names a different target from the one it sits under.",
+        "File it under targets/<id>/explanation/ of the target its `target` field names.",
+    ),
+    "explanation-root-open": (
+        "gate",
+        None,
+        "The target's root is not proved in the tree the explanation would merge into.",
+        "An explanation is of a settled proof; file it once the root is proved (D-3 v3.54).",
+    ),
+    "explanation-statement-unknown": (
+        "gate",
+        None,
+        "A part of the explanation names a statement the target does not hold.",
+        "Name the target's own node ids, as graph.json lists them.",
+    ),
+    "explanation-statement-hash": (
+        "gate",
+        None,
+        "A part names a statement with a hash other than its statement_hash: the script was "
+        "drafted against another statement.",
+        "Redraft from the current record (graph.json's statement_hash) and file a new version.",
+    ),
+    "explanation-structure": (
+        "gate",
+        None,
+        "The explanation's part or row ids repeat, a row's id does not begin with its part's, a "
+        "part names no statement, or a steward's words name one.",
+        "Number parts p1, p2, ... and their rows p1r1, p1r2, ...; a part names the statements "
+        "it explains, a steward-words part names none (F38-R3).",
+    ),
+    "explanation-fork": (
+        "gate",
+        None,
+        "The explanation's supersedes is not the head of the target's chain (null only when "
+        "the target has no explanation yet).",
+        "Set supersedes to the hash of the current head version; a target has one chain.",
+    ),
+    "explanation-not-head": (
+        "gate",
+        None,
+        "The signature is on a version that a later version supersedes.",
+        "Watch and sign the head version, the one the page plays (F38-R4).",
+    ),
     "shelving-node": (
         "gate",
         None,
