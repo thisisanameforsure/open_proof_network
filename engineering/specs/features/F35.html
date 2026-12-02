@@ -484,6 +484,58 @@ reader test).</strong> The Erd&#337;s 753 import declares <code>Erdos753.erdos_7
 <code>erdos_753</code> in another namespace is legal Lean and reads as the same theorem on a page. T10
 names the network&rsquo;s statements so that no reader can mistake one for the authors&rsquo;.</p>
 
+<p><strong>F35-Q30 &mdash; An import vendors the closure of its entry modules, not its repositories&rsquo;
+directories (T13).</strong> <code>import-build</code> compiles every module under the record&rsquo;s roots,
+and the first real development showed what that costs a tree copied by hand: the directory of
+Erd&#337;s 964 holds six modules the proof never imports, and BoundedGaps 232 more, none of which anyone
+built at the pin (T0 built the 592 the entry module reaches). One that does not compile would refuse the
+whole import. <code>gate/tools/vendor_import.py</code> follows the import lines from the plan&rsquo;s entry
+modules with the gate&rsquo;s own header parser and copies those files and no other, byte for byte, the
+patched text where a recorded patch applies; a source&rsquo;s licence text travels beside its modules
+(<code>src/BoundedGaps/LICENSE</code>). For Erd&#337;s 964 that is 592 modules and one licence file,
+4.4 MB, against 16 MiB allowed. A checkout handed to the tool is left as fetched: the patches are taken
+back out. Not done: an Apache-2.0 file changed by a patch carries no notice of the change in the file
+itself; the record&rsquo;s <code>patches</code> list is where the change is stated, and whether that is
+enough is the owner&rsquo;s reading of the licence.</p>
+
+<p><strong>F35-Q31 &mdash; One options map, two build files (open until the rehearsal answers).</strong>
+<code>import/v1</code> holds one <code>options</code> map &ldquo;as the source&rsquo;s own build file sets
+them&rdquo;, and Erd&#337;s 964 has two build files: <code>plby/lean-proofs</code> sets
+<code>relaxedAutoImplicit=false</code> and <code>maxSynthPendingDepth=3</code> for its own modules, and
+BoundedGaps&rsquo; sets neither. T0 built each package under its own. Which single map builds both is a
+measurement, so the rehearsal (T14) runs three in parallel: the main source&rsquo;s, the depth alone, and
+none. If no single map builds both, the schema needs options per module root, which is the next version
+of <code>import/v1</code> and the owner&rsquo;s call.</p>
+
+<p><strong>F35-Q32 &mdash; The replay runs as many checkers at a time as the build runs compilers
+(T15; amends Q19).</strong> Q19 had the replay one process after another. One process per module is
+F02-T7&rsquo;s rule; one at a time never was, and a 592-module development on Mathlib pays a Mathlib
+load per process on a four-core runner. <code>replay_each</code> takes <code>jobs</code> (the
+caps&rsquo; cpu, as the build does); each checker writes to a file of its own and the answers are
+printed in the modules&rsquo; order, so no answer depends on which process finished first. Found while
+writing its test: a checker whose last line of output had no newline lost its module&rsquo;s answer
+(the plan&rsquo;s <code>end</code> tag followed on the same line), which read as &ldquo;the kernel
+replay did not answer for every module&rdquo;. The tag is always on a line of its own now.</p>
+
+<p><strong>F35-Q33 &mdash; A curator&rsquo;s proof needs a precheck, and it is run in the image
+(T14).</strong> The authoritative gate bounces a pull request whose body carries no precheck block,
+and Q24 keeps a proof with an import line out of the service, so the block comes from
+<code>pregate</code> on the curator&rsquo;s own machine. That machine needs the pinned Mathlib and
+reaches the import&rsquo;s oleans through the cache: the devcontainer image, with the gate it carries
+(<code>docker run &lt;image&gt; &hellip; opn_gate.cli pregate</code>). T6&rsquo;s plan does not say so; the
+rehearsal plays it and the order of commands in its evidence has it.</p>
+
+<p><strong>F35-Q34 &mdash; The network&rsquo;s statements are not the authors&rsquo;, so each proof is a
+short term (T14; narrows Q8).</strong> Q8 had the root proved by <code>Erdos964.erdos_964</code>. The
+authors state density with a closure over their own <code>divisor_ratios</code>; the network&rsquo;s
+root (the calibration target&rsquo;s, the owner&rsquo;s wording) says it with &epsilon; and Mathlib&rsquo;s
+divisor count, and its second node asks <code>0 &lt; n</code> where <code>R_set</code> does not. So
+each <code>Proof.lean</code> is <code>import-proof-file --term</code> with a few lines that unfold the
+authors&rsquo; two definitions, in <code>engineering/onramp/imported/erdos-964/proofs/</code>; both
+elaborate against a mock of the authors&rsquo; declarations on the hosted check. The rehearsal names the
+root <code>Opn.consecutive_divisor_ratios_dense</code> (Q29); the real names, and the target&rsquo;s id,
+are the owner&rsquo;s.</p>
+
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, every question settled but the grants&rsquo; wording (Q13)
 &mdash; written from the owner&rsquo;s brief of 2026-11-28 and two rounds of rulings on 2026-11-29 (landing
@@ -519,7 +571,21 @@ live merge) &middot; with T6 merged: <code>make verify</code> 8662 passed &middo
 the first time the sandboxed tests of T4 to T6 ran at all: real toolchain and sandbox 276 passed in 1 h 43 min,
 <code>test_import_build.py</code> 6, <code>test_import_proof.py</code> 2 (the real-toolchain and the sandboxed
 one-line proof), <code>test_intake_import_proof.py</code> 1; still not shown: anything on Mathlib &middot; T10&ndash;T12 not
-started; T10 waits on the owner (the re-pin, the graph workflow of Q20, the guide&rsquo;s graph copy)</div>
+started; T10 waits on the owner (the re-pin, the graph workflow of Q20, the guide&rsquo;s graph copy)
+&middot; <strong>T13 &#10003; 2026-12-03</strong> (<code>gate/tools/vendor_import.py</code>: an import staged
+from pinned commits, the closure only, patches recorded; 8 tests; run on the real sources: 592 modules and
+one licence file, 4,368,635 bytes, refused <code>import-unlicensed</code> with no grant and by nothing else;
+<code>engineering/evidence/F35/task-13.txt</code>; Q30) &middot; <strong>T15 &#10003; 2026-12-03</strong> (the
+replay runs the caps&rsquo; cpu checkers at a time; 4 tests red first, one of them on an answer lost to a
+missing newline; <code>engineering/evidence/F35/task-15.txt</code>; Q32) &middot; <strong>T14 built
+2026-12-03, lean tier on the fixture; the Mathlib run is CI&rsquo;s</strong>
+(<code>gate/tools/import_rehearsal.py</code> plays an import on a clone as the graph&rsquo;s workflows
+would and reports each step pass, fail or not attempted; the inputs of Erd&#337;s 964 in
+<code>engineering/onramp/imported/erdos-964/</code>; <code>.github/workflows/import-rehearsal.yml</code>;
+on the fixture, real toolchain, every step passes including the reproductions; on a clone of the live
+graph without a toolchain the intake and the import classify cleanly and the unlicensed import is refused;
+<code>engineering/evidence/F35/task-14.txt</code>; Q31, Q33, Q34; <em>not shown yet</em>: anything of it on
+Mathlib or in the sandbox)</div>
 
 <h2>Tasks</h2>
 <table>
@@ -576,6 +642,20 @@ started; T10 waits on the owner (the re-pin, the graph workflow of Q20, the guid
     <td>T10</td><td>live evidence</td></tr>
   <tr><td>F35-T12</td><td>The re-pin rule for imports (R13), built when the next toolchain move is
     planned.</td><td><code>gate/tools/</code></td><td>T5</td><td>its own tests</td></tr>
+  <tr><td>F35-T13</td><td>Vendoring: stage an import from pinned commits of its sources, the import
+    closure of the entry modules only, with the patches applied and recorded (R1; Q25, Q30).</td>
+    <td><code>gate/tools/vendor_import.py</code></td><td>T3</td>
+    <td><code>uv run pytest gate/tests/test_vendor_import.py</code></td></tr>
+  <tr><td>F35-T14</td><td>The dress rehearsal: every act of an import, in the order the intake prints, on a
+    clone of the live graph in CI, on Mathlib and in the sandbox, with nothing of an unlicensed source
+    published; Erd&#337;s 964 first.</td>
+    <td><code>gate/tools/import_rehearsal.py</code>, <code>.github/workflows/import-rehearsal.yml</code>,
+    <code>engineering/onramp/imported/erdos-964/</code></td><td>T4&ndash;T7, T13</td>
+    <td><code>uv run pytest gate/tests/test_import_rehearsal.py</code>, fast and lean tiers; the
+    workflow&rsquo;s report</td></tr>
+  <tr><td>F35-T15</td><td>The import build replays several modules at a time, one process each (R4;
+    Q32).</td><td><code>gate/opn_gate/toolchain.py</code>, <code>import_build.py</code></td><td>T4</td>
+    <td><code>uv run pytest gate/tests/test_import_build.py</code></td></tr>
 </table>
 
 <footer>Open Proof Network · F35 · specs are authored in HTML</footer>

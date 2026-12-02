@@ -567,23 +567,43 @@ def tree_build_plan(
 
 
 def tree_replay_plan(
-    checker: Sequence[str], modules: Sequence[str], *, fresh: bool, cgroup: bool
+    checker: Sequence[str], modules: Sequence[str], *, fresh: bool, cgroup: bool, jobs: int = 1
 ) -> str:
-    """The sh plan that runs ``leanchecker`` once per module, in order, each in a process of its
-    own (F02-T7), stopping at the first that fails."""
+    """The sh plan that runs ``leanchecker`` once per module, each in a process of its own
+    (F02-T7), at most ``jobs`` at a time, stopping after the first batch in which one fails.
+
+    Each checker writes to a file of its own under a directory the plan makes, and the plan
+    prints the answers in the modules' order once a batch is done: ``start <i>``, the checker's
+    output, ``end <i> <exit status>``, so what a module's answer is never depends on which
+    process finished first. The ``end`` line is always on a line of its own, whether or not the
+    output before it ended one (F35-T15)."""
     q = shlex.quote
+    width = max(1, jobs)
     lines = [
         "#!/bin/sh",
         "read -r NONCE",
         "fail=0",
         f"finish() {{ {_peak_line(TREE_REPLAY_TAG, cgroup)}; }}",
+        'T="$(mktemp -d)" || exit 1',
+        'one() { i="$1"; shift; ( "$@" </dev/null >"$T/$i.out" 2>&1; echo $? >"$T/$i.code" ) & }',
+        "answer() {",
+        f'  echo "{TREE_REPLAY_TAG} $NONCE start $1"',
+        '  cat "$T/$1.out" 2>/dev/null; echo',
+        '  code="$(cat "$T/$1.code" 2>/dev/null)"',
+        f'  echo "{TREE_REPLAY_TAG} $NONCE end $1 ${{code:-1}}"',
+        '  [ "$code" = 0 ]',
+        "}",
     ]
-    for index, module in enumerate(modules):
-        argv = [*checker, *replay_command([module], fresh=fresh)]
-        lines.append(f'echo "{TREE_REPLAY_TAG} $NONCE start {index}"')
-        lines.append(" ".join(q(part) for part in argv) + " </dev/null 2>&1; code=$?")
-        lines.append(f'echo "{TREE_REPLAY_TAG} $NONCE end {index} $code"')
-        lines.append('[ "$code" = 0 ] || { fail=1; finish; exit 0; }')
+    names = list(modules)
+    for start in range(0, len(names), width):
+        batch = range(start, min(start + width, len(names)))
+        for index in batch:
+            argv = [*checker, *replay_command([names[index]], fresh=fresh)]
+            lines.append(f"one {index} " + " ".join(q(part) for part in argv))
+        lines.append("wait")
+        indexes = " ".join(str(i) for i in batch)
+        lines.append(f"for i in {indexes}; do answer $i || {{ fail=1; break; }}; done")
+        lines.append('[ "$fail" = 0 ] || { finish; exit 0; }')
     lines.append("finish")
     return "\n".join(lines) + "\n"
 
@@ -1351,10 +1371,12 @@ class LocalToolchain:
         plan: Path,
         *,
         fresh: bool,
+        jobs: int = 1,
         timeout_s: float | None = None,
     ) -> TreeReplay:
-        """``leanchecker`` once for each of ``modules``, each in a process of its own, in one
-        call (F02-T7: never one process asked to hold several modules' environments).
+        """``leanchecker`` once for each of ``modules``, each in a process of its own, at most
+        ``jobs`` at a time, in one call (F02-T7: never one process asked to hold several
+        modules' environments).
         ``fresh`` replays each module's whole import closure from an empty environment, as
         :meth:`kernel_replay` does for a graph with no Mathlib; otherwise each module's own
         declarations are replayed against its imports' oleans. ``leanchecker`` reads oleans and
@@ -1367,6 +1389,7 @@ class LocalToolchain:
             modules,
             fresh=fresh,
             cgroup=self.cgroup_accounting,
+            jobs=jobs,
         )
         path.write_text(script, encoding="utf-8")
         nonce = new_nonce()

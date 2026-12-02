@@ -1,0 +1,44 @@
+F35-T15 — the import build replays several modules at a time, one process each (R4; Q32)
+branch f35-rehearsal, 2026-12-03, this laptop
+
+== why
+Q19 built the replay as one sandbox call running leanchecker once per module, in sequence. The
+first real development is 592 modules, each checker first loads the pinned Mathlib, the runner
+has four cores, and the whole rehearsal must fit a hosted runner's six hours. One process per
+module is F02-T7's rule (never one process holding several modules' environments); nothing in it
+says one at a time. Not measured before the change: no Mathlib replay has ever run. The estimate
+it was made on: 592 processes at 5 to 8 s of import each is about an hour of load alone.
+
+== red first
+The seam went in at today's behaviour (tree_replay_plan and replay_each take `jobs` and ignore
+it; FakeSeam records it), then four tests, run against that:
+  uv run --frozen pytest -q gate/tests/test_import_build.py -k "replay_runs_jobs or parallel_replay or one_job or replays_at_the_caps"
+  4 failed
+  test_the_replay_runs_jobs_checkers_at_a_time_and_answers_in_order   ok False: with jobs ignored
+      no checker ever sees three alive at once
+  test_a_parallel_replay_stops_at_the_first_module_the_kernel_rejects ok False, nothing replayed
+  test_the_import_build_replays_at_the_caps_cpu                       assert 1 == 2
+  test_one_job_is_one_checker_at_a_time                               ok False, replayed == ()
+The last was meant as the unchanged case and was red on a defect of the shipped plan: the test's
+stand-in checker prints its last line with no newline, the plan printed its `end` tag straight
+after the checker's output, so the tag was not at the start of a line and the module had no
+answer ("the kernel replay did not answer for every module" for a replay that passed). Real
+leanchecker ends its lines, so no run had met it.
+
+== built
+gate/opn_gate/toolchain.py   tree_replay_plan: checkers started `jobs` at a time, each writing to
+  a file of its own under a mktemp directory; after each batch the answers are printed in the
+  modules' order (start, the output, a newline, end with the exit status); a batch with a failure
+  ends the plan. replay_each passes `jobs` through.
+gate/opn_gate/import_build.py   the replay gets jobs = the caps' cpu, as the build does.
+The tests run the real plan under sh with a stand-in `elan` that passes only when the asked
+number of checkers are alive at once, so they fail on a sequential plan by construction.
+
+== verification, as run
+uv run --frozen pytest -q -m "not lean and not docker" gate/tests/test_import_build.py   48 passed
+(lean tier of the file, and the lean-tier rehearsal of T14 which replays through the same plan:
+ see task-14.txt)
+
+== not shown
+- Memory with four checkers on Mathlib: each maps the same oleans, so the estimate is that the
+  shared pages are counted once; the first CI run of T14 is the measurement.

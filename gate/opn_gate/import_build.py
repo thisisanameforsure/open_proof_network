@@ -12,7 +12,8 @@ anything but bytes outside the step-3 sandbox. ``run`` does, in order:
 3. **the judging directory** (F02-T10): each module's olean copied by name, regular files only,
    to ``<work>.judge/modules``, which no call that ran the development's code was ever handed.
    Everything below reads that directory and writes nothing;
-4. **the kernel replay**: ``leanchecker`` once per module, one process each (F02-T7);
+4. **the kernel replay**: ``leanchecker`` once per module, one process each (F02-T7), as many
+   at a time as the build's jobs;
 5. **the declaration index** (R5): ``opn-declarations``, which reads the oleans as data;
 6. **the entry theorems**: each one's axioms, walked by ``opn-axioms`` with initializers off
    (F02-T11). ``sorryAx`` anywhere in an entry theorem's closure is ``import-sorry``; any other
@@ -145,6 +146,7 @@ class ImportSeam(Protocol):
         plan: Path,
         *,
         fresh: bool,
+        jobs: int = 1,
         timeout_s: float | None = None,
     ) -> TreeReplay: ...
 
@@ -441,7 +443,13 @@ def run(  # noqa: PLR0913 — one argument per fact the build needs
         fresh = mathlib_sha is None
         targets = replay_targets(order, module_imports(src, modules), fresh=fresh)
         replayed = reader.replay_each(
-            tc, targets, [judge.modules], plan, fresh=fresh, timeout_s=budget.left()
+            tc,
+            targets,
+            [judge.modules],
+            plan,
+            fresh=fresh,
+            jobs=max(1, int(caps.cpu)),
+            timeout_s=budget.left(),
         )
         _require_replayed(replayed, targets)
         index = reader.declarations(tc, order, judge.modules, timeout_s=budget.left())

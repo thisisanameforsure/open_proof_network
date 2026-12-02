@@ -1,0 +1,56 @@
+F35-T13 — vendoring: an import staged from pinned commits (R1; Q25, Q30)
+branch f35-rehearsal (from f35-merge-main 04a445ad), 2026-12-03, this laptop
+
+== why
+`intake import-proof --import <dir>` reads a staged directory (import.yaml beside src/), and Q25
+said no command makes one. Reading the first real development before staging it by hand:
+  closure of ErdosProblems.Erdos964 over plby/lean-proofs@8822f7dd and FormalPantheon@ffbb65c2
+    592 modules: ErdosProblems 175 of the 181 under that directory, BoundedGaps 417 of 649
+    85 import-depth levels; no file uses Lean's module system
+    not in the closure: ErdosProblems.Erdos964.{AffineSieveCandidate, AffineSieveS1,
+    AffineSieveS1Saving, AffineSieveS2Support, PrimeLogScaleLimit, SelbergSemiprimeFaces} and 232
+    BoundedGaps modules. T0 built none of them at the pin (it built the 592).
+`import-build` compiles every module under the record's module roots, so a tree copied from the
+repositories' directories would have asked the build for 238 modules nobody has built at 4.33.1.
+The gate's header parser (judging.header_imports) and a plain regex give the same imports for all
+829 Lean files of the two sources (checked file by file before the tool used the parser).
+
+== what was built
+gate/tools/vendor_import.py   plan (YAML) -> <out>/<name>/{import.yaml, src/}
+  sources cloned blobless and sparse at their commits, or handed in with --checkout (refused at
+  another commit or with local changes); the plan's patches applied with git apply and recorded
+  (source, origin URL at the commit, sha256), then taken back out of a handed-in checkout;
+  the import closure of the entry modules copied byte for byte; licence texts copied beside the
+  first root; import/v1 written with imports.tree_hash; the staged directory held to
+  imports.check_tree, every refusal printed. Exit 0 would pass, 1 staged and would be refused,
+  2 input error.
+gate/tests/test_vendor_import.py   8 tests over two local git repositories (a development with a
+  stray module that does not compile and a patch for its dependency; the dependency under a
+  sub-directory with a licence file and an unused module)
+
+== run on the real sources (2026-12-02 23:55 local; the staged tree stayed in the session's
+   scratch directory and is not in any repository)
+uv run python gate/tools/vendor_import.py --plan engineering/onramp/imported/erdos-964/plan.yaml --out <scratch>
+  exit 1 (the plan's `grant: null`, as committed)
+  files 593, bytes 4368635, modules {ErdosProblems: 175, BoundedGaps: 417}
+  tree_sha256 dc7e1b111632bd9d6408ce5567656d6b2a6de0664932db3fcd5166761a814354
+  patches formalpantheon-v4.33.0.patch       sha256 f64377245e03…121d
+          formalpantheon-v4.33.0-s2.patch    sha256 9d92da7cae70…f75b
+          boundedgaps-linter-v4.33.0.patch   sha256 615171deb9c1…6983
+  problems: import-unlicensed (source lean-proofs states no licence and the record carries no
+            grant), and no other code
+  35 s, of which the two clones are nearly all; the sparse clone of lean-proofs fetches the whole
+  ErdosProblems directory (830 MB on disk, removed with the temp dir)
+
+== verification, as run
+uv run --frozen pytest -q gate/tests/test_vendor_import.py        8 passed
+uv run --frozen ruff check gate/tools/vendor_import.py gate/tests/test_vendor_import.py   clean
+uv run --frozen mypy gate/tools/vendor_import.py gate/tests/test_vendor_import.py         clean
+The first run of the file had one red test that was the tool's defect, not the test's: a staging
+that failed after its patches applied left the handed-in checkout patched, so the next run refused
+it as locally changed. The patches are reversed on every path out now.
+
+== not shown
+- That the vendored tree builds: that is the import build's, in CI (T14).
+- A patch that changes a file's imports is followed correctly only because the closure is read
+  after the patches are applied; no fixture has such a patch.

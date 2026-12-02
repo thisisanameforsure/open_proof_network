@@ -144,10 +144,12 @@ class FakeSeam(FakeToolchain):
         plan: Path,
         *,
         fresh: bool,
+        jobs: int = 1,
         timeout_s: float | None = None,
     ) -> TreeReplay:
         self._note("replay_each")
         self.replayed.append((tuple(modules), fresh))
+        self.replay_jobs = jobs
         done: list[tuple[str, bool, str]] = []
         for module in modules:
             for directory in search_path:
@@ -641,13 +643,102 @@ def test_the_replay_plan_is_one_leanchecker_per_module() -> None:
     )
     checks = [ln for ln in script.splitlines() if "leanchecker" in ln]
     assert checks == [
-        "elan run tc leanchecker Fix.Basic </dev/null 2>&1; code=$?",
-        "elan run tc leanchecker Fix.Main </dev/null 2>&1; code=$?",
+        "one 0 elan run tc leanchecker Fix.Basic",
+        "one 1 elan run tc leanchecker Fix.Main",
     ]
+    # One at a time unless the caller says otherwise: each start is followed by its own wait.
+    lines = script.splitlines()
+    assert [lines[lines.index(check) + 1] for check in checks] == ["wait", "wait"]
     fresh = toolchain.tree_replay_plan(
         ["elan", "run", "tc"], ["Fix.Main"], fresh=True, cgroup=False
     )
     assert "leanchecker --fresh Fix.Main" in fresh
+    quoted = toolchain.tree_replay_plan(["elan"], ["D'"], fresh=False, cgroup=False)
+    assert "'D'\"'\"''" in quoted  # a quote in a module name reaches sh quoted
+
+
+# F35-T15: the replay of a real development (592 modules, each a process that first loads the
+# pinned Mathlib) ran one process after another on a four-core runner. One process per module is
+# F02-T7's rule; one at a time never was.
+
+FAKE_ELAN = """\
+#!/bin/sh
+# elan run <toolchain> leanchecker [--fresh] <module>: a stand-in that says what it was asked,
+# waits until $NEED checkers are alive at once (or gives up), and rejects the module $REJECT.
+shift 3
+[ "$1" = "--fresh" ] && shift
+mod="$1"
+: > "$MEET/$mod"
+n=0
+while [ "$(ls "$MEET" | wc -l)" -lt "$NEED" ] && [ "$n" -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
+[ "$(ls "$MEET" | wc -l)" -ge "$NEED" ] || { echo "alone: $mod"; exit 3; }
+printf 'replayed %s' "$mod"
+[ "$mod" = "$REJECT" ] && { echo; echo "kernel: rejected $mod"; exit 1; }
+exit 0
+"""
+
+
+def replay_with_fake_elan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    modules: list[str],
+    *,
+    jobs: int,
+    need: int,
+    reject: str = "",
+) -> TreeReplay:
+    """``LocalToolchain.replay_each`` over a stand-in ``elan``: the plan is the real one and sh
+    runs it; only the checker is not Lean."""
+    elan = tmp_path / "elan"
+    elan.write_text(FAKE_ELAN, encoding="utf-8")
+    elan.chmod(0o755)
+    meet = tmp_path / "meet"
+    meet.mkdir()
+    monkeypatch.setenv("MEET", str(meet))
+    monkeypatch.setenv("NEED", str(need))
+    monkeypatch.setenv("REJECT", reject)
+    tc = ResolvedToolchain("tc", "4.33.1", "0" * 40, tmp_path / "lib")
+    seam = toolchain.LocalToolchain(elan, tmp_path / "bin", tmp_path / "mathlib")
+    return seam.replay_each(
+        tc, modules, [tmp_path / "oleans"], tmp_path / "plan", fresh=False, jobs=jobs
+    )
+
+
+def test_the_replay_runs_jobs_checkers_at_a_time_and_answers_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three checkers must be alive at once for any to pass: true of ``jobs=3`` and of nothing
+    less. Each module's answer is its own process's output, in the modules' order."""
+    modules = ["A", "B.C", "D", "E", "F", "G"]
+    done = replay_with_fake_elan(tmp_path, monkeypatch, modules, jobs=3, need=3)
+    assert done.ok, done.replayed
+    assert [(m, ok, out.strip()) for m, ok, out in done.replayed] == [
+        (m, True, f"replayed {m}") for m in modules
+    ]
+
+
+def test_a_parallel_replay_stops_at_the_first_module_the_kernel_rejects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    modules = ["A", "B", "C", "D", "E", "F"]
+    done = replay_with_fake_elan(tmp_path, monkeypatch, modules, jobs=2, need=2, reject="C")
+    assert not done.ok
+    assert [(m, ok) for m, ok, _out in done.replayed] == [("A", True), ("B", True), ("C", False)]
+    assert "kernel: rejected C" in done.replayed[-1][2]
+    # Nothing past the batch that failed was started.
+    assert sorted(p.name for p in (tmp_path / "meet").iterdir()) == ["A", "B", "C", "D"]
+
+
+def test_one_job_is_one_checker_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    done = replay_with_fake_elan(tmp_path, monkeypatch, ["A", "B"], jobs=1, need=1)
+    assert done.ok and [m for m, _ok, _out in done.replayed] == ["A", "B"]
+
+
+def test_the_import_build_replays_at_the_caps_cpu(tmp_path: Path) -> None:
+    root, _directory = make_graph(tmp_path)
+    seam = FakeSeam()
+    build(tmp_path, seam, root)
+    assert seam.replay_jobs == 2  # CAPS.cpu, as the build's jobs are
 
 
 # --- the command ----------------------------------------------------------------------------------
