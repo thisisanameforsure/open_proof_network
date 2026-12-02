@@ -31,14 +31,25 @@ IMPORTS_7001 = registry_file(7103, " : ∀ n : ℕ, n = n", before="open Erdos70
 )
 
 
+#: A file whose statement uses a class the catalog's `local_defs` does not list
+#: (WeaklyFirstCountable.lean: the catalog lists `IsCellularFamily` and `souslinNumber`, the
+#: statement uses `WeaklyFirstCountableTopology`, declared on the file's line 51).
+UNLISTED_CLASS = registry_file(
+    7104,
+    " : ∀ n : ℕ, Small n",
+    before="/-- Small numbers. -/\nclass Small (n : ℕ) : Prop where\n  le : n ≤ 9\n\n",
+)
+
+
 def run(tmp_path: Path) -> str:
     fc, catalog, _doc = write_registry(tmp_path)
     problems = fc / "FormalConjectures" / "ErdosProblems"
-    for n, text in {7101: EXTENDS_NAT, 7102: OPENS_NAT, 7103: IMPORTS_7001}.items():
+    files = {7101: EXTENDS_NAT, 7102: OPENS_NAT, 7103: IMPORTS_7001, 7104: UNLISTED_CLASS}
+    for n, text in files.items():
         (problems / f"{n}.lean").write_text(text, encoding="utf-8")
     doc: dict[str, Any] = catalog_doc()
     base = dict(doc["rows"][0])
-    for n in (7101, 7102, 7103):
+    for n in (7101, 7102, 7103, 7104):
         doc["rows"].append(
             {
                 **base,
@@ -53,7 +64,7 @@ def run(tmp_path: Path) -> str:
     catalog.write_text(json.dumps(doc), encoding="utf-8")
     out = tmp_path / "wave"
     argv = ["--catalog", str(catalog), "--fc", str(fc), "--out", str(out)]
-    argv += ["--key", "erdos:7102", "--key", "erdos:7103"]
+    argv += ["--key", "erdos:7102", "--key", "erdos:7103", "--key", "erdos:7104"]
     assert load_tool().main(argv) == 0
     return (out / "REPORT.md").read_text(encoding="utf-8")
 
@@ -71,3 +82,10 @@ def test_opening_an_imported_problem_files_namespace_is_cross_file(tmp_path: Pat
         "`erdos:7103`: opens another registry file's namespace (Erdos7001): a cross-file "
         "statement, curate by hand" in report
     ), report
+
+
+def test_a_file_declaration_the_catalog_did_not_list_is_still_ported(tmp_path: Path) -> None:
+    """The scan of the file's own declarations matched the file's first line only (no re.M), so
+    a definition the catalog's `local_defs` missed was never ported and auto-bound."""
+    report = run(tmp_path)
+    assert "`erdos:7104` → `erdos-7104/` (port: Local)" in report, report

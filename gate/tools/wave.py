@@ -1370,7 +1370,13 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
     notations = sorted(n for n in _NOTATION_RE.findall(text) if n in whole)
     # The file's own definitions the statement uses: the catalog's list, and the file's own
     # declarations read here (the catalog missed `IsGoormaghtighNumber` on the witness pass).
-    declared = {m.group("name").rsplit(".", 1)[-1] for m in _DEFINITION_RE.finditer(text)}
+    # Line by line: the pattern is anchored at `^` with no re.M, so a scan of the whole text saw
+    # the file's first line only and the catalog's list was all there was (F14-T38).
+    declared = {
+        m.group("name").rsplit(".", 1)[-1]
+        for m in map(_DEFINITION_RE.match, text.splitlines())
+        if m is not None
+    }
     local = sorted(
         {n for n in row.get("local_defs") or [] if n.rsplit(".", 1)[-1] in tokens}
         | {n for n in declared if n in tokens}

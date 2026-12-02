@@ -24,3 +24,20 @@ Dry run, same inputs, before → after:
   drafted 135 → 239, refused 847 → 743; newly drafted 104, newly refused 0.
   The ten rows that import a problem file stay refused for hand curation (erdos:1145, 252, 393,
   40, 554, 668, 683, 891, green_77, green_88).
+
+----
+Second defect, found preparing the witness pass. The draft of
+cardinal-mk-le-continuum-of-weakly-first-countable-of-c-177def75, sent to POST /check in witness
+mode with its defs inlined, came back with `WeaklyFirstCountableTopology` and
+`HasCountableSouslinNumber` auto-bound: the class is declared on the registry file's line 51 and
+the catalog's local_defs lists only IsCellularFamily and souslinNumber. draft_row's scan of the
+file's own declarations (F14-T23) ran `_DEFINITION_RE.finditer(text)`, a pattern anchored at `^`
+with no re.M, so it saw the file's first line and nothing else; the catalog's list was all there
+was. Now line by line, as the helper-library scan already was.
+
+Red first: test_a_file_declaration_the_catalog_did_not_list_is_still_ported
+  (`erdos:7104` drafted with no port; the class it uses would auto-bind) — 1 failed, 2 passed
+After: the scope tests, test_wave.py, test_wave_lane_two.py, test_wave_admit.py,
+  test_finding_wave_id_collisions.py: 65 passed
+Dry run, same inputs: still 239 drafted, 743 refused; 8 drafts now port definitions they used
+to leave unported.
