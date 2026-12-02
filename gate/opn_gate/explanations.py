@@ -200,6 +200,40 @@ def signature_problems(
     return found
 
 
+def structure_problems(path: str, doc: dict[str, Any]) -> list[Diagnostic]:
+    """R3's rules about the record alone, which JSON Schema cannot say of a list of objects:
+    part ids and row ids are each unique, a row's id begins with its part's id and ``r``, a
+    ``part`` names at least one statement and a ``steward-words`` part names none. Empty when
+    the record keeps them; the tree's rules (the root, the hashes, the chain) are the gate's."""
+    found: list[str] = []
+    part_ids: set[str] = set()
+    row_ids: set[str] = set()
+    for part in doc.get("parts") or []:
+        pid = str(part.get("id"))
+        if pid in part_ids:
+            found.append(f"part id {pid} repeats")
+        part_ids.add(pid)
+        named = part.get("statements") or []
+        if part.get("kind") == "part" and not named:
+            found.append(f"part {pid} is about no statement; a part names what it explains")
+        if part.get("kind") == "steward-words" and named:
+            found.append(f"part {pid} is a steward's own words and names a statement")
+        for row in part.get("rows") or []:
+            rid = str(row.get("id"))
+            if rid in row_ids:
+                found.append(f"row id {rid} repeats")
+            row_ids.add(rid)
+            if not rid.startswith(f"{pid}r"):
+                found.append(f"row {rid} sits in part {pid}, and a row's id begins with {pid}r")
+    return [
+        Diagnostic(
+            "explanation-structure",
+            f"{path}: {'; '.join(found)} (F38-R3)",
+            {"path": path, "problems": found},
+        )
+    ] if found else []  # fmt: skip
+
+
 def load_signatures(target_dir: Path) -> list[Signature]:
     d = signed_dir(target_dir)
     if not d.is_dir():
