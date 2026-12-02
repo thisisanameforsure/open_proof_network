@@ -378,6 +378,61 @@ def _is_conjecture(prefix: list[str], block: list[str]) -> bool:
     )
 
 
+_HELD = "\x00held {}\x00"
+_HELD_RE = re.compile("\x00held (\\d+)\x00")
+_DECLARED_NAME_RE = re.compile(
+    r"^(?P<head>(?:\S+\s+)*?(?:def|abbrev|theorem|lemma|structure|class|inductive|instance|opaque"
+    r"|namespace|section|end)\s+)[^\s({\[:]+",  # `namespace erdos_70.variants` cites nothing
+    re.M,
+)
+_THEOREM_NAME_RE = re.compile(r"^(?:\S+\s+)*?(?:theorem|lemma)\s+(?P<name>[^\s({\[:]+)", re.M)
+
+
+def _restore_cited(out: list[str], held: list[list[str]]) -> list[str]:
+    """Put back each dropped theorem the kept code cites (F14-T47): the registry's definitions may
+    rest on a proved lemma of their own file (`fractScalarInv_memLp2`, `primeCandidates_nonempty`),
+    which carries a `category` attribute like the conjectures do. A theorem is cited when the kept
+    code, comments and declared or scope names blanked, writes its name as a token; this repeats
+    until nothing more is cited, since a restored lemma may cite another. A cited one resting on
+    `sorry` cannot be ported and refuses the file by name."""
+    names: dict[int, str] = {}
+    for k, block in enumerate(held):
+        m = _THEOREM_NAME_RE.search("\n".join(block))
+        if m is not None:
+            names[k] = m.group("name")
+
+    def render(keep: set[int]) -> list[str]:
+        lines: list[str] = []
+        for entry in out:
+            m = _HELD_RE.fullmatch(entry)
+            if m is None:
+                lines.append(entry)
+            elif int(m.group(1)) in keep:
+                lines.extend(held[int(m.group(1))])
+        return lines
+
+    kept: set[int] = set()
+    while True:
+        # A name being declared is not a citation: `def erdos_7027.answer` names the conjecture's
+        # namespace, not the conjecture.
+        text = _DECLARED_NAME_RE.sub(r"\g<head>", strip_comments("\n".join(render(kept))))
+        cited = {
+            k
+            for k, name in names.items()
+            if k not in kept
+            # As declared, perhaps qualified: `erdos_367.parts.i` is not cited by a variable `i`.
+            and re.search(rf"(?<![\w']){re.escape(name)}(?![\w'])", text)
+        }
+        if not cited:
+            break
+        kept |= cited
+    for k in sorted(kept):
+        if re.search(r"\bsorry\b", strip_comments("\n".join(held[k]))):
+            msg = f"its definitions cite `{names[k]}`, which the registry leaves unproved (`sorry`)"
+            raise PortError(msg)
+    return render(kept)
+
+
 def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
     text: str, *, keep_theorems: bool = False
 ) -> tuple[str, list[str]]:
@@ -393,6 +448,7 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
         text = text[len(header) :]
     imports: list[str] = []
     out: list[str] = []
+    held: list[list[str]] = []  # dropped theorems, back in place if the kept code cites one (T47)
     pending: list[str] = []  # docstring, attribute, `open ... in` and blank lines awaiting a decl
     raw_pending: list[str] = []  # the same lines as the registry wrote them (`@[category …]`)
     lines = text.splitlines()
@@ -450,6 +506,15 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
             if _PROOF_DECL_RE.match(inline) and not keep_theorems:
                 end = block_end(j)
                 if _is_conjecture([*raw_pending, *lines[i:j]], lines[j:end]):
+                    held.append(
+                        [
+                            *pending,
+                            *(_strip_module_syntax(ln) for ln in lines[i:j]),
+                            tail,
+                            *(_strip_module_syntax(ln) for ln in lines[j + 1 : end]),
+                        ]
+                    )
+                    out.append(_HELD.format(len(held) - 1))
                     pending.clear()
                     raw_pending.clear()
                     i = end
@@ -478,6 +543,8 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
             # lemma of its own that a definition cites (`exists_p`, erdos-1055) stays (T25).
             end = block_end(i)
             if _is_conjecture(raw_pending, lines[i:end]):
+                held.append([*pending, *(_strip_module_syntax(ln) for ln in lines[i:end])])
+                out.append(_HELD.format(len(held) - 1))
                 pending.clear()
                 raw_pending.clear()
                 i = end
@@ -519,6 +586,7 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
         i += 1
     out.extend(p for p in pending if not p.strip())  # trailing blanks only: a docstring with no
     # declaration left to document is dropped
+    out = _restore_cited(out, held)
     body = "\n".join(out).strip("\n") + "\n"
     body = re.sub(r"\n{3,}", "\n\n", body)
     return body, imports
