@@ -64,10 +64,11 @@ Parameters:
     Type: String
     Default: ""
     Description: >-
-      the network service's origin (scheme and host, no path), the one place a page may connect
-      to: node pages read its open words listing (F22-T19), and every page asks it who is
+      the network service's origin (scheme and host, no path), the one place off the site's own
+      origin a page may connect to: node pages read its open words listing (F22-T19), and every page asks it who is
       signed in and sends it steward records and words with credentials (F23-T8, T9; the
-      service's CORS names the site's origin). Empty keeps connect-src 'none'
+      service's CORS names the site's origin). Empty keeps connect-src 'self' alone (the problem
+      page fetches its explanation's manifest from /media/, F38-R8)
 
 Conditions:
   MakeProvider: !Equals [!Ref CreateOidcProvider, "true"]
@@ -176,12 +177,12 @@ Resources:
     Properties:
       ResponseHeadersPolicyConfig:
         Name: !Sub "${AWS::StackName}-headers"
-        Comment: F04 §7 — the site loads nothing off-origin (R10); fonts are its own (T16); it reads the service (F22-T19)
+        Comment: F04 §7 — the site loads nothing off-origin (R10); fonts are its own (T16); it reads the service (F22-T19); it plays its own media (F38-R9)
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             ContentSecurityPolicy: !Sub
-              - "default-src 'none'; connect-src ${Connect}; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
-              - Connect: !If [HasService, !Ref ServiceOrigin, "'none'"]
+              - "default-src 'none'; connect-src ${Connect}; media-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+              - Connect: !If [HasService, !Sub "'self' ${ServiceOrigin}", "'self'"]
             Override: true
           ContentTypeOptions:
             Override: true

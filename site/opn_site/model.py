@@ -20,6 +20,7 @@ from opn_gate import (
     annex,
     evidence,
     explainers,
+    explanations,
     glosses,
     intake,
     layout,
@@ -204,6 +205,21 @@ class SignatureView:
     date: str
     explainer: str
     path: str
+
+
+@dataclass(frozen=True)
+class ExplanationView:
+    """F38-R6, R7: the head of a target's explanation chain (D-3 v3.54), as the problem page
+    plays it: the record, its hash, and the logins whose signature on it re-verified at render
+    (``explanations.valid_signatures``: only a valid signature is a claim)."""
+
+    hash: str
+    doc: dict[str, Any]
+    signers: tuple[str, ...]
+
+    def media_path(self, kind: str) -> str:
+        """The served path of one media file, ``/media/<sha256>.<ext>`` (D-36 v3.54)."""
+        return "/" + explanations.Version(self.hash, Path(), self.doc).media_path(kind)
 
 
 @dataclass(frozen=True)
@@ -674,6 +690,9 @@ class TargetView:
     #: F26-R16: the review's records under ``targets/<t>/review/``; ``None`` for a target with
     #: no review (no ``review.yaml``).
     review_records: ReviewView | None = None
+    #: F38-R6: the explanation the problem page plays, ``None`` unless the root is proved and the
+    #: target has one.
+    explanation: ExplanationView | None = None
 
     @property
     def root(self) -> str:
@@ -1589,6 +1608,27 @@ def _load_definitions(root: Path, target_dir: Path) -> tuple[LeanFile, ...]:
     return tuple(f for f in found if f is not None)
 
 
+def _load_explanation(target_dir: Path, graph: dict[str, Any]) -> ExplanationView | None:
+    """F38-R6: the head of the explanation chain, with its re-verified signers, or ``None`` when
+    the root is not proved in ``graph.json`` or the target has no explanation. Who may sign is the
+    gate's check at merge; the site re-verifies each signature on the head version, as it does a
+    gloss's, and counts only those. A display aid's defect never decides whether the graph has a
+    site (C7), so a record that does not read is passed over by the reader with a warning."""
+    root_row = next((n for n in graph["nodes"] if n["node_id"] == graph["root"]), None)
+    if root_row is None or root_row.get("status") != "proved":
+        return None
+    head = explanations.head_of(target_dir)
+    if head is None:
+        return None
+    try:
+        valid = explanations.valid_signatures(target_dir, signed.default_signer())
+    except schemas.SchemaError as exc:
+        log.warning("%s: an explanation signature does not read: %s", target_dir.name, exc)
+        valid = {}
+    signers = tuple(dict.fromkeys(s.signer for s in valid.get(head.hash, [])))
+    return ExplanationView(hash=head.hash, doc=head.doc, signers=signers)
+
+
 def load_site(root: Path, commit: str) -> Site:
     """Load a checkout and its products; raise ``SiteError`` on anything unrenderable."""
     root = root.resolve()
@@ -1640,5 +1680,6 @@ def load_site(root: Path, commit: str) -> Site:
             review=dict(graph["review"]) if isinstance(graph.get("review"), dict) else None,
             open_pairs=[dict(p) for p in graph.get("open_pairs") or []],
             review_records=_load_review(root, target_dir),
+            explanation=_load_explanation(target_dir, graph),
         )
     return site

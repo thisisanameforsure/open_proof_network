@@ -3514,6 +3514,7 @@ class Renderer:
         resolved = str(tv.index_entry["status"]) == "resolved"
         body = _template("target.html").substitute(
             agents_href=esc(self.agents_href),  # F34-T6: the fast check is in AGENTS.md
+            watch=self.watch_section(tv),  # F38-R6, R7
             # F04-T31: the section names the first stage as the problem reached it.
             digestion_heading=esc(self.resolution(tv).capitalize() if resolved else "Proved"),
             target_id=esc(tid),
@@ -3589,11 +3590,81 @@ class Renderer:
             script=MATH_SCRIPTS
             + '<script src="/graph.js"></script>'
             + ('<script src="/panel.js"></script>' if self.api_url else "")
+            + ('<script src="/watch.js"></script>' if tv.explanation is not None else "")  # F38
             + (
                 SHELVE_SCRIPT.replace("$repo", esc(self.repo_url))
                 if self.api_url and 'class="retire-act"' in picture.table + picture.retire
                 else ""
             ),
+        )
+
+    # -- F38-T4 (R6-R8; D-36 v3.54): the Watch section -----------------------------------------
+
+    def watch_section(self, tv: TargetView) -> str:
+        """F38-R6, R7: the head explanation as a video, its label, parts and transcript.
+
+        Shown only when the root is proved and the target has an explanation (the loader says
+        both by returning one). The video and its captions are the site's own ``/media/`` files,
+        named by the hashes the merged record names (D-36 v3.54); ``watch.js`` checks the
+        manifest's hash (carried in ``data-manifest``) before it turns any part into a jump, and
+        hides the player when the manifest is missing or differs (R8). Every word of the record is
+        contributor text and is escaped here; the script sets only text, never markup."""
+        ex = tv.explanation
+        if ex is None:
+            return ""
+        doc = ex.doc
+        drafted = doc.get("drafted_with")
+        label = (
+            "An AI system drafted this explanation, and a synthetic voice reads it. Drafted with "
+            f'<span class="watch-model">{esc(drafted)}</span>.'
+            if drafted
+            else f"Drafted by {esc(doc.get('author'))}, with no model named; "
+            "a synthetic voice reads it."
+        )
+        signed_line = (
+            f'<p class="watch-signed">Signed by {esc(", ".join(ex.signers))}.</p>'
+            if ex.signers
+            else '<p class="watch-unsigned">Not signed. It may be wrong.</p>'
+        )
+        parts = []
+        rows = []
+        for part in doc.get("parts") or []:
+            names = [str(s["id"]) for s in part.get("statements") or []]
+            about = (
+                '<p class="watch-about">About: '
+                + ", ".join(
+                    self.node_link(tv.target_id, n) if n in tv.nodes else f"<code>{esc(n)}</code>"
+                    for n in names
+                )
+                + "</p>"
+                if names
+                else '<p class="watch-about">In a steward&rsquo;s own words.</p>'
+            )
+            parts.append(
+                f'<li data-part="{esc(part["id"])}"><p class="watch-part-head">'
+                f'<strong class="watch-part-title">{esc(part["title"])}</strong></p>'
+                f'<p class="watch-says">{esc(part["says"])}</p>{about}</li>'
+            )
+            for row in part.get("rows") or []:
+                mark = (
+                    '<span class="watch-context">Context, not from the checked proof.</span> '
+                    if row.get("context")
+                    else ""
+                )
+                rows.append(f'<li data-row="{esc(row["id"])}">{mark}{esc(row["narration"])}</li>')
+        return (
+            f'<section class="watch" id="watch" data-manifest="{esc(doc["media"]["manifest"])}">'
+            '<h2 id="watch-heading">Watch</h2>'
+            f'<p class="watch-title">{esc(doc.get("title"))}</p>'
+            '<div class="watch-grid"><div class="watch-player">'
+            f'<video controls preload="metadata" src="{esc(ex.media_path("video"))}">'
+            '<track kind="captions" srclang="en" label="English" default '
+            f'src="{esc(ex.media_path("captions"))}"></video></div>'
+            '<p class="watch-unavailable" hidden>The video is unavailable.</p>'
+            f'<div class="watch-label"><p class="watch-ai">{label}</p>{signed_line}</div></div>'
+            f'<ol class="watch-parts">{"".join(parts)}</ol>'
+            '<details class="watch-transcript"><summary>Transcript</summary>'
+            f"<ol>{''.join(rows)}</ol></details></section>"
         )
 
     # -- F26-T12 (R16, R17; D-9 v3.39): the review's state line and its page ---------------
