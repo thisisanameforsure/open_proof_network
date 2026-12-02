@@ -22,18 +22,19 @@ import urllib.request
 from pathlib import Path
 
 CSP = (
-    "default-src 'none'; connect-src {connect}; style-src 'self'; script-src 'self'; "
-    "img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    "default-src 'none'; connect-src {connect}; media-src 'self'; style-src 'self'; "
+    "script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
 )
 
 
 def csp(api_url: str | None) -> str:
-    """The policy the template serves (F04 §7): ``connect-src`` names the service's origin, the
-    scheme and host of the site's configured service address (F22-T19), or ``'none'``."""
+    """The policy the template serves (F04 §7): ``connect-src`` names the site's own origin (the
+    explanation manifest, F38-R8) and the service's origin, the scheme and host of the site's
+    configured service address (F22-T19), when there is one; ``media-src`` the site's own."""
     if not api_url:
-        return CSP.format(connect="'none'")
+        return CSP.format(connect="'self'")
     parts = urllib.parse.urlsplit(api_url)
-    return CSP.format(connect=f"{parts.scheme}://{parts.netloc}")
+    return CSP.format(connect=f"'self' {parts.scheme}://{parts.netloc}")
 
 
 FONT = "/vendor/katex/fonts/KaTeX_Main-Regular.woff2"
