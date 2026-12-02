@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F38 — Explanation videos on the record</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="crumbs"><a href="../index.html">specs</a> / F38</nav>
+<h1>F38 — Explanation videos on the record</h1>
+<p class="subtitle">The network half of the studio's S02 (<code>opn-studio/specs/studio.html</code> §8): the
+script of a narrated video of a settled proof becomes an <code>explanation</code> record on the graph, a steward
+of the target or a curator signs it naming the video they watched, the service files both, and the problem
+page plays the video from the site's own origin (decisions v3.54, the owner's request of 2026-12-01 and
+&ldquo;go ahead with S02&rdquo; of 2026-12-02).</p>
+
+<h2>1. Summary</h2>
+<p>The studio (a fourth repository, D-35 v3.54) drafts, voices and renders a video of a proved target from the
+record. Its script, the statements each part is about with their hashes, and the SHA-256 of the video, its
+manifest and its captions are filed as <code>targets/&lt;id&gt;/explanation/&lt;hash&gt;.yaml</code>
+(D-3 v3.54). The bytes live in the site's media store under their hash; the page names only hashes a merged
+record names (D-36 v3.54). A signature by a steward or curator says they watched that video and it says what
+the record proves.</p>
+
+<h2>2. User stories</h2>
+<ul>
+  <li>As a mathematician, I open a settled problem's page, watch its explanation, jump to a part, and see which
+    statements the part is about and whether anyone has signed it.</li>
+  <li>As a steward, I sign an explanation I have watched, through the site or by SSH.</li>
+  <li>As the studio, I file a script through the service as any contributor does.</li>
+</ul>
+
+<h2>3. Scope</h2>
+<p><strong>In:</strong> the two schemas and their gate checks; the two service routes and the MCP operation for
+filing; the Watch section of the problem page; the content policy and the deploy's media prefix; the studio's
+publish command. <strong>Out:</strong> the Studio app, comments, out-of-date marking (studio S04&ndash;S07);
+withdrawing an explanation (a superseding version replaces one).</p>
+
+<h2>4. Requirements</h2>
+<table>
+  <tr><th>ID</th><th>Requirement (EARS)</th></tr>
+  <tr><td>F38-R1</td><td>The gate shall give <code>targets/&lt;id&gt;/explanation/&lt;hash&gt;.yaml</code> the role
+    <code>explanation</code>, content-hashed (its name is the SHA-256 of its bytes), validated against
+    <code>explanation/v1</code>, appendable by anyone.</td></tr>
+  <tr><td>F38-R2</td><td>If the target's root is not proved in the tree the explanation merges into, or a part
+    names a statement the target lacks or with a hash other than its <code>statement_hash</code>, or the record's
+    <code>target</code> is not its directory's, then the gate shall refuse it and name the cause.</td></tr>
+  <tr><td>F38-R3</td><td>The gate shall refuse an explanation whose part ids or row ids repeat, whose row id does
+    not begin with its part's id, whose <code>part</code>-kind part names no statement or whose
+    <code>steward-words</code> part names one, and whose <code>supersedes</code> is not the head of the target's
+    chain (null exactly when the chain is empty).</td></tr>
+  <tr><td>F38-R4</td><td>The gate shall give <code>explanation/signed/&lt;hash&gt;-&lt;n&gt;.yaml</code> the role
+    <code>explanation-signature</code> and admit one only when it names the head of the chain, repeats that
+    version's <code>media.video</code> and <code>media.manifest</code>, carries the fixed affirmation, and is
+    signed by SSH or by the approval key (D-32 v3.33) for a steward of the target or a listed curator.</td></tr>
+  <tr><td>F38-R5</td><td>The service shall open a pull request appending one explanation for a bearer
+    (<code>POST /explanations</code>), refusing before any pull request opens a record the gate would refuse, read
+    against the published <code>graph.json</code>; and <code>POST /approvals</code> (F23) shall sign the head version
+    for a signed-in steward of the target or a curator with the approval key. The MCP shall carry a
+    <code>submit_explanation</code> operation and no signing operation.</td></tr>
+  <tr><td>F38-R6</td><td>When a target's root is proved and the target has an explanation, the problem page shall
+    show the head version as a video with captions, served from <code>/media/&lt;sha256&gt;.mp4</code> and
+    <code>.vtt</code>, with its parts listed, each linked to its statements, and its rows in a transcript in
+    which a <code>context</code> row is marked as not from the checked proof.</td></tr>
+  <tr><td>F38-R7</td><td>The page shall say beside the video that an AI system drafted it with a synthetic voice
+    (naming <code>drafted_with</code>), and either who signed the head version or &ldquo;Not signed. It may be
+    wrong.&rdquo;</td></tr>
+  <tr><td>F38-R8</td><td>The page's script shall fetch <code>/media/&lt;manifest&gt;.json</code>, check its
+    SHA-256 against the record before using it, and only then make each part a jump to its time; if the manifest
+    is missing or its hash differs the page shall say the video is unavailable and show no player.</td></tr>
+  <tr><td>F38-R9</td><td>The site's content policy shall include <code>media-src 'self'</code>, and a site deploy
+    shall never delete or overwrite <code>media/</code>.</td></tr>
+  <tr><td>F38-R10</td><td>The studio shall publish a bundle by uploading its video, manifest and captions to the
+    media store under their SHA-256 (refusing a file whose bytes do not hash to its name), and writing the
+    <code>explanation/v1</code> record from the draft and the manifest.</td></tr>
+</table>
+
+<h2>5. Acceptance criteria</h2>
+<table>
+  <tr><th>ID</th><th>Given / When / Then</th><th>Test case</th></tr>
+  <tr><td>F38-AC1</td><td>Given a fixture target with a proved root, when an explanation naming its statements
+    with their hashes is classified and checked, then it passes; renamed to the wrong hash it is refused.</td>
+    <td><code>gate/tests/test_explanation_mode.py::test_an_explanation_of_a_proved_target_passes</code></td></tr>
+  <tr><td>F38-AC2</td><td>Given an open root, or a statement hash that differs, when checked, then refused with
+    the cause named.</td><td><code>gate/tests/test_explanation_mode.py::test_an_open_root_or_a_stale_hash_is_refused</code></td></tr>
+  <tr><td>F38-AC3</td><td>Given a signature by a non-steward, or on a superseded version, or repeating a different
+    video hash, when checked, then refused.</td>
+    <td><code>gate/tests/test_explanation_mode.py::test_only_a_steward_signs_the_head</code></td></tr>
+  <tr><td>F38-AC4</td><td>Given a bearer, when <code>POST /explanations</code> carries a valid record, then one pull
+    request appends exactly that file; carrying a refused record, no pull request opens.</td>
+    <td><code>api/tests/test_explanations.py</code></td></tr>
+  <tr><td>F38-AC5</td><td>Given a fixture tree with a signed explanation, when the site renders, then the problem
+    page carries the video, the captions track, every part with its statements, the AI label and the signer;
+    unsigned, it says &ldquo;Not signed. It may be wrong.&rdquo;</td>
+    <td><code>site/tests/test_watch.py</code></td></tr>
+  <tr><td>F38-AC6</td><td>Given a manifest whose bytes do not hash to the record's, when the page loads, then no
+    player is shown.</td><td><code>site/tests/test_watch_browser.py</code> (Playwright)</td></tr>
+  <tr><td>F38-AC7</td><td>Given the site stack, the CSP carries <code>media-src 'self'</code> and the deploy's sync
+    excludes <code>media/</code>.</td><td><code>site/tests/test_watch.py::test_media_policy</code></td></tr>
+</table>
+
+<h2>6. Budgets / limits</h2>
+<p>A video is under 60 MB and 12 minutes (studio §9). The record is at most 12 parts of 5 rows.</p>
+
+<h2>7. Security &amp; privacy notes</h2>
+<ul>
+  <li>The media store is written only by the studio with the owner's credentials; the graph chooses which of
+    its files a page names, and the page checks the manifest's hash before trusting a time.</li>
+  <li>Record text is contributor text: the page escapes it; no script reads it as markup.</li>
+  <li>No MCP tool signs: a signature says a person watched the video.</li>
+</ul>
+
+<h2>8. Dependencies</h2>
+<p>F04 (the site), F05 (the service), F09 (the MCP), F15/F23/F24 (stewards, the approval key, web sessions),
+F20 (the gloss pattern this copies), opn-studio S01 (the bundle and manifest).</p>
+
+<h2>9. Open questions / judgment calls</h2>
+<table>
+  <tr><th>ID</th><th>Call made &mdash; for review</th></tr>
+  <tr><td>F38-Q1</td><td><strong>The record names the video, not only its signature.</strong> The studio spec put
+    the video's hash in the signature alone; an unsigned video is public (studio ST-Q8), so the page needs to
+    know which file to play before anyone signs. A new render is a new version.</td></tr>
+  <tr><td>F38-Q2</td><td><strong>Anyone may file an explanation</strong>, as anyone may file a gloss. What a page
+    plays is still limited to files in the media store, which only the studio writes, so a stranger's record
+    can at most point at a video the studio made.</td></tr>
+  <tr><td>F38-Q3</td><td><strong>An explanation earns nothing on the ledger</strong> (D-3 v3.54). Glosses earn on
+    approval (v3.31); a video drafted by a model and signed by a steward has no human author to credit yet.</td></tr>
+  <tr><td>F38-Q5</td><td><strong>The merge actor treats an explanation as a building append</strong>, in its
+    target's lane, not as inert words: making it inert is a change to the graph's <code>merge.yml</code> and its
+    parity tests, and a settled target's lane is idle.</td></tr>
+  <tr><td>F38-Q4</td><td><strong>The media store is the site bucket's <code>media/</code> prefix</strong>, so
+    the bytes are on the site's own origin with no new distribution; the deploy's <code>--delete</code> sync
+    excludes it.</td></tr>
+</table>
+
+<h2>10. Status</h2>
+<div class="rule"><strong>status:</strong> building on branch <code>f38-explanations</code> · <strong>Tasks:</strong>
+T0&ndash;T1 done (decisions v3.54, <code>PROTOCOL_VERSION</code> 3.54, the two schemas pinned, goldens; <code>engineering/evidence/F38/task-1.txt</code>)</div>
+
+<h2>Tasks</h2>
+<table>
+  <tr><th>ID</th><th>Task</th><th>Files</th><th>Deps</th><th>Verification</th></tr>
+  <tr><td>F38-T0</td><td>This spec, its index row, decisions v3.54, <code>PROTOCOL_VERSION</code> 3.54 and goldens.</td>
+    <td><code>engineering/specs/</code>, <code>docs/architecture_decisions.html</code>, <code>gate/opn_gate/products.py</code></td>
+    <td>&mdash;</td><td><code>uv run --frozen pytest gate/tests/test_finding_protocol_version.py gate/tests/test_products.py</code></td></tr>
+  <tr><td>F38-T1</td><td>Contracts: <code>explanation/v1</code>, <code>explanation-signature/v1</code>, HASHES, the
+    published set, goldens.</td><td><code>gate/schemas/</code>, <code>gate/tests/</code></td><td>T0</td>
+    <td><code>uv run --frozen pytest gate/tests/test_schemas.py</code></td></tr>
+  <tr><td>F38-T2</td><td>Gate: roles, checks, codes, the chain reader (R1&ndash;R4).</td>
+    <td><code>gate/opn_gate/{explanations,paths,modes,codes}.py</code></td><td>T1</td>
+    <td><code>uv run --frozen pytest gate/tests/test_explanation_mode.py</code></td></tr>
+  <tr><td>F38-T3</td><td>Service and MCP: <code>POST /explanations</code>, explanations in <code>POST /approvals</code>, <code>submit_explanation</code> (R5), the D-35 row.</td>
+    <td><code>api/opn_api/</code>, <code>api/tests/test_explanations.py</code></td><td>T2</td>
+    <td><code>uv run --frozen pytest api/tests/test_explanations.py api/tests/test_mcp_bijection.py</code></td></tr>
+  <tr><td>F38-T4</td><td>Site: the Watch section, labels, transcript, the manifest check, the media policy (R6&ndash;R9).</td>
+    <td><code>site/opn_site/</code>, <code>site/infra/site.cfn.yaml</code>, <code>site/tools/check_deploy.py</code>,
+    <code>.github/workflows/site-deploy.yml</code></td><td>T2</td>
+    <td><code>uv run --frozen pytest site/tests/test_watch.py</code> and the Playwright file</td></tr>
+  <tr><td>F38-T5</td><td>Studio: <code>publish</code> (R10), in <code>opn-studio</code>.</td>
+    <td><code>opn-studio/studio/publish.py</code></td><td>T1</td>
+    <td><code>uv run --frozen pytest tests/test_publish.py</code> (in opn-studio)</td></tr>
+  <tr><td>F38-T6</td><td>Live: deploy, the media policy on the stack, erdos-753's explanation filed and shown.</td>
+    <td>&mdash;</td><td>T2&ndash;T5</td><td>the live page and <code>site/tools/check_deploy.py</code></td></tr>
+</table>
+</body>
+</html>
