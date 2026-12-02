@@ -121,6 +121,18 @@ def parsed(content: str) -> dict[str, Any]:
         raise ApiError(400, "record-invalid", f"the record is not explanation/v1: {exc}") from exc
 
 
+def check_structure(doc: dict[str, Any]) -> None:
+    """F38-R3 with the gate's own rule, so the service refuses what a merge would."""
+    problems = explanations.structure_problems("record", doc)
+    if problems:
+        raise ApiError(
+            400,
+            "explanation-structure",
+            problems[0].message,
+            details={"problems": [p.message for p in problems]},
+        )
+
+
 def check_target(doc: dict[str, Any], target_id: str) -> None:
     if doc["target"] != target_id:
         raise ApiError(
@@ -226,6 +238,7 @@ async def post_explanations(ctx: Context, request: Request) -> Response:
     target_id = appends.known_target(ctx, fields.get("target_id"))
     content = record_text(fields.get("record"))
     doc = parsed(content)
+    check_structure(doc)
     check_target(doc, target_id)
     check_author(doc, identity)
     check_statements(doc, published_graph(ctx, target_id), target_id)

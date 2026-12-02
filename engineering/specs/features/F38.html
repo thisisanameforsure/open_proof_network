@@ -49,11 +49,11 @@ withdrawing an explanation (a superseding version replaces one).</p>
   <tr><td>F38-R3</td><td>The gate shall refuse an explanation whose part ids or row ids repeat, whose row id does
     not begin with its part's id, whose <code>part</code>-kind part names no statement or whose
     <code>steward-words</code> part names one, and whose <code>supersedes</code> is not the head of the target's
-    chain (null exactly when the chain is empty).</td></tr>
+    chain (null exactly when the chain is empty): <code>explanation-structure</code>, <code>explanation-fork</code>; the service refuses the structure rules with the gate's own function before any pull request opens.</td></tr>
   <tr><td>F38-R4</td><td>The gate shall give <code>explanation/signed/&lt;hash&gt;-&lt;n&gt;.yaml</code> the role
     <code>explanation-signature</code> and admit one only when it names the head of the chain, repeats that
     version's <code>media.video</code> and <code>media.manifest</code>, carries the fixed affirmation, and is
-    signed by SSH or by the approval key (D-32 v3.33) for a steward of the target or a listed curator.</td></tr>
+    signed by SSH or by the approval key (D-32 v3.33) for a steward of the target or a listed curator; a superseded version is <code>explanation-not-head</code>.</td></tr>
   <tr><td>F38-R5</td><td>The service shall open a pull request appending one explanation for a bearer
     (<code>POST /explanations</code>), refusing before any pull request opens a record the gate would refuse, read
     against the published <code>graph.json</code>; and <code>POST /approvals</code> (F23) shall sign the head version
@@ -129,6 +129,18 @@ F20 (the gloss pattern this copies), opn-studio S01 (the bundle and manifest).</
   <tr><td>F38-Q5</td><td><strong>The merge actor treats an explanation as a building append</strong>, in its
     target's lane, not as inert words: making it inert is a change to the graph's <code>merge.yml</code> and its
     parity tests, and a settled target's lane is idle.</td></tr>
+  <tr><td>F38-Q6</td><td><strong>The head is judged on the merge's parent tree plus the pull request's own
+    files</strong> (F22-T11's lesson), so a replay on a later <code>main</code> is not refused for a version merged
+    after it; a pull request files one version.</td></tr>
+  <tr><td>F38-Q7</td><td><strong>Explanations have no one-writer hold</strong> (glosses do): two versions superseding
+    one head both pass the service, and the gate refuses the second at merge.</td></tr>
+  <tr><td>F38-Q8</td><td><strong>The player shows before the script's check</strong>, so the video plays without
+    JavaScript; the check hides it on a missing or altered manifest, and the part jumps appear only after it
+    passes. <code>connect-src</code> now always carries <code>'self'</code> (it was <code>'none'</code> with no
+    service) so the page can fetch the manifest; the link checker does not follow <code>/media/</code>, which is
+    outside the generated site.</td></tr>
+  <tr><td>F38-Q9</td><td><strong>The MCP's <code>tools/list</code> budget moved from 125,000 to 127,000
+    characters</strong>: the base already measured 124,979, so any new tool crossed it; this one adds 1,679.</td></tr>
   <tr><td>F38-Q4</td><td><strong>The media store is the site bucket's <code>media/</code> prefix</strong>, so
     the bytes are on the site's own origin with no new distribution; the deploy's <code>--delete</code> sync
     excludes it.</td></tr>
@@ -136,7 +148,7 @@ F20 (the gloss pattern this copies), opn-studio S01 (the bundle and manifest).</
 
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> building on branch <code>f38-explanations</code> · <strong>Tasks:</strong>
-T0&ndash;T1 done (decisions v3.54, <code>PROTOCOL_VERSION</code> 3.54, the two schemas pinned, goldens; <code>engineering/evidence/F38/task-1.txt</code>)</div>
+T0&ndash;T1 done (decisions v3.54, <code>PROTOCOL_VERSION</code> 3.54, the two schemas pinned, goldens, the shared reader; <code>engineering/evidence/F38/task-1.txt</code>) · T2 done (gate: 13 tests, red 9 on the seam; <code>task-2.txt</code>) · T3 done (service and MCP: 21 tests, red 17 on a 501 stub; the structure refusal added at merge, red then green; <code>task-3.txt</code>; the guide row's graph copy on graph branch <code>f38-guide</code>) · T4 done (site: 9 + 4 browser tests, two captures; <code>task-4.txt</code>) · T5 done in <code>opn-studio</code> (b912a20) · T6 todo (live)</div>
 
 <h2>Tasks</h2>
 <table>

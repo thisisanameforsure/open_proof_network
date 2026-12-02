@@ -264,6 +264,15 @@ def test_a_record_of_another_target_is_refused(h: Harness, tree: Path) -> None:
     )
 
 
+def test_a_record_breaking_the_structure_rules_is_refused(h: Harness, tree: Path) -> None:
+    """F38-R3 before any pull request: a repeated row id is the gate's ``explanation-structure``,
+    and the service refuses it with the gate's own rule (``explanations.structure_problems``)."""
+    token = h.token_for("code_bob", "bob")
+    doc = record(tree)
+    doc["parts"][0]["rows"].append(dict(doc["parts"][0]["rows"][0]))
+    refused(h, post(h, token, {"target_id": TARGET, "record": doc}), 400, "explanation-structure")
+
+
 def test_an_open_root_is_refused(h: Harness, tree: Path) -> None:
     publish(h, tree, root_status="ready")
     token = h.token_for("code_bob", "bob")

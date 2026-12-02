@@ -1815,7 +1815,7 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "An explanation is of a settled proof; file it once the root is proved (D-3 v3.54).",
     ),
     "explanation-statement-unknown": (
-        "gate",
+        "both",
         None,
         "A part of the explanation names a statement the target does not hold.",
         "Name the target's own node ids, as graph.json lists them.",
@@ -1828,7 +1828,7 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Redraft from the current record (graph.json's statement_hash) and file a new version.",
     ),
     "explanation-structure": (
-        "gate",
+        "both",
         None,
         "The explanation's part or row ids repeat, a row's id does not begin with its part's, a "
         "part names no statement, or a steward's words name one.",
@@ -3911,13 +3911,6 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "The target's root is not proved in the published graph.json; an explanation is of a "
         "settled proof (F38-R2, D-3 v3.54).",
         "File the explanation once the root is proved; graph.json's root and its status say when.",
-    ),
-    "explanation-statement-unknown": (
-        "api",
-        None,
-        "A part of an explanation names a statement the target's published graph.json does not "
-        "list (F38-R2).",
-        "Name statements by the node ids in the target's graph.json, then send it again.",
     ),
     "explanation-hash-differs": (
         "api",
