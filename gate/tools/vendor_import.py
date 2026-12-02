@@ -41,7 +41,9 @@ The plan (YAML)::
         url: https://github.com/plby/lean-proofs
         commit: <40 hex>
         path: src/latest            # the directory of the repository the modules sit under
-        roots: [ErdosProblems]      # the module roots this source supplies
+        roots: [ErdosProblems]      # the module roots this source supplies, and/or
+        modules: []                 # modules it supplies by name, out of another source's root
+                                    # (one repository under two grants is two sources, F35-Q3)
         licence: null               # or an SPDX id on intake's allowlist
         grant: null                 # or {grantor, date, licence, scope, kept}
         notice: ...                 # optional
@@ -127,7 +129,7 @@ def _field(doc: dict[str, Any], key: str, where: str) -> Any:
     return doc[key]
 
 
-def load_plan(path: Path) -> dict[str, Any]:  # noqa: PLR0912 — one refusal per branch
+def load_plan(path: Path) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 — a refusal per branch
     try:
         loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
@@ -144,6 +146,7 @@ def load_plan(path: Path) -> dict[str, Any]:  # noqa: PLR0912 — one refusal pe
         raise VendorError(msg)
     seen: set[str] = set()
     claimed: dict[str, str] = {}
+    named: dict[str, str] = {}
     for source in sources:
         if not isinstance(source, dict):
             msg = "the plan: each source is a mapping"
@@ -153,8 +156,23 @@ def load_plan(path: Path) -> dict[str, Any]:  # noqa: PLR0912 — one refusal pe
             msg = f"the plan names the source {sid!r} twice"
             raise VendorError(msg)
         seen.add(sid)
-        for key in ("url", "commit", "roots"):
+        for key in ("url", "commit"):
             _field(source, key, f"source {sid!r}")
+        source.setdefault("roots", [])
+        source.setdefault("modules", [])
+        if not source["roots"] and not source["modules"]:
+            msg = f"source {sid!r} supplies nothing: it names no `roots` and no `modules`"
+            raise VendorError(msg)
+        for module in source["modules"]:
+            if module in named:
+                msg = f"the module {module} is supplied by both {named[module]!r} and {sid!r}"
+                raise VendorError(msg)
+            if not any(
+                module == r or str(module).startswith(f"{r}.") for r in loaded["module_roots"]
+            ):
+                msg = f"source {sid!r} supplies {module}, which is under none of the module_roots"
+                raise VendorError(msg)
+            named[str(module)] = sid
         for root in source["roots"]:
             if root in claimed:
                 msg = f"the module root {root} is supplied by both {claimed[root]!r} and {sid!r}"
@@ -163,7 +181,11 @@ def load_plan(path: Path) -> dict[str, Any]:  # noqa: PLR0912 — one refusal pe
                 msg = f"source {sid!r} supplies {root}, which is not one of the plan's module_roots"
                 raise VendorError(msg)
             claimed[str(root)] = sid
-    missing = [r for r in loaded["module_roots"] if r not in claimed]
+    missing = [
+        r
+        for r in loaded["module_roots"]
+        if r not in claimed and not any(m == r or m.startswith(f"{r}.") for m in named)
+    ]
     if missing:
         msg = f"no source supplies the module root(s) {', '.join(missing)}"
         raise VendorError(msg)
@@ -184,8 +206,9 @@ def sparse_patterns(plan: dict[str, Any], source: dict[str, Any]) -> list[str]:
     base = str(source.get("path") or "").strip("/")
     prefix = f"/{base}/" if base else "/"
     patterns: list[str] = []
-    for root in source["roots"]:
+    for root in source.get("roots") or []:
         patterns += [f"{prefix}{root}.lean", f"{prefix}{root}/**"]
+    patterns += [f"{prefix}{module_file(str(m))}" for m in source.get("modules") or []]
     patterns += [f"/{str(rel).lstrip('/')}" for rel in source.get("licence_files") or []]
     patterns += [
         f"/{str(patch['file']).lstrip('/')}"
@@ -291,27 +314,36 @@ def module_file(module: str) -> PurePosixPath:
 
 def closure(plan: dict[str, Any], checkouts: dict[str, Path]) -> dict[str, tuple[str, Path]]:
     """Every module under the plan's roots that an entry module imports, directly or through
-    another: module name to (the source that supplies it, its file). An import under a root
+    another: module name to (the source that supplies it, its file). A module a source names
+    is that source's; any other is the source's that supplies its root. An import under a root
     that no file answers is refused by name; an import outside the roots is a library's and is
     not followed."""
     home: dict[str, tuple[str, Path]] = {}
+    named: dict[str, tuple[str, Path]] = {}
     for source in plan["sources"]:
         base = checkouts[str(source["id"])] / str(source.get("path") or "")
-        for root in source["roots"]:
+        for root in source.get("roots") or []:
             home[str(root)] = (str(source["id"]), base)
+        for module in source.get("modules") or []:
+            named[str(module)] = (str(source["id"]), base)
+    roots = [str(r) for r in plan["module_roots"]]
     found: dict[str, tuple[str, Path]] = {}
     todo = [str(m) for m in plan["entry_modules"]]
     while todo:
         module = todo.pop()
         if module in found:
             continue
-        root = next((r for r in home if module == r or module.startswith(r + ".")), None)
+        root = next((r for r in roots if module == r or module.startswith(r + ".")), None)
         if root is None:
             if module in plan["entry_modules"]:
                 msg = f"the entry module {module} is under none of the plan's module roots"
                 raise VendorError(msg)
             continue
-        sid, base = home[root]
+        owner = named.get(module) or home.get(root)
+        if owner is None:
+            msg = f"{module} is imported, and no source of the plan supplies it"
+            raise VendorError(msg)
+        sid, base = owner
         path = base / module_file(module)
         if path.is_symlink() or not path.is_file():
             msg = f"{module} is imported, and {sid} has no file {module_file(module)} at its commit"
@@ -320,6 +352,33 @@ def closure(plan: dict[str, Any], checkouts: dict[str, Path]) -> dict[str, tuple
         text = path.read_text(encoding="utf-8", errors="replace")
         todo.extend(judging.header_imports(text))
     return dict(sorted(found.items()))
+
+
+def covering(mine: set[str], everything: set[str]) -> list[str]:
+    """The shortest ``dest`` list that covers exactly ``mine`` among ``everything`` (paths
+    relative to ``src/``): a directory, written with its trailing slash, wherever every file
+    beneath it is this source's, and single files elsewhere. Each file of the tree then falls
+    under one source's ``dest`` and no other's (F35-R1)."""
+    out: list[str] = []
+
+    def walk(prefix: str) -> None:
+        under = {f for f in everything if f.startswith(prefix)}
+        if not under & mine:
+            return
+        if prefix and under <= mine:
+            out.append(prefix)
+            return
+        heads = {f[len(prefix) :].split("/", 1)[0] for f in under}
+        for head in sorted(heads):
+            path = prefix + head
+            if path in everything:
+                if path in mine:
+                    out.append(path)
+            else:
+                walk(path + "/")
+
+    walk("")
+    return sorted(out)
 
 
 def stage(plan: dict[str, Any], checkouts: dict[str, Path], out: Path, *, date: str) -> Staged:
@@ -354,41 +413,41 @@ def _stage_patched(
     modules = closure(plan, checkouts)
     src = directory / SOURCE_DIR
     counts: dict[str, int] = {str(r): 0 for r in plan["module_roots"]}
-    for module, (_sid, path) in modules.items():
-        dest = src / module_file(module)
+    supplied: dict[str, set[str]] = {str(source["id"]): set() for source in plan["sources"]}
+    first_root: dict[str, str] = {}
+    for module, (sid, path) in modules.items():
+        rel = module_file(module)
+        dest = src / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, dest, follow_symlinks=False)
         root = next(r for r in counts if module == r or module.startswith(r + "."))
         counts[root] += 1
+        supplied[sid].add(rel.as_posix())
+        first_root.setdefault(sid, root)
+    for source in plan["sources"]:
+        sid = str(source["id"])
+        if not supplied[sid]:
+            msg = f"nothing of source {sid!r} is in the closure; leave it out of the plan"
+            raise VendorError(msg)
+        for rel_text in source.get("licence_files") or []:
+            text = checkouts[sid] / str(rel_text)
+            if text.is_symlink() or not text.is_file():
+                msg = f"source {sid!r} has no licence file {rel_text} at its commit"
+                raise VendorError(msg)
+            placed = PurePosixPath(first_root[sid]) / PurePosixPath(str(rel_text)).name
+            (src / placed).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(text, src / placed)
+            supplied[sid].add(placed.as_posix())
+    everything = set().union(*supplied.values())
     sources: list[dict[str, Any]] = []
     for source in plan["sources"]:
         sid = str(source["id"])
-        roots = [str(r) for r in source["roots"]]
-        supplied = [r for r in roots if counts[r]]
-        if not supplied:
-            msg = f"nothing of source {sid!r} is in the closure; leave it out of the plan"
-            raise VendorError(msg)
-        covers: list[str] = []
-        for root in supplied:
-            if (src / root).is_dir():
-                covers.append(f"{root}/")
-            if (src / f"{root}.lean").is_file():
-                covers.append(f"{root}.lean")
-        for rel in source.get("licence_files") or []:
-            text = checkouts[sid] / str(rel)
-            if text.is_symlink() or not text.is_file():
-                msg = f"source {sid!r} has no licence file {rel} at its commit"
-                raise VendorError(msg)
-            (src / supplied[0]).mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(text, src / supplied[0] / PurePosixPath(str(rel)).name)
-            if f"{supplied[0]}/" not in covers:
-                covers.append(f"{supplied[0]}/")
         entry: dict[str, Any] = {
             "id": sid,
             "url": str(source["url"]),
             "commit": str(source["commit"]),
             "path": str(source.get("path") or ""),
-            "dest": sorted(covers),
+            "dest": covering(supplied[sid], everything),
             "licence": source.get("licence"),
             "grant": source.get("grant"),
         }

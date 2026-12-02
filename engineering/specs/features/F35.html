@@ -494,7 +494,9 @@ modules with the gate&rsquo;s own header parser and copies those files and no ot
 patched text where a recorded patch applies; a source&rsquo;s licence text travels beside its modules
 (<code>src/BoundedGaps/LICENSE</code>). For Erd&#337;s 964 that is 592 modules and one licence file,
 4.4 MB, against 16 MiB allowed. A checkout handed to the tool is left as fetched: the patches are taken
-back out. Not done: an Apache-2.0 file changed by a patch carries no notice of the change in the file
+back out. One repository under two grants (Q3) is two sources of the plan: a source may name the modules
+it supplies out of another&rsquo;s root, and each source&rsquo;s <code>dest</code> is the shortest list that
+covers exactly its files, so the main file and the directory beneath it carry different grants. Not done: an Apache-2.0 file changed by a patch carries no notice of the change in the file
 itself; the record&rsquo;s <code>patches</code> list is where the change is stated, and whether that is
 enough is the owner&rsquo;s reading of the licence.</p>
 
@@ -573,7 +575,7 @@ the first time the sandboxed tests of T4 to T6 ran at all: real toolchain and sa
 one-line proof), <code>test_intake_import_proof.py</code> 1; still not shown: anything on Mathlib &middot; T10&ndash;T12 not
 started; T10 waits on the owner (the re-pin, the graph workflow of Q20, the guide&rsquo;s graph copy)
 &middot; <strong>T13 &#10003; 2026-12-03</strong> (<code>gate/tools/vendor_import.py</code>: an import staged
-from pinned commits, the closure only, patches recorded; 8 tests; run on the real sources: 592 modules and
+from pinned commits, the closure only, patches recorded, one repository under two grants as two sources; 9 tests; run on the real sources: 592 modules and
 one licence file, 4,368,635 bytes, refused <code>import-unlicensed</code> with no grant and by nothing else;
 <code>engineering/evidence/F35/task-13.txt</code>; Q30) &middot; <strong>T15 &#10003; 2026-12-03</strong> (the
 replay runs the caps&rsquo; cpu checkers at a time; 4 tests red first, one of them on an answer lost to a

@@ -297,3 +297,40 @@ def test_a_root_two_sources_claim_or_none_supplies_is_refused(
     plan = plan_doc(sources, module_roots=["Dev", "Lib", "Other"])
     code, _report, err = run_tool(tmp_path, sources, plan, capsys)
     assert code == 2 and "Other" in err
+
+
+def test_one_repository_under_two_grants_is_two_sources_and_every_file_has_one(
+    tmp_path: Path, sources: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """F35-Q3: the main file of Erdős 964 and the modules beneath it are one repository at one
+    commit with two rights holders. A source may name the modules it supplies, taking them out
+    of the root another source supplies, and each file of the tree still falls under exactly
+    one source's ``dest``."""
+    plan = plan_doc(sources)
+    grant = {
+        "grantor": "A. Second",
+        "date": "2026-12-01",
+        "licence": "MIT",
+        "scope": "one file",
+        "kept": "a message",
+    }
+    main_file = {**plan["sources"][0], "id": "dev-main", "licence": None, "grant": grant}
+    del main_file["roots"]
+    main_file["modules"] = ["Dev.Main"]
+    plan["sources"].insert(1, main_file)
+    plan_path = tmp_path / "plan.yaml"
+    plan_path.write_text(yaml.safe_dump(plan), encoding="utf-8")
+    argv = ["--plan", str(plan_path), "--out", str(tmp_path / "staged"), "--date", "2026-12-02"]
+    argv += ["--checkout", f"dev={sources['dev']}", "--checkout", f"dev-main={sources['dev']}"]
+    argv += ["--checkout", f"lib={sources['lib']}"]
+    code = load_tool().main(argv)
+    captured = capsys.readouterr()
+    assert code == 0, captured.err + captured.out
+    record = schemas.load_yaml(tmp_path / "staged" / NAME / "import.yaml", "import/v1")
+    assert [(s["id"], s["dest"]) for s in record["sources"]] == [
+        ("dev", ["Dev/Util.lean", "Dev/Util/"]),
+        ("dev-main", ["Dev/Main.lean"]),
+        ("lib", ["Lib/"]),
+    ]
+    assert record["sources"][1]["grant"] == grant
+    assert json.loads(captured.out)["problems"] == []

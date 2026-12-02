@@ -1,3 +1,5 @@
+# The vendoring plan of the Erdős 964 import (gate/tools/vendor_import.py; F35-T13).
+# Nothing of the sources is in this repository: they are fetched from where this file says.
 target: erdos-964-imported
 name: eberhard-gpy
 title: "Eberhard's theorem on ratios of consecutive divisor counts, with the Goldston-Graham-Pintz-Yildirim theorem (Lean by D. Chin, B. Alexeev and several models, on BoundedGaps)"
@@ -18,7 +20,18 @@ formal_authors:
   - {name: Antigravity, kind: model}
 informal_authors: [Sean Eberhard]
 sources:
-  - id: lean-proofs
+  # One repository at one commit, two rights holders (F35-Q3): the main file is D. Chin's (with
+  # the models its header names), everything else of it here is B. Alexeev's, under his
+  # repository-level grant. Each needs its grant recorded before this import can merge:
+  # `grant: {grantor, date, licence, scope, kept}`. Until then both are refused import-unlicensed.
+  - id: lean-proofs-main
+    url: https://github.com/plby/lean-proofs
+    commit: 8822f7ddef30fadbd92e1c6ab4ed897af356af5e
+    path: src/latest
+    modules: [ErdosProblems.Erdos964]
+    licence: null
+    grant: null
+  - id: lean-proofs-gpy
     url: https://github.com/plby/lean-proofs
     commit: 8822f7ddef30fadbd92e1c6ab4ed897af356af5e
     path: src/latest
@@ -35,6 +48,6 @@ sources:
     notice: "FormalPantheon (BoundedGaps), Apache-2.0, https://github.com/frenzymath/FormalPantheon; patched for Lean 4.33 by three patches of plby/lean-proofs, listed in this record"
     licence_files: [LICENSE]
 patches:
-  - {source: boundedgaps, from: lean-proofs, file: src/latest/patches/formalpantheon-v4.33.0.patch, description: "Lean 4.33 compatibility (12 files)"}
-  - {source: boundedgaps, from: lean-proofs, file: src/latest/patches/formalpantheon-v4.33.0-s2.patch, description: "Lean 4.33 compatibility, second part (2 files)"}
-  - {source: boundedgaps, from: lean-proofs, file: src/latest/patches/boundedgaps-linter-v4.33.0.patch, description: "linter compatibility at Lean 4.33 (35 files)"}
+  - {source: boundedgaps, from: lean-proofs-gpy, file: src/latest/patches/formalpantheon-v4.33.0.patch, description: "Lean 4.33 compatibility (12 files)"}
+  - {source: boundedgaps, from: lean-proofs-gpy, file: src/latest/patches/formalpantheon-v4.33.0-s2.patch, description: "Lean 4.33 compatibility, second part (2 files)"}
+  - {source: boundedgaps, from: lean-proofs-gpy, file: src/latest/patches/boundedgaps-linter-v4.33.0.patch, description: "linter compatibility at Lean 4.33 (35 files)"}

@@ -54,3 +54,21 @@ it as locally changed. The patches are reversed on every path out now.
 - That the vendored tree builds: that is the import build's, in CI (T14).
 - A patch that changes a file's imports is followed correctly only because the closure is read
   after the patches are applied; no fixture has such a patch.
+
+== one repository under two grants (F35-Q3), added the same night
+Q3 rules that the main file is D. Chin's and the rest of plby/lean-proofs B. Alexeev's, one grant
+each, and a record has one grant per source. The tool gave a module root to exactly one source,
+so the plan could not say it. Red first:
+  test_one_repository_under_two_grants_is_two_sources_and_every_file_has_one   exit 2
+      ("source 'dev-main': `roots` is missing")
+Built: a source may name `modules` it supplies out of another source's root; each source's `dest`
+is the shortest list that covers exactly its files (a directory where every file beneath it is
+the source's, single files elsewhere), so every file of src/ still falls under one source's dest
+(imports.check_tree's rule). plan.yaml now has three sources: lean-proofs-main (the one module
+ErdosProblems.Erdos964), lean-proofs-gpy (the root, which leaves it ErdosProblems/Erdos964/),
+boundedgaps. Same tree: dc7e1b11…4354, 593 files.
+  uv run --frozen pytest -q gate/tests/test_vendor_import.py        9 passed
+Local dry run 1 of T14 repeated with this plan on a clone of live graph 1fe8d5d4: 9 pass, 2 not
+attempted; both unlicensed sources named in the refusal; the record in the clone has dest
+[ErdosProblems/Erdos964.lean], [ErdosProblems/Erdos964/], [BoundedGaps/] and classifies as a clean
+import.
