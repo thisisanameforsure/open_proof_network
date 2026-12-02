@@ -76,12 +76,10 @@ def test_opening_a_mathlib_namespace_another_file_extends_is_not_cross_file(
     assert "`erdos:7102` → `erdos-7102/`" in report, report
 
 
-def test_opening_an_imported_problem_files_namespace_is_cross_file(tmp_path: Path) -> None:
+def test_opening_an_imported_problem_files_namespace_ports_that_file(tmp_path: Path) -> None:
+    """Restated by F14-T40: the imported file is ported (it was refused as cross-file)."""
     report = run(tmp_path)
-    assert (
-        "`erdos:7103`: opens another registry file's namespace (Erdos7001): a cross-file "
-        "statement, curate by hand" in report
-    ), report
+    assert "`erdos:7103` → `erdos-7103/` (port: ProblemErdosProblems7001)" in report, report
 
 
 def test_a_file_declaration_the_catalog_did_not_list_is_still_ported(tmp_path: Path) -> None:

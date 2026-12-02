@@ -189,6 +189,46 @@ _LIBRARY_NOTATION_RE = re.compile(
 
 
 @functools.lru_cache(maxsize=4)
+def strip_comments(text: str) -> str:
+    """Lean source with every comment blanked (`--` to the line's end, `/- … -/` nested, doc
+    comments included), newlines kept so lines stay lines, string literals untouched (F14-T41).
+    A scanner that reads prose as code finds declarations and uses that are not there:
+    RationalClasses' docstring line "class of `g` to …" declared `of`, and "the number of points
+    of `P`" in a local docstring used it, so 331 drafts ported three unrelated modules."""
+    out: list[str] = []
+    i, depth, n = 0, 0, len(text)
+    while i < n:
+        two = text[i : i + 2]
+        if depth:
+            if two == "/-":
+                depth, i = depth + 1, i + 2
+                out.append("  ")
+            elif two == "-/":
+                depth, i = depth - 1, i + 2
+                out.append("  ")
+            else:
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+        elif two == "/-":
+            depth, i = 1, i + 2
+            out.append("  ")
+        elif two == "--":
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            out.append(" " * (end - i))
+            i = end
+        elif text[i] == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i : j + 1])
+            i = j + 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
 def _scan_library(
     fc: Path,
 ) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, set[str]], dict[str, set[str]]]:
@@ -203,7 +243,7 @@ def _scan_library(
     for path in sorted((fc / HELPER_LIBRARY).rglob("*.lean")):
         module = ".".join(path.relative_to(fc).with_suffix("").parts)
         stack: list[tuple[str, str]] = []
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in strip_comments(path.read_text(encoding="utf-8")).splitlines():
             scope = _NAMESPACE_RE.match(line)
             if scope is not None:
                 kind, name = scope.group("kind"), scope.group("name")
@@ -256,8 +296,16 @@ def helper_lemmas(fc: Path) -> dict[str, set[str]]:
 
 
 def notations_used(text: str, notations: dict[str, set[str]]) -> list[str]:
-    """The library notation literals that occur in ``text``."""
-    return sorted(lit for lit in notations if lit in text)
+    """The library notation literals that occur in ``text``. A literal spelled as an identifier
+    (`notation "e" => additiveChar`) occurs only where it stands as a token of its own: as a
+    substring, every `e` in `Prime` or `le` ported the module (F14-T41)."""
+
+    def occurs(lit: str) -> bool:
+        if _TOKEN_RE.fullmatch(lit):
+            return re.search(rf"(?<![\w.']){re.escape(lit)}(?![\w'])", text) is not None
+        return lit in text
+
+    return sorted(lit for lit in notations if occurs(lit))
 
 
 # --- F14-T19: the mechanical port of a registry file into defs/ --------------------------------
@@ -492,12 +540,61 @@ def _port_imports(
         if module.startswith(HELPER_LIBRARY + "."):
             stems.append(port_library_module(fc, module, out_defs, catalog))
             continue
+        if module.startswith("FormalConjectures."):
+            stems.append(port_problem_module(fc, module, out_defs, catalog))
+            continue
         if layout.module_origin(module)[0] == "library":
             kept.append(module)
             continue
         msg = f"imports {module}, which the port cannot supply"
         raise PortError(msg)
     return stems, kept
+
+
+def _problem_parts(module: str) -> list[str]:
+    """`FormalConjectures.Arxiv.«1609.08688».Tuples` → `["Arxiv", "1609.08688", "Tuples"]`."""
+    return [p.strip("«»") for p in re.findall(r"«[^»]*»|[^.]+", module)][1:]
+
+
+def problem_stem(module: str) -> str:
+    """`FormalConjectures.OEIS.«3625»` becomes `ProblemOEIS3625` (F14-T40): a `Defs.*` name no
+    library stem can take, with the guillemets and the dots inside them gone."""
+    return "Problem" + "".join(re.sub(r"[^\w]", "", p) for p in _problem_parts(module))
+
+
+def problem_path(fc: Path, module: str) -> Path:
+    *dirs, name = _problem_parts(module)
+    return fc.joinpath("FormalConjectures", *dirs, f"{name}.lean")
+
+
+def port_problem_module(
+    fc: Path, module: str, out_defs: dict[str, str], catalog: dict[str, Any]
+) -> str:
+    """Port a problem file another file imports (F14-T40): its definitions as the file's own are
+    ported, without the conjectures it states; a definition resting on `sorry` is refused, as it
+    is for the file's own (an answer the registry leaves open). Returns its stem."""
+    stem = problem_stem(module)
+    if stem in out_defs:
+        return stem
+    path = problem_path(fc, module)
+    if not path.is_file():
+        msg = f"imports {module}, which is not in the checkout"
+        raise PortError(msg)
+    out_defs[stem] = ""
+    text, _stems = _port_file(
+        str(path.relative_to(fc)),
+        path.read_text(encoding="utf-8"),
+        fc,
+        out_defs,
+        catalog,
+        f"the definitions of the problem file `{module}`, without the conjectures it states",
+        keep_theorems=False,
+    )
+    if re.search(r"\bsorry\b", text):
+        msg = f"imports {module}, whose definitions rest on `sorry`"
+        raise PortError(msg)
+    out_defs[stem] = text
+    return stem
 
 
 def library_stem(module: str) -> str:
@@ -740,22 +837,26 @@ _PROBLEM_IMPORT_RE = re.compile(
 )
 
 
-def imported_namespaces(text: str, fc: Path) -> frozenset[str]:
-    """Every namespace declared by the problem files a file imports (F14-T38): the only other
-    problem files whose declarations it can see. `FormalConjectures.ErdosProblems.«507»` is
-    `FormalConjectures/ErdosProblems/507.lean`. An import the checkout does not hold counts as
-    every problem namespace, so a file that cannot be read stays refused."""
-    out: set[str] = set()
+def problem_imports_used(text: str, whole: str, fc: Path) -> list[str]:
+    """The problem files a file imports whose names the statement reaches (F14-T38, T40): the file
+    opens a namespace one of them declares, or the statement writes a name qualified by one
+    (`OeisA3625.A`). A file sees another problem file only through an import, so a namespace
+    Mathlib owns and some unimported problem file extends (`open Nat`) is never one of these. An
+    import the checkout does not hold is returned as used, and its port refuses the row."""
+    opened = opened_namespaces(text)
+    out: list[str] = []
     for module in _PROBLEM_IMPORT_RE.findall(text):
-        parts = re.findall(r"«[^»]*»|[^.]+", module)
-        *dirs, name = (p.strip("«»") for p in parts)
-        path = fc.joinpath("FormalConjectures", *dirs, f"{name}.lean")
+        full = f"FormalConjectures.{module}"
+        path = problem_path(fc, full)
         if not path.is_file():
-            return registry_namespaces(fc)
-        for m in declared_namespaces(path.read_text(encoding="utf-8")):
-            out.add(m)
-            out.add(m.split(".")[0])
-    return frozenset(out)
+            out.append(full)
+            continue
+        theirs = set(declared_namespaces(path.read_text(encoding="utf-8")))
+        if theirs & opened or any(
+            re.search(rf"(?<![\w.']){re.escape(ns)}\.[^\W\d]", whole) for ns in theirs
+        ):
+            out.append(full)
+    return out
 
 
 def drop_namespaces(line: str, names: set[str]) -> str:
@@ -791,6 +892,7 @@ def helpers_used_in_body(
     bare `S` is a use; in a body of definitions `S` and `of` are everyone's own names, and the
     pilot's erdos-509 ported four unrelated modules on them."""
     used: set[str] = set()
+    body = strip_comments(body)  # F14-T41: prose is not a use
     for name, spaces in [*index.items(), *(lemmas or {}).items()]:
         if not re.search(rf"(?<![\w']){re.escape(name)}(?![\w'])", body):
             continue
@@ -1340,17 +1442,6 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
         draft.reasons.append(
             "the statement is another statement's type (`type_of%`): curate by hand"
         )
-    here = set(declared_namespaces(text))
-    theirs = imported_namespaces(text, fc)
-    foreign = sorted(ns for ns in opened_namespaces(text) if ns in theirs and ns not in here)
-    if foreign:
-        # green-77 (run 2): `open Erdos507` names a namespace another registry file declares, which
-        # the file imports; the statement's meaning reaches across files. Only an imported file
-        # counts (F14-T38): `open Nat` in a file importing none is Mathlib's `Nat`.
-        draft.reasons.append(
-            f"opens another registry file's namespace ({', '.join(foreign)}): a cross-file "
-            "statement, curate by hand"
-        )
     # The witness: the driver's where it can write one (binders before the colon are leading
     # binders to step 7, F14-T19), the curator's hand file otherwise (F14-T18); without either
     # the row is refused by the reason the driver cannot.
@@ -1388,7 +1479,9 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
     opens_namespaces: list[str] = []
     lib_notations = helper_notations(fc)
     literals = notations_used(whole, lib_notations)
-    if (local or used or literals) and not hand.defs:  # local: names and notations
+    # F14-T40: another problem file the statement reaches is ported, never left out or refused.
+    problems = problem_imports_used(text, whole, fc)
+    if (local or used or literals or problems) and not hand.defs:  # local: names and notations
         modules = helper_modules(fc)
         try:
             body = ""
@@ -1405,6 +1498,8 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
             ]
             for module in dict.fromkeys(wanted):
                 port_library_module(fc, module, ports, catalog)
+            for module in problems:
+                port_problem_module(fc, module, ports, catalog)
             if local:
                 resting = sorted(
                     n

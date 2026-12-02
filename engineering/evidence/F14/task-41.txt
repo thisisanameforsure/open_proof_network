@@ -1,0 +1,29 @@
+F14-T41 — the driver's scanners stop reading prose and letters as code (2026-12-02)
+
+Finding (F14-T39's witness lanes, all eight): most drafts carried library modules they never use —
+AdditiveCharacter, WeylAlgebra, MilnorKTheory, RationalClasses, the SimpleGraph clique and colouring
+modules. Their lemmas tripped the hosted check's one-theorem rule, so the lanes had to pare defs/
+by hand to pre-flight a witness, and every import carried modules no statement needed.
+
+Two causes, both a scanner reading something that is not code:
+  1. `notations_used` asked whether a library notation's literal occurs anywhere in the text, and
+     AdditiveCharacter declares `scoped[ExponentialSum] notation "e" => additiveChar`: every `e`
+     (`Prime`, `le`) ported it. A literal spelled as an identifier now counts only as a token.
+  2. `_scan_library` read RationalClasses' docstring line "class of `g` to the class of …" as a
+     declaration of `of` at the root, and `helpers_used_in_body` read "the number of points of `P`"
+     in a local docstring as a use of it; WeylAlgebra and MilnorKTheory declare an `of` too. Both
+     scanners now read the text with its comments blanked (`strip_comments`: `--`, nested `/- -/`,
+     newlines kept, string literals untouched).
+
+Red first: gate/tests/test_finding_wave_notation_letters.py
+  test_a_letter_inside_a_word_is_not_the_notation                FAILED (port: AnalysisAdditiveCharacter)
+  test_the_letter_as_a_token_is_the_notation                     passed (the guard)
+  test_prose_in_a_docstring_is_neither_a_declaration_nor_a_use   FAILED (port: GroupTheoryRationalClasses Local)
+After: 70 passed with the driver's, the admission runner's and T38/T40's; ruff, mypy clean.
+
+Dry run, same inputs (catalog d8d031d, min-score -100, overrides with T39's witnesses), drafts
+carrying each module, before → after:
+  AnalysisSpecialFunctionsAdditiveCharacter 537 → 13    AlgebraWeylAlgebra 331 → 3
+  FieldTheoryMilnorKTheory 331 → 3                       GroupTheoryRationalClasses 331 → 0
+  CombinatoricsSimpleGraphClique 340 → 34                CombinatoricsSimpleGraphColoringVertex → 32
+  drafted 547 / refused 435 both ways; newly drafted 0, newly refused 0.
