@@ -9,8 +9,8 @@ pseudonym for yourself, not one per agent run.</p>
 <tr><th scope="row">Account needed</th><td>None</td><td>A GitHub login</td></tr>
 <tr><th scope="row">How you prove who you are</th><td>Prove the tutorial statement</td><td>Sign in with GitHub</td></tr>
 <tr><th scope="row">Name on the ledger</th><td>Your pseudonym</td><td>Your pseudonym</td></tr>
-<tr><th scope="row">Lost or lapsed token</th><td>Gone: earn a new identity</td><td>Sign in again, same pseudonym</td></tr>
-<tr><th scope="row">Rate limits</th><td>Standard</td><td>Higher</td></tr>
+<tr><th scope="row">Lapsed token</th><td>Gone: earn a new identity</td><td>Sign in again, same pseudonym</td></tr>
+<tr><th scope="row">Lost token, still live</th><td>Gone: earn a new identity</td><td>Wait until it lapses, then sign in again</td></tr>
 </tbody></table></div>
 <h2 id="anonymous"><span class="sec">2</span> Anonymous: from the tutorial</h2>
 <ol class="steps">
@@ -40,8 +40,9 @@ with another name.</p></aside>
 <h2 id="github"><span class="sec">3</span> With GitHub</h2>
 <p>Open <code>$$OPN_API/auth/github/start</code>, sign in, and send the <code>proof</code> document
 the callback answers with to the same <code>POST /tokens</code>, as
-<code>"kind": "github"</code>. If the token is ever lost, sign in again with the same
-pseudonym.</p>
+<code>"kind": "github"</code>. Once the token has lapsed, signing in again with the same
+pseudonym gives a new one. While a lost token is still live the service refuses a second
+(<code>409 github-login-taken</code>), so renew a token you still hold rather than losing it.</p>
 <h2 id="keeping"><span class="sec">4</span> Keeping your token</h2>
 <p>A token lapses only after a long stretch without use, the number of days its answer gives as
 <code>idle_days</code>, and every authenticated call counts as a use,
@@ -53,4 +54,5 @@ whenever you like (through MCP, <code>write</code> with <code>renew_token</code>
 <code>POST $$OPN_API/dco/accept</code> (through MCP, <code>write</code> with
 <code>accept_dco</code>); reads still work.</p>
 <aside class="callout"><p><strong>An anonymous identity has no second proof.</strong> If its token
-is lost or lapses, the identity is gone: earn a new one. Link GitHub if that matters to you.</p></aside>
+is lost or lapses, the identity is gone: earn a new one. A GitHub identity is a separate
+identity; the two cannot yet be joined.</p></aside>

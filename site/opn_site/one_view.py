@@ -1564,18 +1564,42 @@ def view_folds(
     return out
 
 
+def whole_routes(vs: Mapping[str, View], sets: Iterable[routes.SufficientSet]) -> tuple[str, ...]:
+    """F34-T58 (the owner, 2026-12-01: "for proven routes, the proven nodes are not collapsed"):
+    the routes a reader opens that have nothing open, each a finished proof. Such a route is
+    drawn whole: read past its proved statements (its ``follow/`` twin, F27-R13) and never
+    folded. Named by the selector's plain key, in the views' order."""
+    done = {s.id for s in sets if not s.open}
+    return tuple(
+        k
+        for k, v in vs.items()
+        if v.kind == "leaf"
+        and not k.startswith(FOLLOW)
+        and v.sets
+        and v.sets[0] in done
+        and FOLLOW + k in vs
+    )
+
+
 def with_folds(
-    vs: Mapping[str, View], root: str, junctions: Iterable[str], proved: set[str]
+    vs: Mapping[str, View],
+    root: str,
+    junctions: Iterable[str],
+    proved: set[str],
+    whole: Iterable[str] = (),
 ) -> tuple[dict[str, View], dict[str, tuple[str, str]]]:
     """F34-T24 (R15; the owner, 2026-11-26: a box, the tree laid out again round it): every set
     view laid out with its folds closed — each fold one box under the node it hangs from — and
     for each fold a view with that fold open, ``<key>~fold<i>``. Returns the views and, per
-    fold box, (the view that opens it, its words). ``all``, ``routes`` and the bookmarked
-    followed views are left whole."""
+    fold box, (the view that opens it, its words). ``all``, ``routes``, the bookmarked
+    followed views and (F34-T58) the routes named in ``whole`` are left whole."""
     out = dict(vs)
     boxes: dict[str, tuple[str, str]] = {}
     joins = set(junctions)
+    unfolded = set(whole)
     for key, v in vs.items():
+        if key in unfolded:
+            continue
         # the routes a reader opens — the selector's numbered ends — not every branch and edge:
         # each fold is one more layout in the page, and erdos-1094 has 154 branch and edge views
         if v.kind != "leaf" or key.startswith(FOLLOW):
@@ -1693,7 +1717,12 @@ def drawing(  # noqa: PLR0912, PLR0913, PLR0915 — the page's inputs, one drawi
     on_route = frozenset(
         picked if d.junctions else (n for n in vs[ROUTES].nodes if n not in d.junctions)
     )
-    vs, boxes = with_folds(vs, root, d.junctions, proved)
+    # F34-T58: a route with nothing open is a finished proof, drawn whole
+    finished = whole_routes(vs, whole.sets)
+    for k in finished:  # its count is of what it draws: the proof, not the one proved statement
+        drawn_n[k] = sum(1 for n in vs[FOLLOW + k].nodes if n not in d.junctions)
+        proved_n[k] = sum(1 for n in vs[FOLLOW + k].nodes if n in proved)
+    vs, boxes = with_folds(vs, root, d.junctions, proved, finished)
     labels = {**(labels or {}), **{fid: words for fid, (_open, words) in boxes.items()}}
     lays = layouts(rows.values(), vs, root=root, prefix=prefix, labels=labels)
     ready = {c.node: c for c in closing.closable(graph)}
@@ -1740,6 +1769,11 @@ def drawing(  # noqa: PLR0912, PLR0913, PLR0915 — the page's inputs, one drawi
     home = opening_view(result.sets, leaf_of)
     if home:
         svg = svg.replace('<svg class="dag" ', f'<svg class="dag" data-home="{escape(home)}" ', 1)
+    finished = tuple(k for k in finished if k in vs)
+    if finished:  # F34-T58: graph.js draws each of these as its follow/ twin
+        svg = svg.replace(
+            '<svg class="dag" ', f'<svg class="dag" data-whole="{escape(" ".join(finished))}" ', 1
+        )
     if any(r.live for r in d.junctions.values()):
         marks.add("route-and")
     if any(not r.live for r in d.junctions.values()):

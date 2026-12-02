@@ -66,6 +66,12 @@
   // F34-T12 (R14): the view the page opens on, and comes back to — one route, the proving set
   // with the fewest open statements (data-home); a problem with no route opens on routes.
   var HOME = svg.getAttribute("data-home") || ROUTES;
+  // F34-T58 (the owner, 2026-12-01): a route with nothing open is a finished proof and is drawn
+  // whole, as its follow/ twin, whatever the reading in force (data-whole names their plain keys).
+  var WHOLE = {};
+  (svg.getAttribute("data-whole") || "").split(" ").forEach(function (k) { if (k) { WHOLE[k] = true; } });
+  function whole(view) { return view && WHOLE[view] && has(FOLLOW + view) ? FOLLOW + view : view; }
+  HOME = whole(HOME);
   var state = {
     node: null,
     view: svg.getAttribute("data-view") || ROUTES,
@@ -90,7 +96,7 @@
   }
   function withMode(view) {
     var b = base(view);
-    return state.follow && isSetView(b) && has(FOLLOW + b) ? FOLLOW + b : b;
+    return (state.follow || WHOLE[b]) && isSetView(b) && has(FOLLOW + b) ? FOLLOW + b : b;
   }
   function nodeIn(lay, id) { return Object.prototype.hasOwnProperty.call(lay.nodes, id); }
   function linesOf(lay) {
@@ -1095,7 +1101,7 @@
   }
 
   var initial = fromHash();
-  if (initial.view && initial.view.indexOf(FOLLOW) === 0 && has(initial.view)) {
+  if (initial.view && initial.view.indexOf(FOLLOW) === 0 && has(initial.view) && !WHOLE[base(initial.view)]) {
     state.follow = true;
     if (followBox) { followBox.checked = false; }
     if (setsGrid) { setsGrid.classList.add("follow-proved"); }
@@ -1105,7 +1111,7 @@
   }
   if (initial.node && initial.node === state.node) { state.open = initial.node; }  // a bookmarked record
   if (initial.band && pillOf(bandSvg, initial.band)) { state.band = initial.band; }
-  var opening = has(initial.view) ? initial.view : (has(HOME) ? HOME : null);
+  var opening = has(initial.view) ? whole(initial.view) : (has(HOME) ? HOME : null);
   if (opening && base(opening).indexOf(HARD) === 0) { showHarder(true); }
   if (opening && opening !== state.view) {
     transition(opening, true);
@@ -1117,9 +1123,11 @@
   window.addEventListener("hashchange", function () {
     var h = fromHash();
     if (h.node) { if (select(h.node)) { state.open = h.node; } placePanel(); }
-    var view = h.view || HOME;
+    var view = whole(h.view) || HOME;
     if (has(view) && view !== state.view) {
-      if (isSetView(view) && (view.indexOf(FOLLOW) === 0) !== state.follow) { setFollow(view.indexOf(FOLLOW) === 0); }
+      if (isSetView(view) && !WHOLE[base(view)] && (view.indexOf(FOLLOW) === 0) !== state.follow) {
+        setFollow(view.indexOf(FOLLOW) === 0);
+      }
       transition(view);
     }
   });

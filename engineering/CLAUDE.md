@@ -2091,6 +2091,46 @@ The law of the project:
   show a retired split that is not `cut` (one proved, used hole stays unshelved), and the deployed
   words called it a live split. And a sync Playwright route handler that sleeps blocks the page's
   own waits: hold the route and fulfil it later.
+- 2026-11-30 — Alon's choice-number paper went onto the graph as calibration target `erdos-753` in
+  under five hours from one ask: a new statement written from the paper, a blind second
+  formalization, a checker that proved the two and the registry's equivalent, then six proving
+  lanes; all 21 nodes proved (graph #2222–#2304), every numbered result its own node, Corollary
+  1.3's two cited random-graph facts proved too (`engineering/evidence/alon-753/`). Four things
+  worth keeping. **Write every result's statement before any proof, and have someone try to break
+  them**: the plan fixed the hole shapes, so lanes proved offline against the exact text while the
+  merge lane (one Mathlib gate run per merge) caught up; the floors the paper omits mattered once
+  (the halving step and the recurrence only met with a floor), and one intermediate inequality of
+  the paper is false on part of its range. **An agent that ends its turn behind a background loop
+  is silent, not dead**: two lanes stalled 100 minutes with no notification and came back with a
+  stale picture; briefs now say poll in the foreground, and a stale log means a nudge. **A root
+  written by intake cannot be closed by the sweep** (its statement imports no Context), and
+  nothing runs the sweep when the lane is empty; a closing proof and one filed explainer worked
+  round both. **Words starve the render**: each merged gloss cancels the queued render, so the
+  root read open for 25 minutes after its proof merged; hold prose until the proofs are in.
+  Agents quoted three- and four-word phrases of the paper in comments; an audit agent with an
+  n-gram scan is cheap and belongs in every run that works from an author's file.
+
+- 2026-11-30 — The closure sweep could not close any root (F28-T13, Q18): the join elaborates the merged assembly under its statement's header, a node reaches its holes only through its own Context module, and intake has never written that import (the service and the hole writer do), so `erdos-753`'s root failed with "erdos_753__h1 is not declared" while four service-written parents closed in the same run. The join now stages the assembly with the line, the header step 2 already lets a submitted proof carry (F00-T10). Three things worth keeping. **A finding left "for the owner" in a Q entry is a live defect with a date on it**: Q17 named this exact message and both ways out ten days earlier, on a tutorial variant, and the first real root to finish paid for it. **A comment can assert what no code does**: `child_statement` says a hole imports its Context "as an intake root imports its own"; no intake path ever did, and 542 of 542 live roots show it. Count the record before believing a docstring about it. **A fix for immutable files goes where they are read**: writing the line at intake would have reached no existing root. Also: adding a seam at today's behaviour (the rule for an honest red) broke three tests whose staging recorder left no staged file; run the neighbours' tests with the seam in, before the fix. And `until … ! pgrep -f <pattern>` waited on itself again (2026-09-17).
+
+- 2026-12-01 — The owner could not find the erdos-753 proof on its own page: a proved root's published
+  set is the root alone (F27-R13 stops at a proved statement), and Q7 had taken the toggle off the
+  page, so a finished proof was the one thing the drawing would not show. A route with nothing open
+  is now drawn whole (F34-T58, Q35). Two things worth keeping. **A browser test on a hand-built page
+  needs the stylesheet**: views are hidden by a CSS class, so without `site.css` every pill was
+  "visible" and the red test passed on the defect. **Seven older tests had pinned the defect's own
+  case** (a route with nothing open, folded); the fixture was restated to the rule they were about
+  (a proved subtree beside an open statement), not deleted. Also: after a new mode ships, look at
+  the page of the first thing that finishes in it — "all 21 proved" was true and the page showed one box.
+
+- 2026-12-01 — Mike asked why the graph is slow and what breaks with more users; the answer, measured, was
+  that 63 of 65 re-gates of a proof were for a merge on a node it neither is nor rests on, and the re-gate
+  count grows with the square of a busy target's queue. F07-T91 gates a lone proof against its cone. Two
+  things worth keeping. **Ask what can turn a green verdict red, not what the verdict reads**: the read map
+  had five whole-target reads, and three of them (step 9's root, shelving's footprints, a new ancestor) can
+  only loosen a green proof, because no proof may rest on an unproved node; the actor merges only greens.
+  **Measure the safe-looking guard before keeping it**: "the graph must be rendered past every walked
+  commit" spared 0 of 46, because the actor updates seconds after a merge and before its render; judging
+  each unrendered commit's paths against the last rendered graph spared 44 with the same argument.
 - 2026-11-29 — F35 (imported proofs and groupings, decisions v3.53) from the owner's brief: a probe
   first, then the spec, the amendment and the contracts in one day. Four things worth keeping.
   **Probe the premise on a hosted runner before the spec**: one workflow on a draft pull request

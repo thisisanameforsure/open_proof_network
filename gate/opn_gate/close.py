@@ -26,6 +26,7 @@ from typing import Any
 
 from opn_gate import closing, closure, layout, outline, outline_graph, paths, products, schemas
 from opn_gate import graph as graphmod
+from opn_gate.steps import stage as staging
 from opn_gate.toolchain import CloseRequest, ResolvedToolchain, Toolchain, module_output_path
 
 #: Why no proof was composed. Each is a fact about the record or the run, never a guess.
@@ -351,6 +352,9 @@ def join_route(  # noqa: PLR0913, PLR0917 — the run's seam, the record, the no
             outline_graph.Found(target_id, node_id, outline.Artifact(partial, digest, "partial")),
             workdir,
             timeout_s=timeout_s,
+        )
+        job.file.write_text(
+            staging.join_source(job.file.read_text(encoding="utf-8"), node_id), encoding="utf-8"
         )
         workdir.mkdir(parents=True, exist_ok=True)
         spec = workdir / "children.json"

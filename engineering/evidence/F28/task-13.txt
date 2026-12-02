@@ -1,0 +1,115 @@
+F28-T13 — the closure sweep could not close an intake-written root (Q18)
+=========================================================================
+
+FINDING (live, 2026-11-30, target erdos-753)
+--------------------------------------------
+Graph run 46493545669 (gate, push, bb3ab2292d84, the post-merge job of graph #2254), step
+"Join what this merge made provable (F28-T9; no secret in this step)", 19:24:48Z. The sweep's
+report, one line of JSON; its five results:
+
+  erdos-753--h1--h1  ok    route erdos-753--h1--h1@1  (5 inputs)
+  erdos-753--h1      ok    route erdos-753--h1@1      (3 inputs)
+  variant-04caad57   ok    route variant-04caad57@1
+  variant-3475cf1e   ok    route variant-3475cf1e@1
+  erdos-753          FAILED  route erdos-753@1, inputs ["erdos-753--h1"]
+      "reason": "join-failed",
+      "detail": "hole hCor: no child closes it: erdos-753--h1: erdos_753__h1 is not declared"
+  ##[warning]close: a join failed, named in the report above; nothing is recorded for it (F28-R10)
+
+The lane's diagnosis holds, read against the code and the committed blobs (graph f709335ad6):
+
+* `opn-close` elaborates the merged assembly as the node's `Proof` module, under the header the
+  assembly carries (Close.lean `run`: parseHeader, processHeader), and looks each child's theorem
+  up in that environment (`fillHole`: "<decl> is not declared").
+* A node's children reach it through its own `Context` module, which staging generates as imports
+  of the proved deps' `Proof` modules (steps/stage.py `generated_context`).
+* targets/erdos-753/nodes/erdos-753/Statement.lean imports Mathlib and three Defs modules and no
+  `Nodes.«erdos-753».Context`; the merged partial (attempts/20261130T154531Z-alon753-struct-
+  partial.lean) has the statement's header. The four parents that closed are service-written
+  (F08-T13) or gate-written holes (F07-T23): their statements carry the line.
+* Every way of creating a root writes the caller's statement verbatim: `intake new` copies the
+  root directory it is given; `intake import-fc` goes `_stage_root` -> `scaffold.write`, which
+  writes `proposal.statement` as given; the wave driver (gate/tools/wave.py) writes
+  `import Mathlib` plus `Defs.*`. The import is added only by the service
+  (api/opn_api/proposals.py `node_files`) and by `postmerge.child_statement`.
+
+How many live nodes (graph f709335ad6, 544 targets, 936 statements):
+  statements without the own-Context import: 571
+    of which roots (node id == target id):   542 of 542
+    others (statements older than 2026-09-20): 29
+  merged partials on such nodes: 21 (join header placed directly after the statement's last
+    import on all 21; 0 odd placements)
+  ready to close with no closure.json today: 1 (erdos-753, route erdos-753@1)
+
+F28-Q17 (2026-11-20) had already met the same message on the tutorial's variant-93e79cb5@2 and
+left the choice to the owner: "either the join adds the import, or closable declines such a
+route". This task takes the first.
+
+Can a submitted closing proof pass step 2 on such a root? Yes, and that is not part of the
+defect: F00-T10 (R19 amended, Q13) lets a proof's header carry its own node's Context import,
+exactly where `layout.with_own_context` places it (`paths.check_proof_is_statement`,
+`layout.split_uses`). The lane's proof of the root (graph #2256) uses it.
+
+THE FIX
+-------
+`steps.stage.join_source(assembly, node_id)`: the text the join elaborates is the merged assembly
+with the node's own Context import, placed by `layout.with_own_context` (idempotent). Used at the
+two places a join is staged: `close.join_route` (the sweep) and `stage.stage_closure` (step 4 of
+anything built over a node closed by a route, and the outline job's build of it). Only the staged
+copy changes. Not changed: the merged file, the record's `source.hash` (the merged file's), the
+statement and its hash, any schema, any identifier, the Lean program, the outline's staging of a
+partial (positions are the merged file's).
+
+RED (seam `join_source` in place at today's behaviour, returning the text unchanged)
+-----------------------------------------------------------------------------------
+$ uv run --frozen pytest gate/tests/test_finding_root_closure_context.py -q
+  test_the_sweep_hands_the_join_an_assembly_that_sees_the_nodes_holes
+  >       assert layout.imports_own_context(PARENT, staged), staged
+  E       AssertionError: theorem OpnProp.and_reassoc : ∀ p q r : Prop, (p ∧ q) ∧ r → p ∧ (q ∧ r) := by
+  E           have hCor : ∀ p q r : Prop, (p ∧ q) ∧ r → p ∧ (q ∧ r) := sorry
+  E           exact hCor
+  test_a_dependent_joins_the_closed_node_under_the_same_header
+  E         - import Nodes.«and-reassoc».Context
+  E         -
+  E           theorem OpnProp.and_reassoc : ∀ p q r : Prop, (p ∧ q) ∧ r → p ∧ (q ∧ r) := by
+  2 failed, 3 passed in 0.47s
+  (the three green are the guards: the record names the merged bytes, an outline stages the
+  partial unchanged, an assembly that has the line is left as it is)
+
+$ uv run --frozen pytest gate/tests/test_finding_root_closure_context_lean.py -q     (Lean 4.33.1, real opn-close)
+  E   At index 0 diff: ('and-reassoc', False, 'join-failed', 'hole hCor: no child closes it:
+      and-reassoc--h1: and_reassoc__h1 is not declared') != ('and-reassoc', True, None, '')
+  1 failed in 25.65s
+  -- the live message, word for word, on a Lean-core tree of the live shape (a statement that
+  imports nothing, a one-hole partial, the gate-written hole proved).
+
+GREEN
+-----
+$ uv run --frozen pytest gate/tests/test_finding_root_closure_context.py gate/tests/test_stage_closure.py gate/tests/test_close.py -q
+  21 passed in 0.68s
+$ uv run --frozen pytest gate/tests/test_finding_root_closure_context_lean.py gate/tests/test_close_compose.py -q     (Lean 4.33.1)
+  30 passed in 54.59s
+  -- the real sweep closes the root (record: route and-reassoc@1, inputs [and-reassoc--h1],
+  source hash the merged assembly's, no sorryAx), and the node built over it joins it again and
+  its own proof compiles against the joined module; the 29 existing join cases are unchanged.
+$ make lint; make types
+  All checks passed! / 1117 files already formatted / mypy gate, api, site: no issues
+$ OPN_GRAPH_CHECKOUT=<detached worktree of graph origin/main f709335ad6> make test-fast
+  8326 passed, 91 skipped, 284 deselected in 775.45s
+  (90 skips are the Playwright tests, which the fast tier never installs)
+Docker tier and the Mathlib lean tier not run here (disk); CI finishes them.
+
+On the live file: join_source over the erdos-753 partial as committed adds one line,
+`import Nodes.«erdos-753».Context`, directly after `import Defs.CompleteMultipartite`. The live
+join itself (Mathlib) is not run here: it is shown at the first post-merge job after the re-pin.
+
+NOT DONE, AND WHY
+-----------------
+* Intake does not write the import into new roots. A root's statement is the curator's or the
+  registry's text (F14: 411 declarations held to the registry text for text; wave overrides and
+  goldens are keyed to those bytes), the import would move every new root's statement hash away
+  from the text it was reviewed as, and it would make two kinds of root where the join now treats
+  542 old and every new one alike. Nothing needs it: the sweep adds the line where it is used, and
+  a submitted proof may (F00-T10).
+* Takes effect on the live graph at the next re-pin (the join runs from the pinned gate). No image
+  change is needed for the fix itself (Python only), but a re-pin builds the image as always.

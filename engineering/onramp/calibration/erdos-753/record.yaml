@@ -1,0 +1,50 @@
+schema: target/v2
+id: erdos-753
+title: 'Erdős problem 753 (calibration): Alon''s theorem on choice numbers'
+informal: null
+paraphrase: 'Is there c > 0 such that ch(G) + ch(G^c) > n^(1/2+c) for every graph G on n vertices, ch being the choice (list chromatic) number? No: Alon gave, for every n, a graph with ch(G) + ch(G^c) = O(sqrt(n log n)).'
+track: formalization
+calibration: true
+source:
+  kind: erdos
+  ref: Erdős problem 753
+  url: https://www.erdosproblems.com/753
+curator: thisisanameforsure
+prior_art:
+  arxiv_query: null
+  forum_url: https://www.erdosproblems.com/753
+  summary: 'A known result, on the calibration track (Stages v3.17, F15-R14). The question
+    is from P. Erdős, A. L. Rubin and H. Taylor, Choosability in graphs, Congressus Numerantium
+    XXVI (1979), 125-157; it was answered in the negative by N. Alon, Choice numbers of graphs:
+    a probabilistic approach, Combinatorics, Probability and Computing 1 (1992), 107-114. The
+    Lean statement and the definitions under defs/ (list colourings, k-choosable, the choice
+    number, the complete r-partite graph K_{m*r}) are the network''s own, written from the
+    paper''s definitions; they are not the Formal Conjectures registry''s statement and not
+    taken from any existing Lean proof. The aim is the paper''s proof result by result: Theorem
+    1.1 (ch(K_{m*r}) is of order r log m), Corollary 1.2 (a graph on n vertices with ch(G) +
+    ch(G^c) at most b sqrt(n log n)), Corollary 1.3 (random graphs), Proposition 2.1 (upper
+    bound), Proposition 3.1 and Lemma 3.2 (lower bound). The root is deduced from Corollary 1.2;
+    PLAN.md beside this record lists every statement and each place the Lean is more precise
+    than the paper.'
+library_coverage:
+  mathlib_sha: 0df444a360eaa60ab8c11dca51a86af692955474
+  missing_prerequisites: []
+provenance:
+  statement_source: network
+  author: Open Proof Network
+  adversarially_reviewed: false
+  upstream_commit: null
+sources:
+- kind: erdos
+  url: https://www.erdosproblems.com/753
+  accessed: '2026-11-30'
+  licence: none-stated
+  attribution: 'T. F. Bloom, Erdős Problem #753, https://www.erdosproblems.com/753'
+  quote_policy: cite
+attack_routes:
+- 'the literature proof: N. Alon, Choice numbers of graphs: a probabilistic approach, Combinatorics,
+  Probability and Computing 1 (1992), 107-114'
+posting: null
+domains:
+- combinatorics
+qa_summary: null

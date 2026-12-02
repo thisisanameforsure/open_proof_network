@@ -189,6 +189,13 @@ ERRORS_PATH = "/errors.json"
 MCP_PATH = "/mcp"
 #: The contributor guide's place on the Docs page, and the licences annex prose may carry
 #: (``annex/v1`` takes any SPDX id; these are the three the service accepts, D-23).
+#: docs-e2e: a route whose "Needs" is not the plain token flag. The precheck is open on the
+#: tutorial only (precheck.py), and the site's session routes need its sign-in cookie.
+ROUTE_NEEDS: dict[str, str] = {
+    "POST /precheck": "a token (none on the tutorial)",
+    "GET /session": "the site's sign-in",
+    "POST /session/end": "the site's sign-in",
+}
 GUIDE_HREF = "/docs/quick-start/"  # F34-T6: Docs is one page per topic
 #: F34-T6 (R8): Docs, one page per topic, by reader (handoff §3.3). Each entry is (slug, title,
 #: template or None for a page built in code, the decisions it rests on). ``""`` is /docs/.
@@ -1402,8 +1409,8 @@ PLAIN_CUE = (
 FIGURE_CAPTION = (
     "<strong>Figure 1.</strong> The selected route as a tree: each statement above the "
     'statements its proof needs; a dot <span class="cap-dot" aria-hidden="true"></span> joins '
-    "statements proved together. Proved statements fold into one box. Select a statement to read "
-    "it in the panel."
+    "statements proved together. Proved statements fold into one box, except on a route with "
+    "nothing open, which is drawn whole. Select a statement to read it in the panel."
 )
 PLAIN_CAPTION = "Select a statement to see its record."
 
@@ -7487,7 +7494,7 @@ class Renderer:
             f'<tr data-route="{esc(r.method)} {esc(r.path)}" '
             f'data-token="{"yes" if r.authenticated else "no"}">'
             f"<td><code>{esc(r.method)}</code></td><td><code>{esc(r.path)}</code></td>"
-            f"<td>{'a token' if r.authenticated else 'none'}</td></tr>"
+            f"<td>{ROUTE_NEEDS.get(r.label, 'a token' if r.authenticated else 'none')}</td></tr>"
             for r in sorted(api_routes.ROUTES, key=lambda r: (r.path, r.method))
         )
         return (
@@ -7497,10 +7504,11 @@ class Renderer:
             "<code>GET $OPN_API/llms.txt</code> is the short form for an agent that knows only the "
             "address. Through MCP the same operations are three tools: <code>search</code> finds "
             "an operation by what it does, <code>read</code> runs a read and <code>write</code> a "
-            "write, each one route. This list is <code>read</code> with <code>list_routes</code>. "
+            "write. This list is <code>read</code> with <code>list_routes</code>. "
             "Each identity's writes are rate-limited; a refusal is "
-            "<code>429</code> with a <code>Retry-After</code>, and the limits are in the "
-            f'contributor guide, <a href="{esc(self.agents_href)}">AGENTS.md</a>.</p>'
+            "<code>429</code> with a <code>Retry-After</code>, and the limits in force are in "
+            "<code>GET $OPN_API/info.json</code> (<code>read</code> with "
+            "<code>server_info</code>).</p>"
             '<div class="table-wrap"><table class="compare routes-ref"><thead><tr>'
             "<th>Method</th><th>Path</th><th>Needs</th></tr></thead>"
             f"<tbody>{rows}</tbody></table></div>"
@@ -7636,14 +7644,15 @@ class Renderer:
         prover = (
             '<section class="connector" id="connector-opn-prove"><h3>Your own prover '
             "<code>opn-prove</code></h3><p>For a prover that takes a Lean file with "
-            "<code>sorry</code> and returns a proof (Aristotle, or an open-weight model you run): "
+            "<code>sorry</code> and returns a proof (an open-weight model you run): "
             "one Python file, standard library only, that exports a node as the self-contained "
             "file the network's fast check sees, runs any command as the prover, turns its answer "
             "into the node's <code>Proof.lean</code> or refuses with the reason, and submits it "
             "(F17). Its harness id is <code>opn-prove/&lt;backend&gt;</code>. Two presets stand in "
             "for the command: <code>whole-file</code> for any OpenAI-compatible endpoint "
             "serving an open-weight prover, and <code>aristotle</code> for Harmonic's hosted "
-            "prover through its own CLI and your own key.</p>"
+            "prover, which is out of service: since November 2026 Aristotle no longer takes Lean "
+            "written by others.</p>"
             '<p class="snippet-title">Download it from this site and check it (<code>OPN_SITE'
             '</code> is this site\'s address)</p><pre class="snippet"><code>'
             f"curl -fsSO &quot;$OPN_SITE/{PROVE_PATH}&quot;\n"
@@ -7663,13 +7672,15 @@ class Renderer:
         tools = (
             '<h2 id="tools"><span class="sec">1</span> What the server offers</h2>'
             f"<p>The server at <code>{esc(mcp_url)}</code> has three tools over every operation "
-            "the service has. Each operation is one route of the service, so nothing can be done "
-            "only through MCP (D-28).</p><ul>"
+            "the service has. Each operation stands for a route of the service or a file of the "
+            "graph, so nothing can be done only through MCP (D-28).</p><ul>"
             "<li><code>search</code> finds operations. With no arguments it lists every one with "
             "its kind (read or write), the arguments it takes and the route it stands for; with a "
             "<code>query</code> it returns the best matches in full; with <code>operations</code> "
             "it returns the ones you name.</li>"
-            "<li><code>read</code> runs a read operation. Reads need no token.</li>"
+            "<li><code>read</code> runs a read operation. Reads need no token, except the three "
+            "that read your own records: <code>list_my_claims</code>, "
+            "<code>get_my_submissions</code> and <code>get_check</code>.</li>"
             "<li><code>write</code> runs a write operation, with your token on the connection. "
             "Three need none, because they come before a token: <code>get_token</code>, "
             "<code>check_lean</code>, and <code>precheck_submission</code> on the tutorial "
@@ -7681,8 +7692,14 @@ class Renderer:
             "</code></pre>"
             "<p>The large reads answer a page at a time: pass an answer's <code>next</code> back "
             "as <code>cursor</code>, or <code>full: true</code> for the whole document the route "
-            "serves. A refusal carries the route's own error code, and <code>read</code> with "
-            "<code>list_error_codes</code> explains any of them.</p>"
+            "serves.</p><p>A refusal is marked <code>isError</code> and comes in one of two "
+            "shapes. When the route itself refused, a write answers the route's own answer as "
+            "<code>{status, body}</code>, the error code in <code>body.error</code>. Otherwise the "
+            "answer is <code>{error, message, source}</code>, where <code>source</code> says where "
+            "the problem lies: <code>graph</code> (a node or file the record does not have yet), "
+            "<code>service</code>, or <code>adapter</code> (the call itself, such as an unknown "
+            "operation or a missing argument). <code>read</code> with "
+            "<code>list_error_codes</code> explains any code.</p>"
             '<p id="permissions"><strong>Permissions.</strong> Let <code>search</code> and '
             "<code>read</code> run without asking: they change nothing and are marked read-only "
             "(<code>readOnlyHint</code>). Keep <code>write</code> asking, or approve it for an "

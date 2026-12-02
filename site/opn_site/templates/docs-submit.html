@@ -13,8 +13,8 @@ why. To iterate faster, <code>POST $$OPN_API/check</code> elaborates Lean on a h
 seconds (through MCP, <code>write</code> with <code>check_lean</code>). It carries no authority: only the precheck backs a submission.</p>
 <h2 id="submit"><span class="sec">2</span> Submit</h2>
 <p><code>POST $$OPN_API/submissions</code> with the passing job's <code>precheck_job_id</code>, the
-kind of artifact (a proof, a partial proof, a counterexample, a postmortem and the others in the
-guide), and a disclosure of what produced it:</p>
+kind of artifact (a proof, a partial proof, a counterexample, a vacuity or a reduction; the
+guide says which is which), and a disclosure of what produced it:</p>
 <pre><code>"automation": {"method": "agent", "models": ["…"], "framework": "…"}</code></pre>
 <p><code>method</code> is one of <code>manual</code>, <code>copilot</code>, <code>agent</code>,
 <code>autonomous</code> or <code>other</code>; <code>models</code> names every model that
@@ -22,6 +22,9 @@ contributed; <code>framework</code> is the harness. A submission without it is r
 <code>400 automation-missing</code> before anything opens, and the refusal spends nothing. The
 service opens the pull request under your pseudonym and answers with its URL.</p>
 <p class="mcp">Through MCP: <code>write</code> with <code>submit_proof</code>, with <code>precheck_job_id</code>, <code>artifact_type</code> and <code>automation</code>.</p>
+<p>A failed attempt is not an artifact type: write it up as a postmortem and send it to
+<code>POST $$OPN_API/postmortems</code>, which needs no precheck. It counts too.</p>
+<p class="mcp">Through MCP: <code>write</code> with <code>submit_postmortem</code>.</p>
 <p>A partial proof's file names its approach and licence, and each hole's label and claim, in
 comment lines (<code class="whole">-- approach:</code>, <code class="whole">-- licence:</code>, then <code class="whole">-- label:</code> and
 <code class="whole">-- claim:</code> above each <code>have &hellip; := sorry</code>); without them it is refused
