@@ -361,7 +361,10 @@ def test_pin_a_tool_that_needs_a_token_refuses_inside_the_result(
 # check_lean's `echo` parameter and its description rewritten to say which okay a skeleton
 # aims for and that positions are the caller's lines, inside its 1,000. Pinned 115,500.
 # Both together, and WB1's check_lean `echo`: re-measured at the merge (below). Pinned 125,000.
-TOOLS_LIST_BUDGET = 125_000
+# F38-T3 (D-35 v3.54): submit_explanation, one write tool, measured 124,979 without it and
+# 126,658 with it (+1,679: a 505-character description, two parameters and the pass-through
+# result envelope every write tool carries). Pinned 127,000.
+TOOLS_LIST_BUDGET = 127_000
 
 
 def test_the_whole_tools_list_fits_its_budget(harness: Harness) -> None:

@@ -116,6 +116,11 @@ D35_OWNED_BY_F26: frozenset[str] = frozenset(
 # append under the node (D-14 v3.47). No MCP tool: only a person shelves.
 D35_POST_SHELVINGS = "POST /shelvings"
 D35_OWNED_BY_F31: frozenset[str] = frozenset({D35_POST_SHELVINGS})
+# F38's row (D-35 v3.54): explanations. ``POST /explanations`` appends one ``explanation/v1``
+# file under the target for the bearer; the signature is ``POST /approvals`` (F23's row) with
+# ``kind: explanation``. The tool is ``submit_explanation``; no tool signs.
+D35_POST_EXPLANATIONS = "POST /explanations"
+D35_OWNED_BY_F38: frozenset[str] = frozenset({D35_POST_EXPLANATIONS})
 
 ROUTES: tuple[RouteSpec, ...] = (
     # F05-T13, Q13: the index of this table, served at the root. Open, no D-35 row.
@@ -434,6 +439,16 @@ ROUTES: tuple[RouteSpec, ...] = (
         feature="F31",
         web=True,
     ),
+    # F38-R5 (D-35 v3.54): the script of an explanation video, refused before any pull request
+    # opens when the record fails a check the merge would apply, read against the products.
+    RouteSpec(
+        "POST",
+        "/explanations",
+        "explanations:post_explanations",
+        D35_POST_EXPLANATIONS,
+        authenticated=True,
+        feature="F38",
+    ),
     # F13-R8, Q2: open like the tutorial precheck; a presented token is authenticated and charged
     # per identity, and an anonymous caller is charged per address, by the handler.
     RouteSpec("POST", "/check", "checks:post_check", D35_POST_CHECK, feature="F13"),
@@ -505,8 +520,13 @@ PURPOSES: dict[str, str] = {
     "POST /stewards": "Become a problem's steward, change the name and link the page shows for "
     "you (commit again while a steward), or step down, as your GitHub login: the record is "
     "signed with the network's approval key and opened by pull request.",
-    "POST /approvals": "Approve sections of a gloss or explainer version as a steward of its "
-    "problem or a curator, signed with the network's approval key, by pull request.",
+    "POST /approvals": "Approve sections of a gloss or explainer version, or sign the head "
+    "version of an explanation video, as a steward of its problem or a curator, signed with the "
+    "network's approval key, by pull request.",
+    "POST /explanations": "File the script of an explanation video of a settled problem (an "
+    "explanation/v1 record naming its statements and the video's hashes), by pull request; "
+    "refused first when the root is not proved or a statement or its hash is not the "
+    "published one.",
     "POST /motions": "Open a motion before a problem's steward panel (invite a steward, verify "
     "a write-up, set the authorship threshold), signed with the network's approval key, by pull "
     "request.",
