@@ -1285,14 +1285,34 @@ def _with_import_lean(formal: Composed, what: str) -> _Builder:
     lines = formal.text.splitlines(keepends=True)
     imports = [i for i, line in enumerate(lines) if line.startswith("import ")]
     at = imports[-1] + 1 if imports else 0
+    need_lean = "Lean" not in layout.imports_of(formal.text)
     b = _Builder()
-    for k, line in enumerate(lines):
-        if k == at and "Lean" not in layout.imports_of(formal.text):
+
+    def head() -> None:
+        if need_lean:
             b.add("import Lean\n", network(f"import Lean for {what}"))
+        b.add(STATEMENT_SCOPE, network(f"a scope for the statement's opens, closed before {what}"))
+
+    for k, line in enumerate(lines):
+        if k == at:
+            head()
         b.add(line, formal.origin(k + 1) or network("composed text"))
-    if at == len(lines) and "Lean" not in layout.imports_of(formal.text):
-        b.add("import Lean\n", network(f"import Lean for {what}"))
+    if at == len(lines):
+        head()
     return b
+
+
+#: F13-T39: the statement (and a witness after it) sit in a section of their own, closed before
+#: the network's program, so the statement's `open` lines do not reach the gate's source: pasted
+#: after `open Matrix`, WitnessType.lean's ``` ``Exists ``` was ambiguous with `Matrix.Exists`. The
+#: program stays the gate's file byte for byte (F13-T23); only the statement's scope ends.
+STATEMENT_SCOPE = "section\n"
+
+
+def statement_scope_end(text: str) -> str:
+    """The lines that close the statement's scope: whatever scopes ``text`` left open (WB1's
+    closers), then the section ``STATEMENT_SCOPE`` opened."""
+    return f"\n{scope_closers(text)}end\n"
 
 
 def witness_composed(
@@ -1307,6 +1327,10 @@ def witness_composed(
         lead = stripped[: len(stripped) - len(stripped.lstrip())]
         b.add("\n", network("a blank line before the witness"))
         b.add(witness + "\n", Origin("-", lead.count("\n") + 1), numbered=True)
+    b.add(
+        statement_scope_end(IMPORT_LINE_RE.sub("", formal.text) + "\n" + witness),
+        network("the end of the statement's scope (F13-T39)"),
+    )
     b.add(
         witness_program(decl_name, bool(witness), proved),
         network("the network's witness preview program (WitnessType.lean)"),
@@ -1545,7 +1569,9 @@ def hazards_text(
     header = "" if "Lean" in layout.imports_of(formal) else "import Lean\n"
     probe = IMPORT_LINE_RE.sub("", formal if statement is None else statement)
     program = hazards_program(decl_name, checkers, probe)
-    return "".join(lines[:at]) + header + "".join(lines[at:]) + program
+    rest = "".join(lines[at:])
+    close = statement_scope_end(IMPORT_LINE_RE.sub("", formal))
+    return "".join(lines[:at]) + header + STATEMENT_SCOPE + rest + close + program
 
 
 def hazards_composed(
@@ -1554,6 +1580,10 @@ def hazards_composed(
     """``hazards_text`` with each line's origin (mcpfix WB1)."""
     b = _with_import_lean(formal, "the hazard checkers")
     probe = IMPORT_LINE_RE.sub("", formal.text if statement is None else statement)
+    b.add(
+        statement_scope_end(IMPORT_LINE_RE.sub("", formal.text)),
+        network("the end of the statement's scope (F13-T39)"),
+    )
     b.add(
         hazards_program(decl_name, checkers, probe),
         network("the network's hazard pre-screen (Hazards*.lean)"),
@@ -2109,8 +2139,10 @@ def errors_on_lines(body: dict[str, Any], first: int, last: int) -> list[str]:
 def statement_lines(formal: str) -> int:
     """How many of the first lines of a text ``witness_text`` or ``hazards_text`` composed from
     ``formal`` are the statement's: its own (header, inlined Defs and Context, the theorem), plus
-    the ``import Lean`` line inserted among its imports when it had none."""
-    return len(formal.splitlines()) + (0 if "Lean" in layout.imports_of(formal) else 1)
+    the ``import Lean`` line inserted among its imports when it had none, and the ``section``
+    line that scopes its opens (F13-T39)."""
+    lean = 0 if "Lean" in layout.imports_of(formal) else 1
+    return len(formal.splitlines()) + lean + STATEMENT_SCOPE.count("\n")  # F13-T39
 
 
 def refuse_failing_statement(

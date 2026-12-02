@@ -1,0 +1,27 @@
+F13-T39 — the statement's opens end before the network's program (2026-12-02)
+
+Finding (F14-T39's witness lanes, eleven rows: oeis-228591, -69191, -228623, -228624, -71524, …):
+every statement that opens `Matrix` failed witness mode with "ambiguous identifier ``Exists`:
+[Matrix.Exists, Exists]". The service pastes the gate's WitnessType.lean after the statement, so the
+statement's `open` lines are in scope over the gate's source; the gate itself compiles that file as a
+module of its own and never sees them, so admission was unaffected and only the pre-flight failed.
+The hazards and relation programs are pasted the same way (``Nat``, ``Int``, ``OfNat.ofNat``).
+
+The rejected fix: rewrite the program's ``` ``Name ``` literals as `` `Name ``. It works, and it
+breaks the three tests that hold the program sent to the gate's own source byte for byte (F13-T23,
+"the network restates no checker") — those tests are right, so the fix moved.
+
+The fix (api/opn_api/checks.py): the statement and the witness sit in a `section` of their own
+(STATEMENT_SCOPE, opened after the imports by _with_import_lean), closed before the program by
+statement_scope_end (WB1's scope_closers for whatever the statement left open, then `end`), in
+witness_composed, hazards_composed and hazards_text alike; statement_lines counts the section line,
+so a statement error is still found on the statement's lines. The program's bytes are the gate's.
+
+Red first, lean tier (gate/tests/test_finding_preflight_programs_lean.py,
+test_the_witness_program_survives_a_statement_that_opens_an_exists; a core namespace declaring
+`Exists` and `True`, opened by the statement): four errors, ambiguous ``Exists`, ``True` ×3.
+After:
+  fast tier, every composition test of the service and the gate (-k check/witness/hazard/relation/
+    preflight/compose/wb1/scope): 610 passed
+  lean tier, every test of the composed programs on 4.33.1 (preflight programs, hazards through the
+    AXLE text, witness preview, proved haves): 20 passed in 31 min
