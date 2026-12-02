@@ -177,7 +177,7 @@ Resources:
     Properties:
       ResponseHeadersPolicyConfig:
         Name: !Sub "${AWS::StackName}-headers"
-        Comment: F04 §7 — the site loads nothing off-origin (R10); fonts are its own (T16); it reads the service (F22-T19); it plays its own media (F38-R9)
+        Comment: F04 §7 — the site loads nothing off-origin (R10); fonts are its own (T16); the service (F22-T19); its own media (F38)
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             ContentSecurityPolicy: !Sub
