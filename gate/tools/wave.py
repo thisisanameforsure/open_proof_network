@@ -310,7 +310,8 @@ def notations_used(text: str, notations: dict[str, set[str]]) -> list[str]:
 
 # --- F14-T19: the mechanical port of a registry file into defs/ --------------------------------
 
-_IMPORT_RE = re.compile(r"^(?:public\s+)?import\s+(?P<module>[A-Za-z0-9_.']+)\s*$")
+#: A module name's segments may be guillemet-quoted (`FormalConjectures.OEIS.«3625»`, F14-T43).
+_IMPORT_RE = re.compile(r"^(?:public\s+)?import\s+(?P<module>(?:[A-Za-z0-9_.']|«[^»\n]*»)+)\s*$")
 #: The exposed public section becomes a plain (or `noncomputable`) section: its `end`, if any,
 #: still closes it, and a `noncomputable` on it still covers every definition under it.
 _PUBLIC_SECTION_RE = re.compile(

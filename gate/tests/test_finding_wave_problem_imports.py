@@ -73,6 +73,46 @@ def test_a_qualified_name_from_an_imported_problem_file_is_ported(tmp_path: Path
     assert f"import Defs.{STEM}\n" in statement
 
 
+#: erdos-683's shape: the file has its own definitions, so a Local port, and imports a problem file.
+USES_WITH_LOCAL = registry_file(
+    7111,
+    " : ∀ n : ℕ, Twice n = Erdos7106.Gamma n + n",
+    before="def Twice (n : ℕ) : ℕ := 2 * n\n\n",
+).replace(
+    "public import FormalConjecturesUtil\n", "public import FormalConjecturesUtil\n" + IMPORT_LINE
+)
+
+
+def test_a_local_port_imports_the_ported_problem_file_not_the_registry(tmp_path: Path) -> None:
+    """F14-T43: nine rows of the 2026-12-02 run were refused `defs-import` because Local.lean kept
+    `import FormalConjectures.ErdosProblems.«961»`: the body's import pattern had no guillemets, so
+    the line was read as code and copied through."""
+    fc, catalog, _doc = write_registry(tmp_path)
+    problems = fc / "FormalConjectures" / "ErdosProblems"
+    for n, text in {7106: DEFINES_GAMMA, 7111: USES_WITH_LOCAL}.items():
+        (problems / f"{n}.lean").write_text(text, encoding="utf-8")
+    doc: dict[str, Any] = catalog_doc()
+    base = dict(doc["rows"][0])
+    doc["rows"].append(
+        {
+            **base,
+            "key": "erdos:7111",
+            "file": "FormalConjectures/ErdosProblems/7111.lean",
+            "decl": "erdos_7111",
+            "statements": ["erdos_7111"],
+            "local_defs": ["Twice"],
+            "nexus_attempted": ["erdos_7111"],
+        }
+    )
+    catalog.write_text(json.dumps(doc), encoding="utf-8")
+    out = tmp_path / "wave"
+    argv = ["--catalog", str(catalog), "--fc", str(fc), "--out", str(out), "--key", "erdos:7111"]
+    assert load_tool().main(argv) == 0
+    local = (out / "erdos-7111" / "defs" / "Local.lean").read_text(encoding="utf-8")
+    assert "FormalConjectures." not in local.split("/-! Ported mechanically")[1], local
+    assert f"import Defs.{STEM}\n" in local
+
+
 def test_an_opened_imported_namespace_is_ported_rather_than_refused(tmp_path: Path) -> None:
     out, report = run(tmp_path)
     assert f"`erdos:7107` → `erdos-7107/` (port: {STEM})" in report, report
