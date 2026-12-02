@@ -6,7 +6,11 @@ title: "Eberhard's theorem on ratios of consecutive divisor counts, with the Gol
 curator: thisisanameforsure
 entry_modules: [ErdosProblems.Erdos964]
 module_roots: [ErdosProblems, BoundedGaps]
+# plby/lean-proofs' own leanOptions, less its linter set and its printing option. BoundedGaps'
+# build file sets none; all 592 modules compile under these, under the depth alone and under
+# none (F35-Q31; rehearsal run 46985078676).
 options:
+  relaxedAutoImplicit: false
   maxSynthPendingDepth: 3
 entry_theorems:
   - Erdos964.erdos_964

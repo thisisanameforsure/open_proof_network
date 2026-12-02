@@ -32,6 +32,7 @@ import gzip
 import hashlib
 import io
 import json
+import logging
 import re
 import shutil
 import subprocess
@@ -56,6 +57,8 @@ from opn_gate.toolchain import (
     is_native_decide_axiom,
     module_output_path,
 )
+
+log = logging.getLogger("opn_gate")
 
 RECORD_SCHEMA = "import/v1"
 SCHEMA = "import-attestation/v1"
@@ -437,6 +440,13 @@ def run(  # noqa: PLR0913 — one argument per fact the build needs
             timeout_s=budget.left(),
         )
         _require_built(built)
+        log.info(
+            "import-build: %d modules compiled at %d s (peak %s MiB, %s)",
+            len(order),
+            budget.elapsed(),
+            built.peak_memory_bytes // (1024 * 1024) if built.peak_memory_bytes else "?",
+            built.peak_memory_source,
+        )
         judge = judging.fresh(workdir)
         hashes = _collect(judge, build_dir, order)
         reader = _confined(seam, read_only=[judge.modules, judge.axioms, plan])
@@ -451,12 +461,21 @@ def run(  # noqa: PLR0913 — one argument per fact the build needs
             jobs=max(1, int(caps.cpu)),
             timeout_s=budget.left(),
         )
-        _require_replayed(replayed, targets)
+        log.info(
+            "import-build: %d of %d modules answered the replay at %d s (peak %s MiB)",
+            len(replayed.replayed),
+            len(targets),
+            budget.elapsed(),
+            replayed.peak_memory_bytes // (1024 * 1024) if replayed.peak_memory_bytes else "?",
+        )
+        _require_replayed(replayed, targets, memory_mib=caps.memory_mib)
         index = reader.declarations(tc, order, judge.modules, timeout_s=budget.left())
         rows = _declaration_rows(index, set(order))
+        log.info("import-build: %d declarations indexed at %d s", len(rows), budget.elapsed())
         entries = _entry_axioms(
             reader, tc, record=record, rows=rows, judge=judge, spec=spec, budget=budget
         )
+        log.info("import-build: %d entry theorems judged at %d s", len(entries), budget.elapsed())
     except sandbox.MemoryExceeded as exc:
         raise _refuse(
             Diagnostic(
@@ -577,16 +596,35 @@ def _collect(judge: judging.Judge, build_dir: Path, order: Sequence[str]) -> dic
     return hashes
 
 
-def _require_replayed(replayed: TreeReplay, order: Sequence[str]) -> None:
-    for module, ok, output in replayed.replayed:
-        if not ok:
+def _require_replayed(replayed: TreeReplay, order: Sequence[str], *, memory_mib: int) -> None:
+    for index, (module, ok, output) in enumerate(replayed.replayed):
+        if ok:
+            continue
+        code = replayed.exit_codes[index] if index < len(replayed.exit_codes) else None
+        if code == _SIGKILL:
+            # F35-T16: a kill is the call's cap or the host's, never the kernel's verdict; the
+            # first Mathlib run reported one as "the kernel replay rejected" the module.
             raise _refuse(
                 Diagnostic(
                     "import-replay-failed",
-                    f"the kernel replay rejected {module}",
-                    {"module": module, "output": output[-4000:]},
+                    f"leanchecker was killed while replaying {module} (exit {code}, a kill: "
+                    f"most often the call's {memory_mib} MiB memory cap); the kernel said "
+                    "nothing of the module",
+                    {
+                        "module": module,
+                        "exit_code": code,
+                        "memory_mib": memory_mib,
+                        "output": output[-4000:],
+                    },
                 )
             )
+        raise _refuse(
+            Diagnostic(
+                "import-replay-failed",
+                f"the kernel replay rejected {module}",
+                {"module": module, "exit_code": code, "output": output[-4000:]},
+            )
+        )
     done = [m for m, _ok, _out in replayed.replayed]
     if not replayed.ok or done != list(order):
         missing = [m for m in order if m not in done]

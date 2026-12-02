@@ -672,8 +672,9 @@ mod="$1"
 n=0
 while [ "$(ls "$MEET" | wc -l)" -lt "$NEED" ] && [ "$n" -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
 [ "$(ls "$MEET" | wc -l)" -ge "$NEED" ] || { echo "alone: $mod"; exit 3; }
-printf 'replayed %s' "$mod"
+printf 'replayed %s threads=%s' "$mod" "${LEAN_NUM_THREADS:-unset}"
 [ "$mod" = "$REJECT" ] && { echo; echo "kernel: rejected $mod"; exit 1; }
+[ "$mod" = "$KILL" ] && kill -9 $$
 exit 0
 """
 
@@ -686,9 +687,11 @@ def replay_with_fake_elan(
     jobs: int,
     need: int,
     reject: str = "",
+    kill: str = "",
 ) -> TreeReplay:
     """``LocalToolchain.replay_each`` over a stand-in ``elan``: the plan is the real one and sh
     runs it; only the checker is not Lean."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
     elan = tmp_path / "elan"
     elan.write_text(FAKE_ELAN, encoding="utf-8")
     elan.chmod(0o755)
@@ -697,6 +700,7 @@ def replay_with_fake_elan(
     monkeypatch.setenv("MEET", str(meet))
     monkeypatch.setenv("NEED", str(need))
     monkeypatch.setenv("REJECT", reject)
+    monkeypatch.setenv("KILL", kill)
     tc = ResolvedToolchain("tc", "4.33.1", "0" * 40, tmp_path / "lib")
     seam = toolchain.LocalToolchain(elan, tmp_path / "bin", tmp_path / "mathlib")
     return seam.replay_each(
@@ -712,8 +716,8 @@ def test_the_replay_runs_jobs_checkers_at_a_time_and_answers_in_order(
     modules = ["A", "B.C", "D", "E", "F", "G"]
     done = replay_with_fake_elan(tmp_path, monkeypatch, modules, jobs=3, need=3)
     assert done.ok, done.replayed
-    assert [(m, ok, out.strip()) for m, ok, out in done.replayed] == [
-        (m, True, f"replayed {m}") for m in modules
+    assert [(m, ok, out.split()[:2]) for m, ok, out in done.replayed] == [
+        (m, True, ["replayed", m]) for m in modules
     ]
 
 
@@ -732,6 +736,54 @@ def test_a_parallel_replay_stops_at_the_first_module_the_kernel_rejects(
 def test_one_job_is_one_checker_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     done = replay_with_fake_elan(tmp_path, monkeypatch, ["A", "B"], jobs=1, need=1)
     assert done.ok and [m for m, _ok, _out in done.replayed] == ["A", "B"]
+
+
+# F35-T16: what the first Mathlib run found. A module that has sub-modules (the main file of
+# Erdős 964 beside its 174) cannot be replayed alone: without --fresh leanchecker replays every
+# module the name is a prefix of, all at once in one process, and each after the first has to
+# copy the library's oleans instead of mapping them. The process was killed at 14 GiB, and the
+# kill was reported as "the kernel replay rejected ErdosProblems.Erdos964".
+
+
+def test_every_checker_holds_one_environment_at_a_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each checker is told to run one task at a time (LEAN_NUM_THREADS=1), so a name that is
+    a prefix of other modules replays them one after another in its process, never together."""
+    done = replay_with_fake_elan(tmp_path, monkeypatch, ["P", "P.A", "P.B"], jobs=2, need=1)
+    assert done.ok
+    assert [out.split()[-1] for _m, _ok, out in done.replayed] == ["threads=1"] * 3
+
+
+def test_a_checker_that_is_killed_is_told_apart_from_a_module_the_kernel_rejects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = replay_with_fake_elan(tmp_path, monkeypatch, ["A", "B"], jobs=1, need=1, kill="B")
+    assert not done.ok and done.exit_codes == (0, 137)
+    rejected = replay_with_fake_elan(
+        tmp_path / "again", monkeypatch, ["A", "B"], jobs=1, need=1, reject="B"
+    )
+    assert rejected.exit_codes == (0, 1)
+
+
+def test_a_killed_replay_is_refused_as_a_kill_naming_the_cap_not_as_a_rejection(
+    tmp_path: Path,
+) -> None:
+    root, _directory = make_graph(tmp_path)
+
+    @dataclass
+    class Killed(FakeSeam):
+        def replay_each(self, *args: Any, **kwargs: Any) -> TreeReplay:
+            done = (("Fix.Basic", True, ""), ("Fix.Order", False, "Killed"))
+            return TreeReplay(False, done, exit_codes=(0, 137))
+
+    found = refusal(tmp_path, Killed(), root, spec={"mathlib_sha": "a" * 40})
+    # The build's precedent (a killed `lean` is import-build-failed, said as a kill): one code,
+    # and words that do not accuse the module.
+    assert found.code == "import-replay-failed"
+    assert "killed" in found.message and "rejected" not in found.message
+    assert found.details["module"] == "Fix.Order" and found.details["exit_code"] == 137
+    assert found.details["memory_mib"] == CAPS.memory_mib
 
 
 def test_the_import_build_replays_at_the_caps_cpu(tmp_path: Path) -> None:
@@ -1029,3 +1081,39 @@ def test_real_command_end_to_end(
     assert report["peak_memory_source"] == "largest child process (rusage)"
     manifest, _raw, archives = import_build.load_packed(tmp_path / "out" / "cache")
     assert set(manifest["modules"]) == set(MODULES) and archives
+
+
+@pytest.mark.lean
+def test_real_prefix_replay_of_a_module_with_submodules_answers_for_each(
+    tmp_path: Path, real_toolchain: toolchain.LocalToolchain, pinned: ResolvedToolchain
+) -> None:
+    """F35-T16: the real checker, without ``--fresh`` (what a Mathlib-pinned import gets), on a
+    module that has sub-modules: ``leanchecker Top`` replays ``Top.A`` and ``Top.B`` with it, in
+    one process, one at a time under the plan's ``LEAN_NUM_THREADS=1``. Each module is still
+    asked for by name and each answers. (The memory this saves shows only on Mathlib: the
+    rehearsal in CI is that measurement.)"""
+    src, build = tmp_path / "src", tmp_path / "build"
+    (src / "Top").mkdir(parents=True)
+    (src / "Top" / "A.lean").write_text("theorem Top.A.one : 1 + 1 = 2 := rfl\n")
+    (src / "Top" / "B.lean").write_text("import Top.A\n\ntheorem Top.B.two : 2 + 2 = 4 := rfl\n")
+    (src / "Top.lean").write_text(
+        "import Top.A\nimport Top.B\n\ntheorem Top.all : True := trivial\n"
+    )
+    built = real_toolchain.build_tree(
+        pinned,
+        src,
+        [["Top.A"], ["Top.B"], ["Top"]],
+        build,
+        plan=tmp_path / "plan",
+        logs=tmp_path / "logs",
+        options={},
+        jobs=2,
+    )
+    assert built.ok, built.modules
+    modules = ["Top.A", "Top.B", "Top"]
+    done = real_toolchain.replay_each(
+        pinned, modules, [build], tmp_path / "plan", fresh=False, jobs=2
+    )
+    assert done.ok, done.replayed
+    assert [m for m, _ok, _out in done.replayed] == modules and done.exit_codes == (0, 0, 0)
+    assert "LEAN_NUM_THREADS=1" in (tmp_path / "plan" / "replay.sh").read_text()

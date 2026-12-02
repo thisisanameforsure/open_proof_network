@@ -500,14 +500,16 @@ covers exactly its files, so the main file and the directory beneath it carry di
 itself; the record&rsquo;s <code>patches</code> list is where the change is stated, and whether that is
 enough is the owner&rsquo;s reading of the licence.</p>
 
-<p><strong>F35-Q31 &mdash; One options map, two build files (open until the rehearsal answers).</strong>
+<p><strong>F35-Q31 &mdash; One options map, two build files (answered by the rehearsal&rsquo;s first round: one map serves both).</strong>
 <code>import/v1</code> holds one <code>options</code> map &ldquo;as the source&rsquo;s own build file sets
 them&rdquo;, and Erd&#337;s 964 has two build files: <code>plby/lean-proofs</code> sets
 <code>relaxedAutoImplicit=false</code> and <code>maxSynthPendingDepth=3</code> for its own modules, and
 BoundedGaps&rsquo; sets neither. T0 built each package under its own. Which single map builds both is a
 measurement, so the rehearsal (T14) runs three in parallel: the main source&rsquo;s, the depth alone, and
 none. If no single map builds both, the schema needs options per module root, which is the next version
-of <code>import/v1</code> and the owner&rsquo;s call.</p>
+of <code>import/v1</code> and the owner&rsquo;s call. Round 1 (run 46985078676): all 592 modules compile
+under each of the three, so no schema change is needed and the plan names the main source&rsquo;s own two
+options, the map the largest part of the Lean was written under.</p>
 
 <p><strong>F35-Q32 &mdash; The replay runs as many checkers at a time as the build runs compilers
 (T15; amends Q19).</strong> Q19 had the replay one process after another. One process per module is
@@ -537,6 +539,21 @@ authors&rsquo; two definitions, in <code>engineering/onramp/imported/erdos-964/p
 elaborate against a mock of the authors&rsquo; declarations on the hosted check. The rehearsal names the
 root <code>Opn.consecutive_divisor_ratios_dense</code> (Q29); the real names, and the target&rsquo;s id,
 are the owner&rsquo;s.</p>
+
+<p><strong>F35-Q35 &mdash; A module that has sub-modules is replayed with its subtree, one module at a
+time (T16; settles Q19&rsquo;s open half).</strong> Q19 said <code>leanchecker</code> cannot replay
+exactly one module that has sub-modules and that the memory it then needs was unmeasured. The first
+Mathlib run measured it: the build of all 592 modules passed, 591 answered the replay, and
+<code>leanchecker ErdosProblems.Erdos964</code> (the main module, 174 beneath it) was killed at the
+14 GiB cap, in two jobs of two. The checker starts one task per module under the prefix, together, in one
+process; each imports Mathlib again, and only the first can map the oleans, the rest copy them. The plan
+now sets <code>LEAN_NUM_THREADS=1</code> for every checker, so a process holds one environment at a
+time; a sub-module is replayed twice, once as itself, which costs time and no memory. The kill had been
+reported as &ldquo;the kernel replay rejected ErdosProblems.Erdos964&rdquo;; a killed checker is now said
+to be killed, with the cap, and the kernel is not quoted as having said anything. The alternative Q19
+named, a replayer of the gate&rsquo;s own that takes one module exactly, would save the second replay
+and is a change to R4&rsquo;s &ldquo;with <code>leanchecker</code>&rdquo;: the owner&rsquo;s, if the time
+is ever wanted back.</p>
 
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, every question settled but the grants&rsquo; wording (Q13)
@@ -587,7 +604,15 @@ would and reports each step pass, fail or not attempted; the inputs of Erd&#337;
 on the fixture, real toolchain, every step passes including the reproductions; on a clone of the live
 graph without a toolchain the intake and the import classify cleanly and the unlicensed import is refused;
 <code>engineering/evidence/F35/task-14.txt</code>; Q31, Q33, Q34; <em>not shown yet</em>: anything of it on
-Mathlib or in the sandbox)</div>
+Mathlib or in the sandbox) &middot; <strong>round 1 of the rehearsal, run 46985078676 (2026-12-02)</strong>:
+on Mathlib in the sandbox, on a clone of live graph, the intake with real admission, the products over the whole
+live graph (2,364 files; four minutes the first time, two after), the import&rsquo;s classification and its refusal
+without a grant, and the further node&rsquo;s proposal and admission all pass; all 592 modules compile
+under each of the three options maps (Q31); the replay killed the main module&rsquo;s checker (Q35), so
+nothing after the import build ran &middot; <strong>T16 &#10003; 2026-12-03</strong> (every checker one
+environment at a time; a kill reported as a kill; 3 tests red first, one real-toolchain test of a module
+with sub-modules; <code>engineering/evidence/F35/task-16.txt</code>; Q35; shown on Mathlib by round 2 or
+not at all)</div>
 
 <h2>Tasks</h2>
 <table>
@@ -658,6 +683,10 @@ Mathlib or in the sandbox)</div>
   <tr><td>F35-T15</td><td>The import build replays several modules at a time, one process each (R4;
     Q32).</td><td><code>gate/opn_gate/toolchain.py</code>, <code>import_build.py</code></td><td>T4</td>
     <td><code>uv run pytest gate/tests/test_import_build.py</code></td></tr>
+  <tr><td>F35-T16</td><td>The replay of a module that has sub-modules holds one environment at a
+    time, and a checker that is killed is not reported as a kernel rejection (R4; Q35).</td>
+    <td><code>gate/opn_gate/toolchain.py</code>, <code>import_build.py</code></td><td>T15</td>
+    <td><code>uv run pytest gate/tests/test_import_build.py</code>; the rehearsal on Mathlib</td></tr>
 </table>
 
 <footer>Open Proof Network · F35 · specs are authored in HTML</footer>

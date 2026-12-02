@@ -495,6 +495,9 @@ class TreeReplay:
     replayed: tuple[tuple[str, bool, str], ...]
     peak_memory_bytes: int | None = None
     peak_memory_source: str = "unmeasured"
+    #: Each replayed module's checker exit status, in ``replayed``'s order (F35-T16): 137 is a
+    #: kill, which says nothing about the module. Empty where a seam does not report them.
+    exit_codes: tuple[int, ...] = ()
 
 
 def lean_option_args(options: dict[str, Any]) -> list[str]:
@@ -576,12 +579,21 @@ def tree_replay_plan(
     prints the answers in the modules' order once a batch is done: ``start <i>``, the checker's
     output, ``end <i> <exit status>``, so what a module's answer is never depends on which
     process finished first. The ``end`` line is always on a line of its own, whether or not the
-    output before it ended one (F35-T15)."""
+    output before it ended one (F35-T15).
+
+    Every checker runs its own tasks one at a time (``LEAN_NUM_THREADS=1``, F35-T16). Without
+    ``--fresh`` ``leanchecker`` replays every module its argument is a *prefix* of, as tasks
+    started together in the one process, so a module that has sub-modules brings its whole
+    subtree with it; each task imports the libraries again, and only the first can map their
+    oleans, the rest copy them. Erdős 964's main module, with 174 beneath it on Mathlib, was
+    killed at 14 GiB that way. One task at a time holds one environment at a time; the
+    sub-modules are replayed twice (once as themselves), which costs time and no memory."""
     q = shlex.quote
     width = max(1, jobs)
     lines = [
         "#!/bin/sh",
         "read -r NONCE",
+        "LEAN_NUM_THREADS=1; export LEAN_NUM_THREADS",
         "fail=0",
         f"finish() {{ {_peak_line(TREE_REPLAY_TAG, cgroup)}; }}",
         'T="$(mktemp -d)" || exit 1',
@@ -1401,6 +1413,7 @@ class LocalToolchain:
         )
         prefix = f"{TREE_REPLAY_TAG} {nonce} "
         replayed: list[tuple[str, bool, str]] = []
+        codes: list[int] = []
         current: int | None = None
         output: list[str] = []
         for line in proc.stdout.splitlines():
@@ -1414,10 +1427,11 @@ class LocalToolchain:
             elif fields[:2] == ["end", str(current)] and len(fields) == 3:
                 if current is not None and current < len(modules):
                     replayed.append((modules[current], fields[2] == "0", "\n".join(output)))
+                    codes.append(int(fields[2]) if fields[2].isdigit() else 1)
                 current = None
         peak, source = self._peak(_tagged(proc.stdout, TREE_REPLAY_TAG, nonce))
         ok = len(replayed) == len(modules) and all(done for _m, done, _o in replayed)
-        return TreeReplay(ok, tuple(replayed), peak, source)
+        return TreeReplay(ok, tuple(replayed), peak, source, tuple(codes))
 
     def declarations(
         self,

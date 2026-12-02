@@ -1,0 +1,81 @@
+F35-T16 — a module with sub-modules is replayed one environment at a time; a kill is a kill (Q35)
+branch f35-rehearsal, 2026-12-03 (UTC 2026-12-02 23:30 to 23:55)
+
+== what the first Mathlib run found
+import-rehearsal run 46985078676 on a0ceba1c, hosted runners (4 cpu, 16 GiB), image built in the
+runner from that commit, Lean 4.33.1, Mathlib 0df444a3, a clone of the live graph.
+  job lean-defaults      143836457170   options {}                         failure
+  job synth-depth-only   143836457103   options {maxSynthPendingDepth: 3}  failure
+  job source-options     143836456667   {relaxedAutoImplicit: false, maxSynthPendingDepth: 3}  failure
+All three failed at the same row with the same words; source-options ran on a slower runner
+(import-build 3043 s, intake 119 s, first render 325 s). The other two, row for row
+(seconds: lean-defaults / synth-depth-only):
+  pass  prepare the clone (12 schema versions published)               1 / 2
+  pass  fetch the sources at their pinned commits                      25 / 28
+  pass  with no grant the import is refused: import-unlicensed
+  pass  vendor the import (593 files, tree dc7e1b11…4354)
+  pass  intake import-proof, classified as an intake                   65 / 68   real admission of
+        the root in the sandbox on Mathlib (statement, hazards acknowledged, witness)
+  pass  merge the intake
+  pass  products after the intake                                      238 / 239  2,364 files
+  pass  the import pull request with no grant is refused: import-unlicensed
+  pass  the import pull request, classified in mode import
+  pass  merge the import
+  pass  products after the import                                      115 / 116
+  FAIL  import-build: build, replay, judge, index                      2201 / 2192
+          import-replay-failed: "the kernel replay rejected ErdosProblems.Erdos964", output "Killed"
+  pass  node eberhard-every-rational: a proposal, admitted             56 / 52   relation proof
+        (`resolves`) elaborated against the root in the sandbox
+  pass  merge node; products after the node                            122 / 122
+  n/a   the proofs; the drafted grouping (the import is not attested)
+What that says of the build: all 592 modules compiled in the sandbox under ALL THREE options maps,
+which answers Q31 (one map serves both sources; the record takes the main source's own) (a
+module that failed would have been named before any replay), and the 591 modules ahead of the main
+one in the order answered the replay; build, the copy in and out, and 591 replays took under 37
+minutes in all. What failed is the last module in the order, ErdosProblems.Erdos964, which has
+174 sub-modules.
+
+== why
+leanchecker 4.33.1 (src/lean/LeanChecker.lean, read from the pinned toolchain): without --fresh
+every module `m` with `target.isPrefixOf m` is a target, and each is started with IO.asTask before
+any is awaited. replayFromImports imports the module's whole import closure (Mathlib) per task.
+Q19 had named this and left the memory unmeasured. It is not the batch of four that killed it:
+one such process alone starts as many tasks as the runner has cores.
+Measured here on Lean core (a module `P` with six sub-modules, each `import Lean`; macOS,
+/usr/bin/time -l; 2026-12-03):
+  leanchecker P        default threads    max RSS 1300 MB   user 8.6 s
+  leanchecker P        LEAN_NUM_THREADS=1 max RSS  979 MB   user 2.3 s
+  leanchecker P.A      (one module)       max RSS  841 MB   user 0.4 s
+So the variable is read by the checker's runtime (the string is in libleanshared), and one task
+at a time keeps a prefix replay near a single module's memory. The Mathlib figure is CI's to give.
+
+== red first (the seam: TreeReplay.exit_codes, filled by replay_each and read by nothing)
+uv run --frozen pytest -q -m "not lean and not docker" gate/tests/test_import_build.py
+  2 failed, 49 passed
+  test_every_checker_holds_one_environment_at_a_time
+      ['threads=unset', …] != ['threads=1', …]
+  test_a_killed_replay_is_refused_as_a_kill_naming_the_cap_not_as_a_rejection
+      'killed' not in 'the kernel replay rejected Fix.Order'
+(test_a_checker_that_is_killed_is_told_apart_… pins the seam: exit codes (0, 137) for a checker
+that kills itself, (0, 1) for a rejection.)
+
+== built
+gate/opn_gate/toolchain.py    the replay plan exports LEAN_NUM_THREADS=1; TreeReplay.exit_codes
+gate/opn_gate/import_build.py a checker that exits 137 is refused as killed, naming the call's
+                              memory cap and saying the kernel said nothing (code unchanged:
+                              import-replay-failed, as a killed `lean` is import-build-failed);
+                              INFO lines with the elapsed time and peak after the build, the
+                              replay, the index and the axioms
+gate/tools/import_rehearsal.py logging configured once, to stderr with UTC times, so those lines
+                              reach the run's log (cli.main's own basicConfig bound the handler to
+                              the first command's captured stream)
+
+== verification, as run
+uv run --frozen pytest -q -m "not lean and not docker" gate/tests/test_import_build.py   51 passed
+uv run --frozen pytest -q -m lean gate/tests/test_import_build.py -k prefix_replay       1 passed in 8.20s
+  the real leanchecker without --fresh on Top, Top.A, Top.B: each asked by name, each answers, the
+  plan carries LEAN_NUM_THREADS=1
+
+== not shown
+- That 175 modules replayed one after another in one process stay under 14 GiB on Mathlib, and how
+  long that takes: round 2 of the rehearsal.

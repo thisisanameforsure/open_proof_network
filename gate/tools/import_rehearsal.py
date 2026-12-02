@@ -43,6 +43,7 @@ import http.server
 import importlib.util
 import io
 import json
+import logging
 import os
 import shutil
 import ssl
@@ -1415,6 +1416,16 @@ def main(argv: list[str] | None = None) -> int:
         help="a JSON object: the Lean options the import record names, in place of the plan's",
     )
     args = parser.parse_args(argv)
+    # Before any gate command configures logging: the gate's own lines (the import build's
+    # phase timings among them) go to this process's stderr with the time, and not into the
+    # buffer of whichever command happened to run first.
+    logging.basicConfig(
+        level=os.environ.get("OPN_LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        datefmt="%H:%M:%SZ",
+        stream=sys.stderr,
+    )
+    logging.Formatter.converter = time.gmtime
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     cache: CacheServer | None = None
