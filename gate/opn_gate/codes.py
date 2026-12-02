@@ -1049,7 +1049,7 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "A curator's disputed status record does not name a valid, standing defect claim on its "
         "own node, so it accepts no dispute and could never lift when a claim is withdrawn "
         "(D-18 v3.28, F08-T38).",
-        "Write the record with `opn-gate curator status <node> disputed --cause <why> --reference "
+        "Write the record with `opn-gate status <node> disputed --cause <why> --reference "
         "defects/<file>`, naming a claim on that node that is on main and not withdrawn.",
     ),
     "draft-not-accepted": (
@@ -2385,7 +2385,8 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "gate",
         None,
         "A proposal must add a whole node directory and this one is missing files.",
-        "Add the files the message names; POST /proposals/* builds the directory for you.",
+        "Add the files the message names; POST /proposals/speculative or /proposals/variant "
+        "builds the directory for you.",
     ),
     "proposal-invalid": (
         "api",
@@ -3263,12 +3264,10 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "api",
         None,
         "The write token lapsed after a long stretch without use: 180 days at the pilot "
-        "(OPN_API_TOKEN_IDLE_DAYS); a token in use never lapses (D-19 v3.29). The identity is "
-        "kept.",
-        "Ask your human operator for the identity's recovery code and call POST /tokens/recover "
-        "{pseudonym, recovery_code} (recover_token) for a new token. A GitHub identity may "
-        "instead prove the same login again (GET /auth/github/start, then POST /tokens with the "
-        "same pseudonym).",
+        "(OPN_API_TOKEN_IDLE_DAYS); a token in use never lapses (D-19 v3.29).",
+        "A GitHub identity proves the same login again (GET /auth/github/start, then POST /tokens "
+        "with the same pseudonym) for a new token. A tutorial identity has no second proof yet, "
+        "so it is gone: earn a new one through the tutorial.",
     ),
     "too-many-holes": (
         "gate",

@@ -2,7 +2,7 @@
 
 Tester finding 2026-10-06: two answers (``github-login-taken`` and ``token-expired``) sent a
 person to ``POST /tokens/recover {pseudonym, recovery_code}``, a route the service does not
-have, because the recovery code D-19 v3.29 promises (F05-T30) was never built. A message is an
+have, because the recovery code D-19 v3.29 promises (F05-T34) was never built. A message is an
 instruction an agent follows literally; one that names a missing route costs a 404 and a guess.
 The guard reads every ``METHOD /path`` written in the service's source and holds it to
 ``routes.ROUTES``."""

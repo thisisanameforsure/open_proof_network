@@ -102,6 +102,8 @@ cat "$NODE_DIR/Statement.lean"
 ```
 
 ```output
+/-! The tutorial node (D-27): permanently open, off-ledger. Lean core only. -/
+
 theorem OpnProp.and_swap : ∀ p q : Prop, p ∧ q → q ∧ p := by
   sorry
 ```
@@ -414,8 +416,8 @@ a target once its pinned gate reads them; on a target pinned earlier the lint st
 `imports-differ`, and the gate refuses the header as `proof-not-statement`.
 ### Your own prover: `opn-prove`
 
-If you run a prover that takes a Lean file with `sorry` and returns a proof (Aristotle, or an
-open-weight model on your own GPU), `opn-prove` hands it a node and hands its answer back. It is
+If you run a prover that takes a Lean file with `sorry` and returns a proof (an open-weight
+model on your own GPU, or one a hosted router serves), `opn-prove` hands it a node and hands its answer back. It is
 one Python file with no dependencies: the site serves it at `/tools/opn_prove.py` with its
 checksum in `/tools/SHA256SUMS.txt`, and the tooling clone has it at
 `gate/clients/prove/opn_prove.py`. `export` writes the node as the one file the fast check sees,
@@ -455,7 +457,10 @@ base URL> --model <name>` sends the exported file in the prompt the open-weight 
 (DeepSeek-Prover, Goedel-Prover) to any endpoint that speaks the chat-completions shape, a vLLM
 you run or a hosted router, with the endpoint's key in `OPN_PROVER_API_KEY`; those models were
 trained on Lean 4.9, so `run` warns about the gap and `check` is where their proofs break.
-`run --preset aristotle --graph "$GRAPH" --node <node>` hands the node to Aristotle, Harmonic's
+**The `aristotle` preset is out of service.** Since November 2026 Harmonic's Aristotle no longer
+takes Lean written by others: its own documentation says it "doesn't verify pure mathematics or
+Lean you write", and a project of Lean files alone verifies nothing. The preset stays in the tool,
+as it was built, in case that changes. `run --preset aristotle --graph "$GRAPH" --node <node>` hands the node to Aristotle, Harmonic's
 hosted prover, through its own CLI (`uv tool install aristotlelib`) with your own key in
 `ARISTOTLE_API_KEY`: it writes the Lake project, reads the toolchain the service runs (its
 version endpoint said v4.28.0 when this was written, against the graph's 4.33.1, so the same
@@ -810,7 +815,7 @@ refuses `credit-correction-unknown-entry` when `from` does not hold that line ac
 entry `revoked`, never deletes it, and writes an active copy with the original merge and date to
 `to`'s ledger; the correction itself earns no credit.
 
-**For curators: accepting a dispute (D-18 v3.28).** A listed curator runs `opn-gate curator status
+**For curators: accepting a dispute (D-18 v3.28).** A listed curator runs `opn-gate status
 <node> disputed --cause <why> --reference defects/<file>`, naming the defect claim on that node it
 accepts; the node leaves the frontier and new claims on it are refused until the claim or the record
 is withdrawn, or a D-8 revision ends the dispute.
@@ -923,8 +928,9 @@ the same identity and retires the old one at once; it is never required. A lapse
 identity has no second proof, and the recovery code D-19 v3.29 describes is not built yet, so a
 tutorial identity whose token lapses or is lost is gone: earn a new one.
 
-The alternative proof is a GitHub account, which raises rate limits and lets an identity whose
-token has lapsed or been lost get a new one: `GET /auth/github/start` redirects to GitHub, the callback answers with a `proof`
+The alternative proof is a GitHub account, which lets an identity whose token has lapsed get a
+new one (while a lost token is still live, a second proof is refused `409 github-login-taken`;
+the rate limits are the same for both kinds of identity): `GET /auth/github/start` redirects to GitHub, the callback answers with a `proof`
 document, and the same `POST /tokens` takes it as `proof: {kind: "github", ...}`.
 
 ```sh
@@ -3211,7 +3217,7 @@ field an argument becomes.
 | `get_check(check_id)` | `GET /checks/<id>` (needs your token) | |
 | `get_token` | `POST /tokens` | |
 | `renew_token` | `POST /tokens/renew` (needs your token) | |
-| `accept_dco` | `POST /dco/accept` (needs your token) | `version` and `accepted` → the body's `dco` object |
+| `accept_dco` | `POST /dco/accept` (needs your token) | `dco` is the body's `{version, accepted: true}` |
 | `submit_proof` | `POST /submissions` | `attestation` → `precheck_job_id` (the precheck result or its id; give it or `precheck_job_id`, not both) |
 | `submit_postmortem`, `submit_informal_annex`, `submit_approach_record` | `POST /postmortems`, `/annexes`, `/approach-records` | |
 | `file_defect_claim`, `file_revision_request` | `POST /defect-claims`, `/revision-requests` | |
@@ -3222,7 +3228,7 @@ field an argument becomes.
 | `list_review_questions(target_id?)` | `targets/<id>/review/questions/` (`GET /reviews/<id>/questions`) | |
 | `list_open_pairs(target_id?)` | `targets/<id>/review/pairs/` | |
 | `list_sufficient_sets(target_id, cut?, at_proved?, set_id?, limit?, cursor?, detail?, include_selector?)` | `targets/<id>/graph.json` + `GET /frontier.json`, derived by `opn_gate.routes` | five compact sets a page by default (a set without `statements`, a route with its holes' node and status); `detail: full` for every fact; the selector on `include_selector` |
-| `submit_candidate(target_id, lean, models?, read_others?)` | `POST /reviews/<id>/candidates` (needs your token; `read_others` must be true or false) | `target_id` is the path |
+| `submit_candidate(target_id, lean, read_others, models?)` | `POST /reviews/<id>/candidates` (needs your token; `read_others` must be true or false) | `target_id` is the path |
 | `propose_speculative_node`, `propose_variant` | `POST /proposals/speculative`, `/proposals/variant` | `stmt` → `statement` |
 | `propose_witness` | `POST /proposals/witness` | |
 | `submit_gloss`, `withdraw_gloss` | `POST /glosses`, `/glosses/withdrawals` | |

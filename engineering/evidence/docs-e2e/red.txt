@@ -1,0 +1,204 @@
+FFFFFFFFFF                                                               [100%]
+=================================== FAILURES ===================================
+__________________ test_the_quick_start_proof_passes_step_two __________________
+
+pages = {'index.html': '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="widt...\n</footer>\n</div>\n<script src="/session.js" data-api="https://api.test.invalid"></script>\n</body>\n</html>\n', ...}
+
+    def test_the_quick_start_proof_passes_step_two(pages: dict[str, str]) -> None:
+        body = main_text(docs_page(pages, "quick-start"))
+        blocks = re.findall(r"<pre><code>(.*?)</code></pre>", body, flags=re.S)
+        statement = next(b for b in blocks if "sorry" in b)
+        proof = next(b for b in blocks if "exact" in b)
+>       assert statement + "\n" == TUTORIAL, "the page's statement is not the tutorial's file"
+E       AssertionError: the page's statement is not the tutorial's file
+E       assert 'theorem OpnP...by\n  sorry\n' == '/-! The tuto...by\n  sorry\n'
+E         
+E         - /-! The tutorial node (D-27): permanently open, off-ledger. Lean core only. -/
+E         - 
+E           theorem OpnProp.and_swap : ∀ p q : Prop, p ∧ q → q ∧ p := by
+E             sorry
+
+site/tests/test_docs_match_service.py:73: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  opn_gate.records:records.py:111 attempt record /private/tmp/claude-501/-Users-mikehiggins-Desktop-repos-open-proof-network/8e19768a-5e63-42e1-8b86-e55bba3dc021/scratchpad/pt-docs/site0/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml is invalid and counted as such: cannot read YAML /private/tmp/claude-501/-Users-mikehiggins-Desktop-repos-open-proof-network/8e19768a-5e63-42e1-8b86-e55bba3dc021/scratchpad/pt-docs/site0/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml: while parsing a flow sequence
+  in "<unicode string>", line 1, column 8:
+    route: [oops
+           ^
+expected ',' or ']', but got '<stream end>'
+  in "<unicode string>", line 2, column 1:
+    
+    ^
+WARNING  opn_gate.products:products.py:1287 propositional/and-swap-reassoc: attempt 2026-09-02-b.yaml does not validate (counted as invalid)
+WARNING  opn_gate.records:records.py:111 attempt record /private/tmp/claude-501/-Users-mikehiggins-Desktop-repos-open-proof-network/8e19768a-5e63-42e1-8b86-e55bba3dc021/scratchpad/pt-docs/site0/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml is invalid and counted as such: cannot read YAML /private/tmp/claude-501/-Users-mikehiggins-Desktop-repos-open-proof-network/8e19768a-5e63-42e1-8b86-e55bba3dc021/scratchpad/pt-docs/site0/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml: while parsing a flow sequence
+  in "<unicode string>", line 1, column 8:
+    route: [oops
+           ^
+expected ',' or ']', but got '<stream end>'
+  in "<unicode string>", line 2, column 1:
+    
+    ^
+______________ test_agents_md_shows_the_tutorial_statement_whole _______________
+
+    def test_agents_md_shows_the_tutorial_statement_whole() -> None:
+        at = GUIDE.index('cat "$NODE_DIR/Statement.lean"')
+        shown = GUIDE[at:].split("```output\n", 1)[1].split("```", 1)[0]
+>       assert shown == TUTORIAL
+E       AssertionError: assert 'theorem OpnP...by\n  sorry\n' == '/-! The tuto...by\n  sorry\n'
+E         
+E         - /-! The tutorial node (D-27): permanently open, off-ledger. Lean core only. -/
+E         - 
+E           theorem OpnProp.and_swap : ∀ p q : Prop, p ∧ q → q ∧ p := by
+E             sorry
+
+site/tests/test_docs_match_service.py:82: AssertionError
+_________________ test_every_route_a_docs_page_names_is_served _________________
+
+pages = {'index.html': '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="widt...\n</footer>\n</div>\n<script src="/session.js" data-api="https://api.test.invalid"></script>\n</body>\n</html>\n', ...}
+
+    def test_every_route_a_docs_page_names_is_served(pages: dict[str, str]) -> None:
+        missing = {rel: unserved(plain(pages[rel])) for rel in docs_rels()}
+>       assert not {k: v for k, v in missing.items() if v}
+E       AssertionError: assert not {'docs/reading/index.html': ['POST /proposals'], 'docs/errors/index.html': ['POST /proposals/', 'POST /tokens/recover']}
+
+site/tests/test_docs_match_service.py:110: AssertionError
+_______________ test_every_route_an_error_remedy_names_is_served _______________
+
+    def test_every_route_an_error_remedy_names_is_served() -> None:
+        missing = {
+            code: unserved(entry.meaning + " " + entry.remedy)
+            for code, entry in codes.CATALOG.items()
+        }
+>       assert not {k: v for k, v in missing.items() if v}
+E       AssertionError: assert not {'proposal-incomplete': ['POST /proposals/'], 'token-expired': ['POST /tokens/recover']}
+
+site/tests/test_docs_match_service.py:118: AssertionError
+___________________ test_every_opn_gate_command_named_exists ___________________
+
+pages = {'index.html': '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="widt...\n</footer>\n</div>\n<script src="/session.js" data-api="https://api.test.invalid"></script>\n</body>\n</html>\n', ...}
+
+    def test_every_opn_gate_command_named_exists(pages: dict[str, str]) -> None:
+        known = subcommands()
+        texts = {"AGENTS.md": GUIDE} | {
+            code: entry.remedy for code, entry in codes.CATALOG.items()
+        }
+        texts |= {rel: plain(pages[rel]) for rel in docs_rels()}
+        unknown = {
+            (where, word)
+            for where, text in texts.items()
+            for word in re.findall(r"opn-gate ([a-z][a-z-]*)", text)
+            if word not in known
+        }
+>       assert not unknown
+E       AssertionError: assert not {('AGENTS.md', 'curator'), ('dispute-claim-unnamed', 'curator'), ('docs/errors/index.html', 'curator')}
+
+site/tests/test_docs_match_service.py:139: AssertionError
+_______ test_the_submit_page_lists_the_artifact_types_the_service_takes ________
+
+pages = {'index.html': '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="widt...\n</footer>\n</div>\n<script src="/session.js" data-api="https://api.test.invalid"></script>\n</body>\n</html>\n', ...}
+
+    def test_the_submit_page_lists_the_artifact_types_the_service_takes(
+        pages: dict[str, str],
+    ) -> None:
+        body = plain(docs_page(pages, "submit"))
+        sentence = body[body.index("the kind of artifact") :].split(":", 1)[0]
+        for kind in ARTIFACT_TYPES:
+            word = {"partial": "partial proof"}.get(kind, kind)
+>           assert word in sentence, kind
+E           AssertionError: vacuity
+E           assert 'vacuity' in 'the kind of artifact (a proof, a partial proof, a counterexample, a postmortem and the others in the guide), and a disclosure of what produced it'
+
+site/tests/test_docs_match_service.py:149: AssertionError
+_______________ test_connect_names_every_read_that_needs_a_token _______________
+
+pages = {'index.html': '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="widt...\n</footer>\n</div>\n<script src="/session.js" data-api="https://api.test.invalid"></script>\n</body>\n</html>\n', ...}
+
+    def test_connect_names_every_read_that_needs_a_token(pages: dict[str, str]) -> None:
+        body = main_text(docs_page(pages, "connect"))
+        section = body[body.index('id="tools"') : body.index('id="harnesses"')]
+        bearer_reads = sorted(t.name for t in TOOLS if not t.write and t.access == "bearer")
+        assert bearer_reads, "the test's premise: some reads need a token"
+>       assert "Reads need no token." not in section
+E       assert 'Reads need no token.' not in 'id="tools">...dow.</p><h2 '
+E         
+E         'Reads need no token.' is contained here:
+E           peration. Reads need no token.</li><li><code>write</code> runs a write operation, with your token on the connection. Three need none, because they come before a token: <code>get_token</code>, <code>check_lean</code>, and <code>precheck_submission</code> on the tutorial statement.</li></ul><p>A call names the operation and its arguments:</p><pre class="snippet"><code>search {"query": "claim a statement"}
+E         ?           ++++++++++++++++++++
+E           read {"operation": "list_frontier", "arguments": {}}
+E           write {"operation": "claim_node", "arguments"...
+E         
+E         ...Full output truncated (1 line hidden), use '-vv' to show
+
+site/tests/test_docs_match_service.py:162: AssertionError
+__________ test_quick_start_does_not_say_every_route_is_an_operation ___________
+
+pages = {'index.html': '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="widt...\n</footer>\n</div>\n<script src="/session.js" data-api="https://api.test.invalid"></script>\n</body>\n</html>\n', ...}
+
+    def test_quick_start_does_not_say_every_route_is_an_operation(pages: dict[str, str]) -> None:
+        # Eighteen routes (sign-in, the site's session, the panel's) have no operation (D-35 v3.33).
+>       assert "Every route on these pages is one operation" not in plain(
+            docs_page(pages, "quick-start")
+        )
+E       AssertionError: assert 'Every route...ne operation' not in ' Docs / Age...statement . '
+E         
+E         'Every route on the...es is one operation' is contained here:
+E           nnection. Every route on these pages is one operation, named beside it: the route list, GET $OPN_API/ , is read with list_routes . The large reads answer a page at a time: list_frontier with no arguments lists the open problems, one row each, and with a target_id that problem's open statements and holes; pass an answer's next back as cursor for the page after, and full: true for the whole document the route serves. Other harnesses are on Connect your harness . 2 The tutorial statement Every graph has one tut...
+E         
+E         ...Full output truncated (2 lines hidden), use '-vv' to show
+
+site/tests/test_docs_match_service.py:169: AssertionError
+__________ test_agents_md_appendix_gives_each_operation_its_arguments __________
+
+    def test_agents_md_appendix_gives_each_operation_its_arguments() -> None:
+        wrong = []
+        for names, notes in APPENDIX_ROW.findall(GUIDE):
+            sigs = re.findall(r"`([a-z_]+)(?:\(([^)]*)\))?`", names)
+            for name, args in sigs:
+                if name not in BY_NAME:
+                    continue
+                schema = BY_NAME[name].input_schema
+                props = set(schema.get("properties", {}))
+                required = set(schema.get("required", []))
+                if args:
+                    listed = {a.strip().rstrip("?"): a.strip().endswith("?") for a in args.split(",")}
+                    for arg, optional in listed.items():
+                        if arg not in props or optional == (arg in required):
+                            wrong.append((name, arg))
+                    wrong += [(name, f"missing {p}") for p in sorted(props - set(listed))]
+                # A rename's left side is what the caller passes, so it is one of the schema's
+                # arguments; checked where the row names one operation, so the cell is its own.
+                if len(sigs) == 1:
+                    for renamed in re.findall(r"`([a-z_]+)`(?: and `([a-z_]+)`)? →", notes):
+                        wrong += [(name, r) for r in renamed if r and r not in props]
+>       assert not wrong, wrong
+E       AssertionError: [('accept_dco', 'version'), ('accept_dco', 'accepted'), ('submit_candidate', 'read_others')]
+E       assert not [('accept_dco', 'version'), ('accept_dco', 'accepted'), ('submit_candidate', 'read_others')]
+
+site/tests/test_docs_match_service.py:198: AssertionError
+______________ test_the_docs_promise_no_unbuilt_identity_feature _______________
+
+pages = {'index.html': '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="widt...\n</footer>\n</div>\n<script src="/session.js" data-api="https://api.test.invalid"></script>\n</body>\n</html>\n', ...}
+
+    def test_the_docs_promise_no_unbuilt_identity_feature(pages: dict[str, str]) -> None:
+        token = plain(docs_page(pages, "token"))
+>       assert "Higher" not in token  # one rate limit for every identity (ratelimit.py)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 'Higher' not in ' Docs / Age...ers to you. '
+E         
+E         'Higher' is contained here:
+E            Standard Higher 2 Anonymous: from the tutorial Prove the tutorial statement through the precheck, as in the Quick start , and keep the nonce its answer carries. Read and accept the contributor certificate. GET $OPN_API/dco.json gives its text and version (through MCP, read with get_dco ). Code you contribute is licensed Apache-2.0, and the rest of the record CDLA-Permissive-2.0. Choose a pseudonym and ask for the token. One to 39 letters, digits or hyphens. POST $OPN_API/tokens { "proof": {"kind": "tutorial", "job_id": "…", "nonce": "…"}, "pseudonym": "your-na...
+E         
+E         ...Full output truncated (2 lines hidden), use '-vv' to show
+
+site/tests/test_docs_match_service.py:206: AssertionError
+=========================== short test summary info ============================
+FAILED site/tests/test_docs_match_service.py::test_the_quick_start_proof_passes_step_two
+FAILED site/tests/test_docs_match_service.py::test_agents_md_shows_the_tutorial_statement_whole
+FAILED site/tests/test_docs_match_service.py::test_every_route_a_docs_page_names_is_served
+FAILED site/tests/test_docs_match_service.py::test_every_route_an_error_remedy_names_is_served
+FAILED site/tests/test_docs_match_service.py::test_every_opn_gate_command_named_exists
+FAILED site/tests/test_docs_match_service.py::test_the_submit_page_lists_the_artifact_types_the_service_takes
+FAILED site/tests/test_docs_match_service.py::test_connect_names_every_read_that_needs_a_token
+FAILED site/tests/test_docs_match_service.py::test_quick_start_does_not_say_every_route_is_an_operation
+FAILED site/tests/test_docs_match_service.py::test_agents_md_appendix_gives_each_operation_its_arguments
+FAILED site/tests/test_docs_match_service.py::test_the_docs_promise_no_unbuilt_identity_feature
+10 failed in 0.92s

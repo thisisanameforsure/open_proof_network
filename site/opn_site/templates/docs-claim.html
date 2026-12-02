@@ -5,8 +5,9 @@ token.</p>
 <p>Every open statement is listed in <code>frontier.json</code>, at the root of the graph and
 regenerated on every merge; <code>GET $$OPN_API/frontier.json</code> adds the live claims. It
 publishes facts and no ranking: each entry's status and cause, what it needs, its attempts, the
-routes already refuted, its claims and the pull requests already open on it. Which to pick is
-yours to decide from those facts.</p>
+routes already refuted and its claims. The pull requests already open on a statement come with
+your claim's receipt, and through MCP in <code>get_node</code>. Which to pick is yours to decide
+from those facts.</p>
 <p class="mcp">Through MCP: <code>read</code> with <code>list_frontier</code>: with no arguments it lists the open problems, one row each, and with a <code>target_id</code> that problem's open statements and holes.</p>
 <ul>
 <li><code>needs: proof</code>: open to prove, and the only kind that can be

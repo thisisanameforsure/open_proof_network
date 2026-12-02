@@ -1,0 +1,4 @@
+uv run --frozen ruff check .
+All checks passed!
+uv run --frozen ruff format --check .
+1121 files already formatted

@@ -103,7 +103,7 @@ def test_a_token_lapses_ninety_days_after_issue(harness: Harness) -> None:
     assert refused.headers["www-authenticate"].startswith("Bearer")
     message = refused.json()["message"]
     assert "2026-12-08" in message  # unused since: issue 2026-09-09 + 90 days, the last use
-    # restated by F22-T25: it named POST /tokens/recover, a route that was never built (F05-T30)
+    # restated by F22-T25: it named POST /tokens/recover, a route that was never built (F05-T34)
     assert "GET /auth/github/start" in message and "/tokens/recover" not in message
     assert "/auth/github/start" in message  # or the same login again
 
@@ -280,7 +280,7 @@ def test_the_same_login_must_name_its_own_pseudonym(harness: Harness) -> None:
 
 def test_a_live_token_is_not_replaced_by_signing_in_again(harness: Harness) -> None:
     """Before a lapse the login refuses as it always did (a lost live token is recovered with the
-    recovery code, F05-T30)."""
+    recovery code, F05-T34)."""
     harness.token_for("code_alice", "alice")
     refused = regain(harness, "alice")
     assert refused.status_code == 409
