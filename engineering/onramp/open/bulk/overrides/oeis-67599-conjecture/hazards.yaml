@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 2 ≤ n
+  justification: '''2 ≤ n'' restricts Adams-Watters''s ''Is there any solution to a(n) = n?'' to integers with a prime factorization: n = 0 (a 0 = 0) and n = 1 (empty factorization) are degenerate fixed points of the encoding, not solutions the question asks about, so excluding them (inclusive at 2) is what the source means.'

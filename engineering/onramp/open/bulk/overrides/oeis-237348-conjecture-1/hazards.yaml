@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: Nat.nth Nat.Prime (m - 1) - 1
+  justification: 'Nat.nth Nat.Prime (m - 1) is the prime p_m ≥ 2, so subtracting 1 is exact and Nat.nth Nat.Prime (p_m - 1) is the 1-indexed p_{p_m} of the docstring.'
+- checker: nat-sub
+  location: k - 1
+  justification: 'k - 1 cannot truncate: the statement requires 0 < k, so Nat.nth Nat.Prime (k - 1) is the 1-indexed k-th prime p_k of the docstring.'
+- checker: nat-sub
+  location: m - 1
+  justification: 'm - 1 cannot truncate: the statement requires 0 < m, so Nat.nth Nat.Prime (m - 1) is the 1-indexed m-th prime p_m of the docstring.'
+- checker: off-by-one-range
+  location: 1 ≤ d
+  justification: '''1 ≤ d'' is the docstring''s range ''For each $d = 1, 2, 3, \dots$'' (inclusive).'

@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 15 < n
+  justification: '''15 < n'' is the OEIS conjecture''s own range: the docstring quotes Sloane, ''$a(n) > 0$ for $n > 15$'' (exclusive).'

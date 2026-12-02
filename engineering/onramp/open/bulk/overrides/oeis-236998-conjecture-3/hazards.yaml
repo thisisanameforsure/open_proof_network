@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the statement requires k < n; it is the source''s $\phi(n-k)$.'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the source''s own range: the docstring reads ''If $n > 1$ is not among $4, 7, 60, 199, 267$, then $k\phi(n-k)$ is a square for some $0 < k < n$''.'

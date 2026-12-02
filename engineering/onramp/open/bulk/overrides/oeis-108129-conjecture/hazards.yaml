@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: 'a is indexed from n = 1 (k = 2n - 1 = 1, with a(0) set to 0 in the def); ''1 ≤ n'' starts at the sequence''s first index so the conjecture ''the first n such that a(n) = -1 is 254602'' covers every earlier index.'
+- checker: off-by-one-range
+  location: n < 254602
+  justification: '''n < 254602'' (exclusive) is exactly ''first n with a(n) = -1 is 254602'': every index strictly before 254602 is not -1, and the first conjunct asserts a 254602 = -1.'

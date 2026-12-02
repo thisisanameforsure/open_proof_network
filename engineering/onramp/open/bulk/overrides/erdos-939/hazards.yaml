@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: r ≥ 4
+  justification: '''r ≥ 4'' is the problem''s own range: the docstring opens ''If $r≥4$ then can the sum of $r-2$ coprime $r$-powerful numbers ever be itself $r$-powerful?'' (inclusive).'

@@ -1,0 +1,3 @@
+- checker: junk-value
+  location: Real.log (Real.log ↑n)
+  justification: 'Real.log (Real.log n) is junk only while log n ≤ 1, i.e. n ≤ 2; the claim is an =O[atTop] bound, which constrains n only eventually, where log log n > 0, matching the docstring ''Conjecture: a(n) = O(log(n) log(log(n)))''.'

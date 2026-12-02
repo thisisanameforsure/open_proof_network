@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 ≤ k
+  justification: '''1 ≤ k'' is the source''s own range: the registry docstring asks ''Is it true that, for every fixed k ≥ 1, ∏_{n ≤ m < n+k} B_2(m) ≪ n^{2+ε}''; k is the length of the block Ico n (n+k), so k ≥ 1 (non-empty block) is inclusive as intended.'

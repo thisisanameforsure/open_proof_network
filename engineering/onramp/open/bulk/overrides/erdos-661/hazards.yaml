@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: ↑n / √(Real.log ↑n)
+  justification: 'the divisor √(log n) vanishes only at n = 0, 1 (log 1 = 0); the claim is =o[atTop], which only reads n ≥ 2, where log n > 0 and the divisor is positive.'
+- checker: junk-value
+  location: √(Real.log ↑n)
+  justification: 'log n ≥ 0 for every natural n (Real.log 0 = 0), so the sqrt never sees a negative argument; and =o[atTop] only reads large n, where log n > 0.'

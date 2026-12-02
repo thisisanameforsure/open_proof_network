@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: p ^ (k + 1) - 1
+  justification: 'p ^ (k + 1) - 1 cannot truncate: p is prime, so p^(k+1) ≥ 2; and since p is odd, p^(k+1) - 1 is even, so the / 2 in the source''s $(p^{k+1}-1)/2$ is exact.'
+- checker: nat-sub
+  location: p ^ k - 1
+  justification: 'p ^ k - 1 cannot truncate: p is prime, so p^k ≥ 1; since p is odd, p^k - 1 is even, so the / 2 in the source''s $(p^k-1)/2$ is exact.'
+- checker: off-by-one-range
+  location: 2 ≤ k
+  justification: '''2 ≤ k'' is the source''s own range: the docstring reads ''For each $k \ge 2$, if $p$ is an odd prime then ...''.'

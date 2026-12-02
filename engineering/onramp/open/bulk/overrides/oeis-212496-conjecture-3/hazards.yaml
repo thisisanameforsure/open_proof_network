@@ -1,0 +1,6 @@
+- checker: junk-value
+  location: Real.log (Real.log ↑n)
+  justification: 'n > 5892 (hypothesis hn) gives log n > 8 > 1, so log log n is the genuine positive logarithm; the junk region (n ≤ 2) is excluded.'
+- checker: off-by-one-range
+  location: 5892 < n
+  justification: '''5892 < n'' is verbatim from the source docstring: ''He also guessed that a(n) < √n log(log(n)) for n > 5892'' (Zhi-Wei Sun, strict, as written).'

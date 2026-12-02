@@ -1,0 +1,15 @@
+- checker: nat-sub
+  location: ((k + 1) * n).primeCounting - (k * n).primeCounting
+  justification: 'π((k+1)n) − π(kn) cannot truncate: primeCounting is monotone and (k+1)n ≥ kn. It counts (kn, (k+1)n], and the source''s open interval agrees because the right endpoint (k+1)n has a factor n > 4 and k+1 ≥ 2, so it is never prime.'
+- checker: nat-sub
+  location: ((k + 2) * n).primeCounting - ((k + 1) * n).primeCounting
+  justification: 'π((k+2)n) − π((k+1)n) cannot truncate: primeCounting is monotone and (k+2)n ≥ (k+1)n; the endpoint (k+2)n is composite (n > 4, k+2 ≥ 3), so half-open and open intervals count the same primes.'
+- checker: nat-sub
+  location: ((k + 3) * n).primeCounting - ((k + 2) * n).primeCounting
+  justification: 'π((k+3)n) − π((k+2)n) cannot truncate: primeCounting is monotone and (k+3)n ≥ (k+2)n; the endpoint (k+3)n is composite (n > 4, k+3 ≥ 4), so half-open and open intervals count the same primes.'
+- checker: nat-sub
+  location: n - 1
+  justification: 'n - 1 is the shift from the source''s 1-indexed p_n to Mathlib''s 0-indexed Nat.nth Nat.Prime; the hypothesis 4 < n makes it exact.'
+- checker: off-by-one-range
+  location: 4 < n
+  justification: '4 < n is exclusive as the source says: ''Conjecture (ii): For any integer n > 4, there is a positive integer k < p_n such that ...''.'

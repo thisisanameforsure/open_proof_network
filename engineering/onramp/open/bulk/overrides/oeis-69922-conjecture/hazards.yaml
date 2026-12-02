@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 ≤ OeisA69922.a n
+  justification: '''1 ≤ a n'' is ''at least one prime'' (inclusive): the docstring asks ''is there at least one prime p such that n^n ≤ p ≤ n^n + n^2?'', and a counts those primes.'

@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: n - 1
+  justification: 'cannot truncate: n > 3 (hypothesis); n - 1 converts the source''s 1-indexed prime(n) to Nat.nth''s 0-indexing.'
+- checker: nat-sub
+  location: p - 1
+  justification: 'cannot truncate: p is prime (≥ 2); p - 1 converts the source''s 1-indexed prime(p) to Nat.nth''s 0-indexing.'
+- checker: off-by-one-range
+  location: 3 < n
+  justification: '''3 < n'' is the source''s own range (exclusive): ''For n > 3, there is a prime p < n with prime(p) + prime(n) + 1 prime''.'

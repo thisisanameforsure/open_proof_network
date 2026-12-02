@@ -1,0 +1,3 @@
+- checker: nat-sub
+  location: 2 ^ k - 1
+  justification: '2 ^ k - 1 cannot truncate: 2^k ≥ 1 for every natural k, so it is the true value; k = 0 gives index 0 (C_0 = 1), which the source includes (''the only k which yield a(2^k − 1) = 1 are k = 0, 1 and 5'').'

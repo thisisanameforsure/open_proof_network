@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: OeisA103151.a n ≥ 1
+  justification: '''a n ≥ 1'' is the conjecture''s own bound: the docstring says ''all items for n ≥ 4 are greater than or equal to 1'', i.e. 2n+1 has at least one decomposition 2p+q (inclusive).'
+- checker: off-by-one-range
+  location: n ≥ 4
+  justification: '''n ≥ 4'' is the docstring''s range ''for n ≥ 4''; it is right as inclusive, since 9 = 2·3 + 3 gives a(4) = 1 while 7 = 2p+q has no odd-prime solution, so a(3) = 0.'

@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the docstring''s ''Conjecture: a(n) > 0 for all n > 1'' (exclusive); a(1) = 0 since the range s ∈ {1, …, n-1} is empty.'

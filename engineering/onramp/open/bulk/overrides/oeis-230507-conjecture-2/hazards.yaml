@@ -1,0 +1,15 @@
+- checker: nat-sub
+  location: 2 * x ^ 4 - 1
+  justification: '2x^4 - 1 cannot truncate: the statement requires 0 < x, so 2x^4 ≥ 2 and 2x^4 - 1 ≥ 1 is exact, as in the source''s ''2x^4 - 1 ... prime''.'
+- checker: nat-sub
+  location: 2 * y ^ 4 - 1
+  justification: '2y^4 - 1 cannot truncate: the statement requires 0 < y, so 2y^4 ≥ 2 and the subtraction is exact.'
+- checker: nat-sub
+  location: 2 * z - 1
+  justification: '2z - 1 cannot truncate: the statement requires 0 < z, so 2z ≥ 2 and 2z - 1 ≥ 1 is exact, as in the source''s ''2z - 1 ... prime''.'
+- checker: nat-sub
+  location: 2 * z ^ 4 - 1
+  justification: '2z^4 - 1 cannot truncate: the statement requires 0 < z, so 2z^4 ≥ 2 and the subtraction is exact.'
+- checker: off-by-one-range
+  location: n > 8
+  justification: '''n > 8'' is verbatim from the source docstring: ''Conjecture (ii): Any integer n > 8 can be written as x + y + z (x, y, z > 0) with ... all prime.'''

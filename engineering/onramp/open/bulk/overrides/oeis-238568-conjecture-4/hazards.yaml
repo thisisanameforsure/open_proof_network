@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: '(n ^ 2).primeCounting - (k * n).primeCounting'
+  justification: 'π(n²) - π(kn) cannot truncate: the witness has k < n, so k·n < n² and π is monotone, giving π(kn) ≤ π(n²); this is the source''s π(n²) - π(kn).'
+- checker: off-by-one-range
+  location: 2 < n
+  justification: '''2 < n'' is the docstring''s ''If n > 2'' (exclusive).'

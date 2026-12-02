@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: 111 ≤ n
+  justification: '''111 ≤ n'' is inclusive as the source lists it: ''a(n) = 1 only for n = 6, 23, 24, 111, 112, …, 120'' starts the run at 111.'
+- checker: off-by-one-range
+  location: n ≤ 120
+  justification: '''n ≤ 120'' is inclusive as the source lists it: the run ''111, 112, …, 120'' ends at 120.'

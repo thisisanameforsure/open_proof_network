@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 5 < R
+  justification: '''5 < R'' is the OEIS conjecture''s own range: the docstring reads ''Every record of differences ... more than 5 is the greater of twin primes'' (exclusive).'

@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: n ^ 2 - n
+  justification: 'n² - n cannot truncate: n² ≥ n for every natural n, and here n > 1828.'
+- checker: nat-sub
+  location: n ^ 2 - n - p
+  justification: 'cannot truncate: p < n and n > 1828, so n² - n - p > n² - 2n > 0, matching the docstring''s n² - n - p.'
+- checker: off-by-one-range
+  location: 1828 < n
+  justification: 'verbatim from the docstring: ''Conjecture: For n > 1828, there is a prime p < n such that both n² - n - p and n² + n + p are prime''.'

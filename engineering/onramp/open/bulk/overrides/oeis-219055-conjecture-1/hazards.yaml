@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: 15727 < n
+  justification: '''15727 < n'' (odd n) is exclusive as the source states: ''a(n) > 0 for all even n > 8012 and odd n > 15727''.'
+- checker: off-by-one-range
+  location: 8012 < n
+  justification: '''8012 < n'' (even n) is exclusive as the source states: ''a(n) > 0 for all even n > 8012 and odd n > 15727''.'

@@ -1,0 +1,15 @@
+- checker: nat-sub
+  location: Nat.nth Nat.Prime (m - 1) - m
+  justification: 'Nat.nth Nat.Prime (m - 1) is prime(m), the m-th prime (1-indexed), and prime(m) > m for every m ≥ 1 (prime(1) = 2 and primes grow by at least 1), so prime(m) - m ≥ 1 is exact, as in the source''s ''prime(m) - m ... prime''.'
+- checker: nat-sub
+  location: m - 1
+  justification: 'm - 1 cannot truncate: m = k + prime(n - k) with 0 < k, so m ≥ 1 + 2 = 3 and m - 1 is exact (it is also the 1-indexed-to-0-indexed shift for Nat.nth).'
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the statement requires k < n, so n - k ≥ 1 is exact, as in the source''s ''prime(n - k)''.'
+- checker: nat-sub
+  location: n - k - 1
+  justification: 'n - k - 1 cannot truncate: k < n gives n - k ≥ 1, so n - k - 1 ≥ 0 is exact; it is the shift from the source''s 1-indexed prime(n - k) to the 0-indexed Nat.nth Nat.Prime.'
+- checker: off-by-one-range
+  location: 21 < n
+  justification: '''21 < n'' is verbatim from the source docstring: ''Conjecture (ii): If n > 21, then there is a positive integer k < n such that m - 1 and prime(m) - m are both prime.'''

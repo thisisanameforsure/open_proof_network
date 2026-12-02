@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: riemannZeta (2 * ↑n) / riemannZeta ↑n ^ 2
+  justification: 'The divisor ζ(n)^2 is non-zero: hn_gt_one gives n > 1, where ζ(n) = Σ k^{-n} > 1 is a positive real, so the quotient is the source''s ζ(2n)/ζ(n)^2.'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is exclusive as the source states: ''if an integer n > 1 is odd, then ζ(2n)/ζ(n)^2 is irrational'' (n = 1 is the pole of ζ).'

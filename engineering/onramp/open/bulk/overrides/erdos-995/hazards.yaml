@@ -1,0 +1,9 @@
+- checker: junk-value
+  location: Real.log (Real.log ↑N)
+  justification: 'log log N is negative or junk only for N < e (N ≤ 2); the claim is =o[atTop] in N, which reads only large N, where log log N > 0 as in the source''s o(N √(log log N)).'
+- checker: junk-value
+  location: √(Real.log (Real.log ↑N))
+  justification: 'the sqrt sees a non-positive argument only for N ≤ 2 (log log N ≤ 0); =o[atTop] reads only large N, where log log N > 0, matching the source''s o(N √(log log N)).'
+- checker: off-by-one-range
+  location: Set.Icc 0 1
+  justification: 'Icc 0 1 is the source''s [0,1] (f ∈ L^2([0,1]), almost all α); endpoints are measure zero, so closed vs open does not change the a.e. or L^2 statements.'

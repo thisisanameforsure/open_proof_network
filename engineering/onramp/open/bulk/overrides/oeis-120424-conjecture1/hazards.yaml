@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: ↑{k ∈ Finset.range n | OeisA120424.a k % 2 = 0}.card / ↑n
+  justification: 'The divisor n is 0 only at n = 0; the statement is a limit as n → ∞ (Tendsto … atTop), the natural density of the docstring''s ''density of even terms is 1/2'', so the junk value at n = 0 is irrelevant.'

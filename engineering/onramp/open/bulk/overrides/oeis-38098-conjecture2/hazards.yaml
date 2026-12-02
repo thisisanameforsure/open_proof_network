@@ -1,0 +1,18 @@
+- checker: div-zero
+  location: ↑((n + 1) ^ 2).primeCounting / (↑n + 1) ^ 2
+  justification: 'the divisor (n+1)² over ℚ is at least 1 for every natural n, so never 0.'
+- checker: div-zero
+  location: ↑(m ^ 2).primeCounting / ↑m ^ 2
+  justification: 'the divisor m² over ℚ is nonzero because the clause assumes 1 ≤ m.'
+- checker: div-zero
+  location: ↑(n ^ 2).primeCounting / ↑n ^ 2
+  justification: 'the divisor n² over ℚ is nonzero: the first clause assumes 1 ≤ n and the second 15646 < n.'
+- checker: off-by-one-range
+  location: 1 ≤ m
+  justification: 'from the docstring: ''all the numbers π(n²)/n² (n = 1, 2, 3, …) are pairwise distinct'', so indices start at 1.'
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: 'from the docstring: ''all the numbers π(n²)/n² (n = 1, 2, 3, …) are pairwise distinct'', so indices start at 1.'
+- checker: off-by-one-range
+  location: 15646 < n
+  justification: 'verbatim from the docstring: ''π(n²)/n² > π((n+1)²)/(n+1)² for all n > 15646'' (strict).'

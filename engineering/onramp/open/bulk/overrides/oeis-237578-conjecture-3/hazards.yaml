@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: '''1 ≤ n'' is inclusive as the source states: ''for each n = 1, 2, 3, …, there is a positive integer k < 3√n + 3 with π(kn) prime''.'

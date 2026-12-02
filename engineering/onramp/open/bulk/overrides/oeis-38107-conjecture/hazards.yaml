@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: 1 / ↑(OeisA38107.a i)
+  justification: 'the divisor a i is non-zero: i ranges over Icc j k with j > 1, and a(i) counts primes below i^2 ≥ 4, which includes 2 and 3, so a i ≥ 2.'
+- checker: off-by-one-range
+  location: 1 < j
+  justification: '1 < j is exclusive as the source says: ''all the numbers Σ_{i=j}^k 1/a(i) with 1 < j ≤ k have pairwise distinct fractional parts''.'
+- checker: off-by-one-range
+  location: 1 < j'
+  justification: '1 < j'' is the same range for the second sum: the source''s ''1 < j ≤ k'' applies to both sums being compared.'

@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the docstring''s ''any integer n > 1'' (exclusive); n = 1 has no split x + y with x, y > 0.'
+- checker: off-by-one-range
+  location: 3 ≤ k
+  justification: '''3 ≤ k'' restricts to genuine polygonal orders (p_k(x) = (k-2)x(x-1)/2 + x truncates k - 2 below 3), and is inclusive because k = 3 is one of the source''s answers ''3, 39, 99''.'

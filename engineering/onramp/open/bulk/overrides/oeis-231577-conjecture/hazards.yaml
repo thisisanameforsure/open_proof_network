@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n > 1
+  justification: '''n > 1'' is the conjecture''s own range: the docstring reads ''Conjecture: $a(n) > 0$ for all $n > 1$'' (exclusive; n = 1 has no split into x, y > 0).'

@@ -1,0 +1,9 @@
+- checker: off-by-one-range
+  location: b > 1
+  justification: 'a nontrivial power needs base b ≥ 2: the docstring asks ''Is there a nontrivial power after a(4) = 5^3?'', and b = 1 would make 1^e trivial.'
+- checker: off-by-one-range
+  location: e > 1
+  justification: 'a nontrivial power needs exponent e ≥ 2 (e = 1 makes every a(n) a power); the docstring asks for a ''nontrivial power''.'
+- checker: off-by-one-range
+  location: n > 4
+  justification: '''n > 4'' is the source''s ''after a(4) = 5^3'' (exclusive), so the known case a(4) = 125 is excluded as intended.'

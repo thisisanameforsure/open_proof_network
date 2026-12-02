@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - 1
+  justification: 'n - 1 cannot truncate: the set-builder''s first conjunct is 1 ≤ n, so n - 1 is the exact predecessor in ''a(n-1) = rad(n+1)'' (Kellner''s equation in the docstring).'
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: '''1 ≤ n'' is what makes a(n-1) meaningful (the source''s index n-1 ≥ 0), and it excludes nothing the conjectured set {3, 5, 8, 9, 11, 27, 29, 35, 59} contains, so the inclusive bound is the docstring''s equation over its natural domain.'

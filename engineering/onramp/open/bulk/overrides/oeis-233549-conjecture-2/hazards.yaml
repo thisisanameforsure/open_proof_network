@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - p
+  justification: 'n - p cannot truncate: the witness is bound by p < n, so n - p ≥ 1 is the source''s q = n - p > 0.'
+- checker: off-by-one-range
+  location: 2 < n
+  justification: '''2 < n'' is the docstring''s ''If n > 2 is not equal to 26'' (exclusive).'

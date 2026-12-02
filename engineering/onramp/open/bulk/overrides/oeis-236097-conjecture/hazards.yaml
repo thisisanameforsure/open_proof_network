@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 31 < n
+  justification: '''31 < n'' is the source''s own range (exclusive): ''Conjecture: a(n) > 0 for all n > 31''.'

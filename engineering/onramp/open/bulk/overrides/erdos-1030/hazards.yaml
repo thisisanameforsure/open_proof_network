@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: ↑(SimpleGraph.classicalRamsey (k + 1) k) / ↑(SimpleGraph.classicalRamsey k k)
+  justification: 'The divisor R(k,k) is the Ramsey number, ≥ 1 for every k ≥ 1; a junk value at k = 0 cannot affect a limit as k → ∞ (Tendsto … atTop), which is the source''s lim_{k→∞} R(k+1,k)/R(k,k).'

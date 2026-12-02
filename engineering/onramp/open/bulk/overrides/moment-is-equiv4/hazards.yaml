@@ -1,3 +1,6 @@
 - checker: div-zero
   location: 24024 * RiemannZetaMoments.arithmeticFactor 4 / ↑16!
   justification: 'The divisor `(16! : ℝ)` is a positive integer cast to ℝ, never zero, so `24024 * a_4 / 16!` is the informal text''s conjectured constant 24024 a_4 / 16! exactly.'
+- checker: junk-value
+  location: Real.log T
+  justification: log T is only read in an asymptotic equivalence along atTop (moment 4 ~[atTop] …), so only large T > 1 matter, where log T > 0; the junk value at T ≤ 0 cannot affect the statement.

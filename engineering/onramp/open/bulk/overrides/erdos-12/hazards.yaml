@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: 1 / ↑↑n
+  justification: 'the only zero divisor is n = 0 if 0 ∈ A; then the term is 1/0 = 0, which changes no partial sum, so summability is exactly that of Σ_{n∈A, n>0} 1/n as in the source ''Σ_{n∈A} 1/n < ∞'' (A ⊆ ℕ of positive integers in the source).'

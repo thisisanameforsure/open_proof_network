@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: ↑(OeisA34693.a n) / (Real.log ↑n * Real.log (Real.log ↑n))
+  justification: 'The divisor log n · log log n vanishes only at n = 0 and n = 1 (log 0 = log 1 = 0; log log n = 0 would need n = e). Changing finitely many terms of the sequence cannot change whether its range is bounded above, which is all the counter-conjecture (''a(n)/(log n log log n) is unbounded'') asserts.'
+- checker: junk-value
+  location: Real.log (Real.log ↑n)
+  justification: 'log log n is a junk/sign-flipped value only for n ≤ 2 (log n ≤ 1 there); these finitely many n cannot affect unboundedness of the range, the statement''s only content.'

@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - OeisA51903.a n
+  justification: 'n - a n cannot truncate: a n is the largest exponent e with p^e ∣ n, so 2^(a n) ≤ n and a n < n for n > 4; the divisibility φ(n) ∣ n - a(n) is then exactly the docstring''s ''n ≡ a(n) (mod φ(n))''.'
+- checker: off-by-one-range
+  location: 4 < n
+  justification: '''4 < n'' is the docstring''s ''Are there composite numbers $n > 4$'' (exclusive; n = 4 is the excluded trivial case per the docstring''s argument), and with ¬ n.Prime it says composite.'

@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: Nat.nth Nat.Prime (m - 1) - 1
+  justification: 'cannot truncate: nth prime is ≥ 2, so this is p_m - 1 ≥ 1, the 1-indexed-to-0-indexed shift that makes Nat.nth Nat.Prime (p_m - 1) the source''s p_{p_m}.'
+- checker: nat-sub
+  location: k - 1
+  justification: 'cannot truncate: the statement requires 0 < k; k - 1 converts the source''s 1-indexed p_k to Nat.nth''s 0-indexing.'
+- checker: nat-sub
+  location: m - 1
+  justification: 'cannot truncate: the statement requires 0 < m; m - 1 converts the source''s 1-indexed p_m to Nat.nth''s 0-indexing.'

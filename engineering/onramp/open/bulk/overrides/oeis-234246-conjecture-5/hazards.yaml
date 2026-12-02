@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the statement requires k < n, so n - k ≥ 1 is exact, as in the source''s ''φ(k)φ(n - k) + 1 is a square for some 0 < k < n''.'
+- checker: off-by-one-range
+  location: 7 < n
+  justification: '''7 < n'' (with n ≠ 10, 20) is verbatim from the source docstring: ''Conjecture (iii): If n > 7 is not equal to 10 or 20, then φ(k)φ(n - k) + 1 is a square for some 0 < k < n.'''

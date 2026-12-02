@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: x * y - 1
+  justification: 'cannot truncate: x ∈ {2, 6, 10} and 0 < y, so x * y ≥ 2 and x * y - 1 ≥ 1, the integer xy-1 of the source.'
+- checker: nat-sub
+  location: x * z - 1
+  justification: 'cannot truncate: x ∈ {2, 6, 10} and 0 < z, so x * z ≥ 2 and x * z - 1 is the integer xz-1 of the source.'
+- checker: nat-sub
+  location: y * z - 1
+  justification: 'cannot truncate: the statement requires 0 < y and 0 < z, so y * z ≥ 1 and y * z - 1 is the integer yz-1 of the source.'
+- checker: off-by-one-range
+  location: n > 5
+  justification: '''n > 5'' is the source''s own range (exclusive): the docstring reads ''Every integer n > 5 can be written as x + y + z''.'

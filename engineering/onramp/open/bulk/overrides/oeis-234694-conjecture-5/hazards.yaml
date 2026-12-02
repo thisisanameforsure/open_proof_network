@@ -1,0 +1,15 @@
+- checker: nat-sub
+  location: Nat.nth Nat.Prime (m - 1) - m
+  justification: 'prime(m) - m cannot truncate: Nat.nth Nat.Prime (m - 1) is the m-th prime, which exceeds m for every m ≥ 1, so this is the source''s prime(m) - m exactly.'
+- checker: nat-sub
+  location: m - 1
+  justification: 'm - 1 converts the source''s 1-indexed prime(m) to Nat.nth''s 0-indexing; m = k + prime(n-k) ≥ 1 + 2, so it never truncates.'
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the witness has k < n, so n - k ≥ 1, as the source''s 0 < k < n.'
+- checker: nat-sub
+  location: n - k - 1
+  justification: 'n - k - 1 is the 0-indexed position of the source''s prime(n - k); k < n gives n - k ≥ 1, so the subtraction of 1 never truncates.'
+- checker: off-by-one-range
+  location: 483 < n
+  justification: '''483 < n'' is the docstring''s ''If n > 483'' (exclusive).'

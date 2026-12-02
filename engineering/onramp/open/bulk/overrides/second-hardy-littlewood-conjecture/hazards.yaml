@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: 2 ≤ x
+  justification: '''2 ≤ x'' is verbatim from the source docstring: ''For integers x, y ≥ 2, π(x + y) ≤ π(x) + π(y)''. Inclusive and needed: at x = 1, y = 1 the inequality fails (π(2) = 1 > 0).'
+- checker: off-by-one-range
+  location: 2 ≤ y
+  justification: '''2 ≤ y'' is verbatim from the source docstring: ''For integers x, y ≥ 2, π(x + y) ≤ π(x) + π(y)'' (inclusive, as written).'

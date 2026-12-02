@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: 12 * x - 1
+  justification: '12 * x - 1 cannot truncate: the conjunct 0 < x gives 12x ≥ 12.'
+- checker: nat-sub
+  location: 6 * x - 1
+  justification: '6 * x - 1 cannot truncate: the conjunct 0 < x gives 6x ≥ 6.'
+- checker: off-by-one-range
+  location: n > 1
+  justification: 'n > 1 is exclusive as the source says: ''Conjecture (ii), cousin prime variant: Any integer n > 1 can be written as x + y (x, y > 0) ...''.'

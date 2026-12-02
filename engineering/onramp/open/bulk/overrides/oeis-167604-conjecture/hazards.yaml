@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n ≥ 1
+  justification: '''n ≥ 1'' excludes only a(0) = 1, which the file adds as an extension (''Chua''''s sequence, extended by a(0) = 1''); the sequence proper starts at a(1) = 2, and since a(0) = 1 is not prime, including it would change nothing for ''Does Chua''''s sequence contain every prime?''.'

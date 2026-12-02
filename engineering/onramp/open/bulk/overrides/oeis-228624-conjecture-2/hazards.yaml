@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n > 176
+  justification: '''n > 176'' is exclusive as the source states: ''Then A(n) is nonzero for any n > 176.'''

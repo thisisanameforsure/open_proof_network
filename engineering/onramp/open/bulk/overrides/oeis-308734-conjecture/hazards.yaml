@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the source''s own range: the docstring reads ''Any integer $n > 1$ can be written as $(2^a \cdot 3^b)^2 + (2^c \cdot 5^d)^2 + x^2 + y^2$'' (n = 1 cannot be, as the first two squares are each ≥ 1).'

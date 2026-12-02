@@ -1,3 +1,6 @@
 - checker: div-zero
   location: ↑j ! / ↑(j + k)!
   justification: '`↑j ! / ↑(j + k)!` is the factor j!/(j+k)! of the Keating–Snaith constant, and a factorial is never zero, so the denominator is positive for every j and k.'
+- checker: junk-value
+  location: Real.log T
+  justification: log T is read inside an asymptotic equivalence ~[atTop] in T, so only large T > 1 matter, where log T > 0; the junk value at T ≤ 1 cannot affect the statement.

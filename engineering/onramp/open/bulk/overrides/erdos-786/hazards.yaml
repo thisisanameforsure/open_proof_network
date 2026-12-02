@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: ε ≤ 1
+  justification: '''ε ≤ 1'' only drops the cases ε > 1, where 1 - ε < 0 and any witness for ε = 1 (density δ > 0) already works, so the restriction loses nothing; ε = 1 itself is kept (inclusive). The source says ''Let ε > 0''.'

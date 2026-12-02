@@ -1,0 +1,12 @@
+- checker: div-zero
+  location: 1 / ↑(a x✝)
+  justification: '1/a x is the term of Σ 1/a_n; a is StrictMono on ℕ so a x ≥ x ≥ 1 for x ≥ 1, and only a 0 can be 0; one term (0 or rational) does not change whether the sum is rational.'
+- checker: div-zero
+  location: ↑(a n) / ↑(a (n - 1)) ^ 2
+  justification: 'the divisor a(n-1)^2 is non-zero for n ≥ 2 (StrictMono gives a(n-1) ≥ n-1 ≥ 1), and ha₁ is a limit at atTop, so finitely many small n do not matter.'
+- checker: nat-sub
+  location: a (n - 1) ^ 2 - a (n - 1)
+  justification: 'x^2 - x cannot truncate on ℕ: x^2 ≥ x for every natural x, so a(n-1)^2 - a(n-1) is the true value of $a_{n-1}^2 - a_{n-1}$.'
+- checker: nat-sub
+  location: n - 1
+  justification: 'n - 1 truncates only at n = 0, and both the limit (atTop) and the conclusion (∀ᶠ n in atTop) concern large n only; the source indexes from a_1 with a_{n-1} the predecessor.'

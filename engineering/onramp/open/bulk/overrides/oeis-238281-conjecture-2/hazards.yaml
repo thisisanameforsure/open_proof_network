@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: ((k + 1) * n).primeCounting - (k * n).primeCounting
+  justification: 'cannot truncate: primeCounting is monotone and k·n ≤ (k+1)·n, so this is the exact count of primes in (kn, (k+1)n], the docstring''s PrimePi[(k+1)n] - PrimePi[kn].'
+- checker: nat-sub
+  location: (k * n).primeCounting - ((k - 1) * n).primeCounting
+  justification: 'cannot truncate: primeCounting is monotone and (k-1)·n ≤ k·n, so this is the exact count of primes in ((k-1)n, kn], the docstring''s PrimePi[k*n] - PrimePi[(k-1)*n].'
+- checker: nat-sub
+  location: k - 1
+  justification: 'cannot truncate: the statement requires 0 < k, so k - 1 is the true predecessor.'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: 'from the docstring: ''if n > 1 is not equal to 8, then there is a positive integer k < n …'' (n = 8 excluded by h8).'

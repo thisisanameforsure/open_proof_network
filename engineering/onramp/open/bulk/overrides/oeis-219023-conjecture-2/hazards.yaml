@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: n ^ 2 + n - p
+  justification: 'cannot truncate: p < 2n (hypothesis) and n ≥ 1 give n^2 + n ≥ 2n > p, so this is the integer n^2 + n - p of the source.'
+- checker: nat-sub
+  location: n ^ 2 - n
+  justification: 'cannot truncate: n^2 ≥ n for every natural n, so n^2 - n is the integer of the source''s n^2 - n + p.'
+- checker: off-by-one-range
+  location: 3512 < n
+  justification: '''3512 < n'' is the source''s own range (exclusive): ''For n > 3512, there is a prime p ∈ (n, 2n) such that ...''.'

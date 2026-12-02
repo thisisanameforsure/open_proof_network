@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n > 11
+  justification: 'n > 11 is exclusive as the source says: ''a(0), a(1), a(5), a(6), a(7) and a(11) are primes. Are there any more?'' and ''any prime numbers in this sequence beyond n=11''.'

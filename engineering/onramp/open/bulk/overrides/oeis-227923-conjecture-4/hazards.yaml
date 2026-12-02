@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: 12 * x - 1
+  justification: '12 * x - 1 cannot truncate: the conjunct 0 < x gives 12x ≥ 12; it is 2(6x−1)+1, the Sophie Germain partner the source requires of 6x − 1.'
+- checker: nat-sub
+  location: 6 * x - 1
+  justification: '6 * x - 1 cannot truncate: the conjunct 0 < x gives 6x ≥ 6, matching the source''s ''x, y > 0''.'
+- checker: nat-sub
+  location: 6 * y - 1
+  justification: '6 * y - 1 cannot truncate: the conjunct 0 < y gives 6y ≥ 6, matching the source''s ''x, y > 0''.'
+- checker: off-by-one-range
+  location: n > 1
+  justification: '''n > 1'' is exclusive as the source states: ''Any integer n > 1 can be written as x + y (x, y > 0) ...''.'

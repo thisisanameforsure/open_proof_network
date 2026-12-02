@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: OeisA167918.S (OeisA167918.a n) / OeisA167918.S n
+  justification: 'the divisor S n = p_n + p_{n+1} ≥ 5 for n > 0 (the statement''s hypothesis), since every prime is ≥ 2; the docstring notes the division is exact when a(n) ≠ 0.'

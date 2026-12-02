@@ -1,0 +1,6 @@
+- checker: int-trunc
+  location: (↑q + 1) / 2
+  justification: '(q + 1) / 2 is exact: m > 8 is even and m = p + q, so q = 2 would force p = m - 2 even and prime, i.e. m = 4; hence q is an odd prime and q + 1 is even. This is the source''s $(q+1)/2$.'
+- checker: off-by-one-range
+  location: 8 < m
+  justification: '''8 < m'' is the source''s own range: the docstring reads ''Any even number $m = 2n > 8$ not among $32$ and $152$''.'

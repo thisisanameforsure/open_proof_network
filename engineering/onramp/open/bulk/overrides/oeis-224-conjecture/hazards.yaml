@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: OeisA224.a n - 1
+  justification: 'a n - 1 cannot truncate for n > 1 (hypothesis hn): 0 and 1 are distinct squares mod n, so a n ≥ 2 and the modulus a(n)(a(n)-1) is the docstring''s exact product.'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is needed and intended: at n = 1, a 1 = 1 gives modulus 0 and 1^2 ≡ 1 [MOD 0] holds, while 1 is not an odd prime, so the iff in ''n^2 ≡ 1 (mod a(n)(a(n)-1)) if and only if n is an odd prime'' (Ordowski) is meant for n ≥ 2.'

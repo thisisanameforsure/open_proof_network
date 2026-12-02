@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: (2 * (p - 1) / 3).choose ((p - 1) / 3) % p ^ 2
+  justification: 'The moduli are p^2 with p prime (hypothesis hp), so p^2 ≥ 4 ≠ 0; the divisions are by the literal 3 and are exact, since p % 3 = 1 (hypothesis hmod) makes 3 divide p - 1, matching the source''s binom(2(p-1)/3, (p-1)/3).'
+- checker: div-zero
+  location: (∑ k ∈ Finset.range p, OeisA208425.a k) % p ^ 2
+  justification: 'The modulus is p^2 with p prime (hypothesis hp), so p^2 ≥ 4 and never 0; this is the source''s ''≡ (mod p^2)''.'
+- checker: nat-sub
+  location: p - 1
+  justification: 'p - 1 cannot truncate: p is prime (hypothesis hp), so p ≥ 2 and p - 1 ≥ 1 is exact.'

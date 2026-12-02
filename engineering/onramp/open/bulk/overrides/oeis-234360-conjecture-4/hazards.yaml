@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - k
+  justification: 'cannot truncate: the statement requires k < n, so n - k ≥ 1 is the source''s n - k in φ(n - k).'
+- checker: off-by-one-range
+  location: 3 < n
+  justification: '''3 < n'' is the source''s own range (exclusive): ''If n > 3, then k(k+1)^{φ(n-k)/2} - 1 is prime for some 0 < k < n''.'

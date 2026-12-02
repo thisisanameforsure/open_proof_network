@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: (1 + ε) * Real.log ↑k / Real.log (Real.log ↑k)
+  justification: 'the divisor log log k is positive for k ≥ 16 (k > e^e); K is existential (''sufficiently large depending on ε only''), so the statement can take K large enough that no junk value is read, and a junk 0 for small k only makes the bound harder.'
+- checker: junk-value
+  location: Real.log (Real.log ↑k)
+  justification: 'log log k is read only for k > K with K existential, matching ''k sufficiently large depending on ε''; choosing K ≥ 16 gives log k > 1, so the inner log is positive.'
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the hypothesis k < n gives n - k ≥ 1, matching ω(n-k) for k < n in the source.'

@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - p
+  justification: 'n - p cannot truncate: the statement binds p < n, so n - p ≥ 1; it is the source''s $\phi(n-p)$.'
+- checker: off-by-one-range
+  location: 3 < n
+  justification: '''3 < n'' is the source''s own range: the docstring reads ''If $n > 3$ is different from $9$ and $16$, then there is a prime $p < n$ ...''.'

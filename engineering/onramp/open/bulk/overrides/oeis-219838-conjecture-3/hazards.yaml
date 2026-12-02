@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: ((x * y) ^ p - 1) / (x * y - 1)
+  justification: 'the divisor xy - 1 is 0 only when x = y = 1, i.e. n = 2; the statement is about all n ≥ N for some N, so that case can be avoided, and for xy ≥ 2 the division is exact since xy - 1 divides (xy)^p - 1 (the source''s $\frac{(xy)^p - 1}{xy - 1}$).'
+- checker: nat-sub
+  location: (x * y) ^ p - 1
+  justification: '(x * y) ^ p - 1 cannot truncate: x, y > 0 (hypotheses 0 < x, 0 < y), so (xy)^p ≥ 1.'
+- checker: nat-sub
+  location: x * y - 1
+  justification: 'x * y - 1 cannot truncate: x, y > 0 (hypotheses 0 < x, 0 < y), so xy ≥ 1; the value 0 at x = y = 1 is covered by the div-zero entry.'
