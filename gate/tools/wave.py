@@ -258,7 +258,10 @@ def _scan_library(
             n = _LIBRARY_NOTATION_RE.match(line)
             if n is not None:
                 literal = n.group(1).strip()
-                if literal and literal not in names:
+                # A `local notation` reaches no other file, so it is no statement's vocabulary:
+                # ProjectiveSpace's local integers-bracket notation captured Mathlib's polynomial
+                # ring over the integers (F14-T48).
+                if literal and literal not in names and not line.lstrip().startswith("local"):
                     notations.setdefault(literal, set()).add(module)
                 continue
             t = _THEOREM_RE.match(line)
@@ -578,11 +581,13 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
         out.extend(pending)
         pending.clear()
         raw_pending.clear()
-        # A `local notation` is the file's; in its own module it would reach nothing, so the port
-        # makes it plain (the statement and its proofs import the module).
-        out.append(
-            re.sub(r"^local\s+(notation|infix|prefix|postfix)", r"\1", _strip_module_syntax(line))
-        )
+        # A problem file's `local notation` is the file's; in its own module it would reach
+        # nothing, so the port makes it plain (the statement and its proofs import the module). A
+        # library module's stays local: made plain it reaches every importer (F14-T48).
+        line = _strip_module_syntax(line)
+        if not keep_theorems:
+            line = re.sub(r"^local\s+(notation|infix|prefix|postfix)", r"\1", line)
+        out.append(line)
         i += 1
     out.extend(p for p in pending if not p.strip())  # trailing blanks only: a docstring with no
     # declaration left to document is dropped
