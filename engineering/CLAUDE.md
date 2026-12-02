@@ -2131,3 +2131,16 @@ The law of the project:
   **Measure the safe-looking guard before keeping it**: "the graph must be rendered past every walked
   commit" spared 0 of 46, because the actor updates seconds after a merge and before its render; judging
   each unrendered commit's paths against the last rendered graph spared 44 with the same argument.
+
+- 2026-12-02 — F38 (explanation videos, decisions v3.54) built and carried live in one sitting:
+  three worktree agents on a contract and a shared reader the lead wrote first. Three things worth
+  keeping. **A re-pin is only as wide as the queue**: 121 intake pull requests cut before it each
+  carried their own `gate-spec.json` at the old pin, so every merge left `main` with two pins and
+  `render.yml` refused every render until each queued branch was moved and a second re-pin swept
+  the 22 already merged (the 2026-09-17 lesson, paid at scale). Before a re-pin, count the open
+  pull requests that add a `gate-spec.json`. **CloudFront answers a long Comment with only
+  "Invalid request provided"**: a response-headers policy's Comment is at most 128 characters;
+  the stack rolled back and a test now holds the template. **zsh's `$b:t` ate a branch lookup
+  again** (`origin/$b:targets/...`), so a count of 123 "new" pins was 121 old: brace it, and
+  distrust a count that comes out all one way.
+
