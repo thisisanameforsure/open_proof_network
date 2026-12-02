@@ -86,6 +86,7 @@ from opn_gate import (
     config,
     defs,
     evidence,
+    explanations,
     fidelity,
     glosses,
     intake,
@@ -741,7 +742,10 @@ def classify(  # noqa: PLR0911, PLR0912 — one return and one branch per reject
     # F08-T40: and the opener of an SSH-signed literature confirmation (D-32 v3.35), which is
     # the signer's act as a gloss signature is (``check_literature_record``).
     # F31-R1 (D-14 v3.47): and of an SSH-signed shelving record (``check_shelving_record``).
-    literature = any(loc.role in ("literature", "shelving") for loc in located)
+    # F38-R4 (D-3 v3.54): and of an SSH-signed explanation signature, the signer's act too.
+    literature = any(
+        loc.role in ("literature", "shelving", "explanation-signature") for loc in located
+    )
     who = author if pointers or literature or mode == "explainer" else None
     return Classification(
         mode,
@@ -1311,6 +1315,16 @@ def check(  # noqa: PLR0912, PLR0915 — one branch per role with a check of its
             # F31-R1 (D-14 v3.47): an append that is always a steward's or curator's act.
             problems.extend(
                 check_shelving_record(graph_root, located, classification, signer=signer, base=base)
+            )
+        elif located.role == "explanation":
+            # F38-R1 to R3 (D-3 v3.54): a settled target's script, one chain per target.
+            problems.extend(check_explanation(graph_root, located, base=base, added=added))
+        elif located.role == "explanation-signature":
+            # F38-R4: a steward's or curator's signature on the head version.
+            problems.extend(
+                check_explanation_signature(
+                    graph_root, located, classification, signer=signer, base=base, added=added
+                )
             )
         elif located.role in paths.APPEND_ROLES:
             problems.extend(check_append_file(graph_root, located, mode=classification.mode))
@@ -4371,6 +4385,223 @@ def _locked_lean(
     if not spans or len(spans) != len(named_steps):
         return file, None
     return file, (min(s["start_line"] for s in spans), max(s["end_line"] for s in spans))
+
+
+def check_explanation(  # noqa: PLR0911 — one return per rule
+    graph_root: Path,
+    located: Located,
+    *,
+    base: BaseReader | None = None,
+    added: frozenset[str] = frozenset(),
+) -> list[Diagnostic]:
+    """F38-R1 to R3 (D-3 v3.54): an explanation is named for its bytes, validates, sits under
+    the target it names and keeps R3's rules about its parts (``explanations.structure_problems``).
+    Then the tree it merges into: the target's root is proved, every statement a part names is a
+    node of the target and its hash is the node's ``statement_hash``, and ``supersedes`` is the
+    head of the target's one chain, null exactly when the chain is empty. The chain is read as it
+    stood on the base plus the pull request's own files (F22-T11), so a replay on a later tip is
+    not refused for a version merged after it."""
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    naming = paths.check_content_hash_name(located, data)
+    if naming is not None:
+        return [naming]
+    problems = _check_schema(located, data, code="record-invalid")
+    if problems:
+        return problems
+    doc = _document(located, data)
+    if isinstance(doc, Diagnostic):
+        return [doc]
+    details: dict[str, Any] = {"path": located.path, "target": doc.get("target")}
+    if doc.get("target") != located.target_id:
+        return [
+            Diagnostic(
+                "explanation-target",
+                f"{located.path} explains target {doc.get('target')!r}, and it sits under "
+                f"targets/{located.target_id}/ (F38-R2)",
+                details,
+            )
+        ]
+    found = explanations.structure_problems(located.path, doc)
+    if found:
+        return found
+    found = _explanation_tree_problems(graph_root, located, doc)
+    if found:
+        return found
+    return _explanation_chain_problems(graph_root, located, doc, base=base, added=added)
+
+
+def _explanation_tree_problems(
+    graph_root: Path, located: Located, doc: dict[str, Any]
+) -> list[Diagnostic]:
+    """F38-R2: the root is proved, and each statement named is the target's with its hash."""
+    details: dict[str, Any] = {"path": located.path, "target": located.target_id}
+    try:
+        tg = graphmod.load_target(graph_root, located.target_id)
+    except (ValueError, OSError) as exc:  # SchemaError, GraphError: a graph defect
+        return [
+            Diagnostic(
+                "graph-unreadable",
+                f"{located.path}: targets/{located.target_id} does not load, so whether its root "
+                f"is proved cannot be judged: {exc}",
+                details,
+            )
+        ]
+    status = tg.statuses.get(tg.root)
+    if status != "proved":
+        return [
+            Diagnostic(
+                "explanation-root-open",
+                f"{located.path}: the root {tg.root} of {located.target_id} is {status}; an "
+                "explanation is of a settled proof, filed once the root is proved (D-3 v3.54)",
+                {**details, "root": tg.root, "status": status},
+            )
+        ]
+    found: list[Diagnostic] = []
+    for part in doc["parts"]:
+        for named in part["statements"]:
+            node = tg.nodes.get(named["id"])
+            where = {**details, "part": part["id"], "node": named["id"]}
+            if node is None:
+                found.append(
+                    Diagnostic(
+                        "explanation-statement-unknown",
+                        f"{located.path}: part {part['id']} names {named['id']}, which is not a "
+                        f"statement of {located.target_id} (F38-R2)",
+                        where,
+                    )
+                )
+            elif named["hash"] != node.statement_hash:
+                found.append(
+                    Diagnostic(
+                        "explanation-statement-hash",
+                        f"{located.path}: part {part['id']} names {named['id']} with hash "
+                        f"{named['hash'][:12]}…, and its statement_hash is "
+                        f"{node.statement_hash[:12]}…: the part was drafted against another "
+                        "statement (F38-R2)",
+                        {**where, "hash": named["hash"], "statement_hash": node.statement_hash},
+                    )
+                )
+    return found
+
+
+def _explanation_versions(
+    graph_root: Path, located: Located, base: BaseReader | None, added: frozenset[str]
+) -> list[explanations.Version]:
+    """The target's versions as they stood on the base plus the pull request's own files; the
+    checkout's, without a base (``check_as_service``, the service's pre-flight)."""
+    versions = explanations.load_versions(graph_root / "targets" / str(located.target_id))
+    if base is None:
+        return versions
+    present = _on_base(graph_root, base, added)
+    return [v for v in versions if present(v.path)]
+
+
+def _explanation_chain_problems(
+    graph_root: Path,
+    located: Located,
+    doc: dict[str, Any],
+    *,
+    base: BaseReader | None,
+    added: frozenset[str],
+) -> list[Diagnostic]:
+    """F38-R3: one chain per target; a new version supersedes its head, or starts it."""
+    stem = PurePosixPath(located.path).stem
+    others = [
+        v
+        for v in _explanation_versions(graph_root, located, base, added)
+        if v.hash != stem and v.path.relative_to(graph_root).as_posix() not in added
+    ]
+    head = explanations.head(others)
+    supersedes = doc.get("supersedes")
+    expected = None if head is None else head.hash
+    if supersedes == expected:
+        return []
+    return [
+        Diagnostic(
+            "explanation-fork",
+            f"{located.path} supersedes {str(supersedes)[:12] if supersedes else None}, and the "
+            f"head of {located.target_id}'s explanations is "
+            f"{expected[:12] if expected else 'none (the chain is empty)'}: a target has one "
+            "chain, and a new version supersedes its head (F38-R3)",
+            {"path": located.path, "supersedes": supersedes, "head": expected},
+        )
+    ]
+
+
+def check_explanation_signature(  # noqa: PLR0913 — the record, the pull request, the base
+    graph_root: Path,
+    located: Located,
+    classification: Classification,
+    *,
+    signer: Signer | None = None,
+    base: BaseReader | None = None,
+    added: frozenset[str] = frozenset(),
+) -> list[Diagnostic]:
+    """F38-R4 (D-3 v3.54): a signature validates, sits under the target it names, is valid
+    (``explanations.signature_problems``: the version is beside it, the video and manifest are
+    the version's, the sentence is the fixed one, the signature verifies, the file is named for
+    the version), signs the head of the chain (read as ``check_explanation`` reads it) and is a
+    real-identity contributor's: an active steward of the target or a listed curator. Then, as a
+    gloss signature: an approval-key signature carries the parent tree's approval key, and an
+    SSH one is its signer's (``check_signer_opener``). It changes no status and earns nothing."""
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    problems = _check_schema(located, data, code="record-invalid")
+    if problems:
+        return problems
+    doc = _document(located, data)
+    if isinstance(doc, Diagnostic):
+        return [doc]
+    if doc.get("target") != located.target_id:
+        return [
+            Diagnostic(
+                "explanation-target",
+                f"{located.path} signs an explanation of {doc.get('target')!r}, and it sits "
+                f"under targets/{located.target_id}/ (F38-R4)",
+                {"path": located.path, "target": doc.get("target")},
+            )
+        ]
+    verifier = signer or signed.default_signer()
+    target_dir = graph_root / "targets" / str(located.target_id)
+    found = explanations.signature_problems(located.path, doc, target_dir, verifier)
+    head = explanations.head(_explanation_versions(graph_root, located, base, added))
+    digest = str(doc["explanation"])
+    if not any(d.code == "explanation-absent" for d in found) and (
+        head is None or head.hash != digest
+    ):
+        found.append(
+            Diagnostic(
+                "explanation-not-head",
+                f"{located.path} signs {digest[:12]}…, and the head of {located.target_id}'s "
+                f"explanations is {head.hash[:12] if head else None}…: a signature is on the "
+                "version the page plays (F38-R4)",
+                {"path": located.path, "explanation": digest, "head": head and head.hash},
+            )
+        )
+    who = str(doc["signer"])
+    if who not in real_identities(graph_root, str(located.target_id), signer=verifier):
+        found.append(
+            Diagnostic(
+                "signer-unlisted",
+                f"{located.path}: {who!r} is neither an active steward of {located.target_id} nor "
+                "a listed curator; an explanation is signed by one of them (F38-R4; D-22)",
+                {"path": located.path, "signer": who},
+            )
+        )
+    found.extend(check_approval_signature(graph_root, located, doc, base))
+    if found or _by_approval_key(doc):
+        return found  # an approval-key signature is the service's act for the login it names
+    return check_signer_opener(
+        graph_root,
+        located,
+        classification,
+        signer_name=who,
+        key=str(doc.get(signed.KEY_FIELD) or ""),
+        verifier=verifier,
+    )
 
 
 def check_gloss_signature(

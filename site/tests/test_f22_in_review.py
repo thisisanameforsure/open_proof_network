@@ -104,9 +104,9 @@ def test_the_policy_allows_the_service_origin_and_nothing_else() -> None:
     text = TEMPLATE.read_text(encoding="utf-8")
     assert "ServiceOrigin:" in text  # a parameter, not a hostname
     with_service = directives(served_policy("https://api.example.org"))
-    assert with_service["connect-src"] == ["https://api.example.org"]
+    assert with_service["connect-src"] == ["'self'", "https://api.example.org"]  # F38-R8
     without = directives(served_policy(""))
-    assert without["connect-src"] == ["'none'"]
+    assert without["connect-src"] == ["'self'"]  # F38-R8: the manifest under /media/
 
 
 def test_the_deploy_check_expects_the_policy_with_the_service_origin() -> None:

@@ -218,6 +218,7 @@ TITLES: dict[str, str] = {
     "list_open_pairs": "List open pair directions",
     # F27-T2 (D-25, D-28 v3.40)
     "list_sufficient_sets": "List routes and sufficient sets",
+    "submit_explanation": "File an explanation video's script",  # F38-T3 (D-35 v3.54)
 }
 
 

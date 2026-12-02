@@ -1850,3 +1850,32 @@ svg.dag[data-view^="hard/"] .node.harder, svg.dag[data-view^="hard/"] .junction.
   .picker-hint:not(:has(strong)) { display: none; }
   .picker-head .route-tabs button { min-height: 44px; padding: 4px 16px; }
 }
+
+/* F38-T4 (R6-R8): the Watch section. The video on the left, the label (who drafted it, who signed
+   it) beside it; the parts as a list under both, each given a time button by watch.js only once the
+   manifest's hash matches the record; the transcript folded. On a phone the label drops under the
+   video. A context row's mark uses the muted ink, never a proof-status colour. */
+.watch { display: flex; flex-direction: column; gap: var(--s5); padding-bottom: var(--s8); }
+.watch > h2 { margin-top: calc(var(--s8) * 1.4); padding-top: var(--s4); border-top: 1px solid var(--rule); margin-bottom: 0; }
+.watch-title { margin: 0; font-family: var(--serif); font-size: 20px; }
+.watch-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
+.watch-player video { display: block; width: 100%; height: auto; background: var(--ink); border-radius: var(--radius); }
+.watch-unavailable { margin: 0; padding: var(--s5); background: var(--tint); border-radius: var(--radius); color: var(--muted); }
+.watch-label p { margin: 0 0 var(--s3); font-size: 15px; line-height: 1.5; color: var(--muted); }
+.watch-label .watch-unsigned { color: var(--refuted); font-weight: 600; }
+.watch-label .watch-signed { color: var(--ink); }
+.watch-model { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.watch-parts { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--s4); }
+.watch-parts p { margin: 0; }
+.watch-part-head { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+.watch-jump { font-family: var(--mono); font-size: 13px; padding: 2px 8px; min-height: 28px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
+.watch-jump:hover, .watch-jump:focus-visible { border-color: var(--ink); }
+.watch-says { font-size: 16px; }
+.watch-about { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.watch-transcript summary { cursor: pointer; font-weight: 600; }
+.watch-transcript ol { padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--s3); }
+.watch-context { display: inline-block; font-family: var(--sans); font-size: 12px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--radius); color: var(--muted); }
+@media (max-width: 760px) {
+  .watch-grid { grid-template-columns: minmax(0, 1fr); }
+  .watch-jump { min-height: 44px; padding: 4px 14px; }
+}
