@@ -897,7 +897,8 @@ def helpers_used_in_body(
     for name, spaces in [*index.items(), *(lemmas or {}).items()]:
         if not re.search(rf"(?<![\w']){re.escape(name)}(?![\w'])", body):
             continue
-        dotted_on_a_value = re.search(rf"[\w')\]]\.{re.escape(name)}(?![\w'])", body)
+        # The receiver may be a set-builder or a constructor: `{n | A n}.IsPrimitive n` (F14-T44).
+        dotted_on_a_value = re.search(rf"[\w')\]}}⟩]\.{re.escape(name)}(?![\w'])", body)
         if any(
             s == ""
             or s in opened
