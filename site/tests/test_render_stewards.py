@@ -82,7 +82,7 @@ def test_the_resolved_target_shows_its_digestion_state(pages: dict[str, str]) ->
     assert "Resolved — <strong>undigested</strong>" in page
     assert "kernel-checked, not yet explained" in page
     assert "0 of 1 proved nodes in the closing proof" in page
-    assert "No paper or note recorded yet (D-32)." in page
+    assert "No paper or note recorded yet." in page
     assert "No stewards: this target is not an open problem" in page
     row = card(pages, RESOLVED_TARGET)
     assert 'data-status="proved"' in row

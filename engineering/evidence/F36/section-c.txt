@@ -71,3 +71,30 @@ Red before and after, not this work: test_finding_lemma_edge::test_measured_in_a
 Live: erdos-753 (1440, 390), erdos-1050 (1440) and erdos-1094 (1440) looked at: black box, white
 text, no stray marks; the picker hidden on 753 and 1050 (one route), kept on 1094 (4 routes and 42
 harder); scrollWidth equals the viewport on all three at both widths.
+
+Item 22 (T12): rule numbers out of the problem page's sentences
+---------------------------------------------------------------
+Cause: the site's own sentences cite the decision they rest on, and source_line printed the record's
+keys ("Imported from erdos (none-stated)").
+Fix: site/opn_site/rule_numbers.py, called once by Renderer.target() on the whole body. It takes a
+parenthesis's rule numbers out of the site's text, keeps other words beside them, and hands the list
+to the footer's "Source of this page" (base.html slot, empty on every other page). Left as written:
+prose blocks, untrusted titles and bodies, math (a record's words), Lean, code, svg, hover cards.
+The site's own label over such a block is read. source_line and sources_block say the source and its
+licence in words; "counting toward D-9's M" became "counted as evidence for the statement (D-9)".
+Tests: site/tests/test_f36_section_c_rule_numbers.py
+RED:   10 failed: the problem page of six fixtures named rules; the fold named none; 'none-stated' in
+       the source line; the label over an untrusted block kept "(D-32)".
+       Later: "(D-3; <a>...</a>)" split by a link (seen on two fixtures); an untrusted title and a
+       math span lost "(annex text, D-31)" and "(D-9)" (found on euclid-primes, 2 failed, then green).
+GREEN: 26 passed.
+Restated: test_f34_problem_page, test_finding_panel_summary, test_finding_text_cuts, test_render,
+test_render_evidence, test_render_stewards, test_untrusted (each to the sentence without its number
+or to the source in words). Golden problems/propositional only; no other page's golden moved.
+Live, rendered from the graph checkout (13 pages: erdos-753, -1094, -1050, -257, -849, -964, -68,
+euclid-primes, riemann-hypothesis, tutorial, vizing-conjecture, abc, wolstenholme-prime-infinite):
+0 rule numbers outside the fold, contributor text excepted; no "none-stated", no "Imported from".
+Looked at erdos-753 at 1440 (head, Figure 1, sections 2 to 6) and section 2 at 390; scrollWidth equals
+the viewport at both.
+A curator's qa_summary is not in an untrusted block, so a "(D-9)" in it leaves the page like the
+site's own words (two target records on the live graph carry one); target.yaml keeps the text.

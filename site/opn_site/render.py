@@ -39,7 +39,7 @@ from opn_gate import glosses as glossesmod
 from opn_gate import graph as graphmod
 from opn_gate import ledger as ledgermod
 from opn_gate import names as namesmod
-from opn_site import activity, dag, links, one_view, paper_view, prose
+from opn_site import activity, dag, links, one_view, paper_view, prose, rule_numbers
 from opn_site.config import DEFAULT_TEST_IDENTITIES
 from opn_site.model import (
     ADMITTED_BY_CURATOR,
@@ -1200,6 +1200,22 @@ def collection_label(record: dict[str, Any] | None) -> str:
     return re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", segment)
 
 
+#: F36-T12: a record's source by its kind (``target/v4``'s enum), in words.
+SOURCE_KINDS: dict[str, str] = {
+    "erdos": "the Erdős problems site",
+    "formal-conjectures": "Formal Conjectures",
+    "arxiv": "arXiv",
+    "other": "an outside source",
+}
+
+
+def licence_words(licence: str) -> str:
+    """A source's licence, escaped; ``none-stated`` is a real answer (F11-R10), said in words."""
+    if licence == "none-stated":
+        return "the source states no licence"
+    return f"licence {esc(licence)}"
+
+
 #: F34-T29: the longest title head the kicker takes as the problem's name.
 PROBLEM_NAME_MAX = 40
 #: F34-T49: how many routes "also used by" names before it counts the rest.
@@ -1761,6 +1777,17 @@ class Renderer:
 
     # -- pages -------------------------------------------------------------------------------
 
+    def rules_line(self, rules: Sequence[str]) -> str:
+        """F36-T12: the protocol rules a page's sentences rest on, for its "Source of this page"."""
+        if not rules:
+            return ""
+        href = "/docs/architecture-decisions.html"
+        doc = f'<a href="{href}">architecture decisions</a>' if self.docs_listed(href) else ""
+        return (
+            '<p class="rules">Protocol rules this page&rsquo;s sentences rest on'
+            f"{f' ({doc})' if doc else ''}: {esc(' · '.join(rules))}</p>"
+        )
+
     def page(  # noqa: PLR0913 — one argument per part of the frame
         self,
         title: str,
@@ -1771,10 +1798,12 @@ class Renderer:
         head: str = "",
         script: str = "",
         motto: str = MOTTO,
+        rules: Sequence[str] = (),
     ) -> str:
         """The frame: masthead, the body, the provenance bar (R2). ``path`` marks the current
         nav entry; ``head`` and ``script`` are the page's own same-origin extras (R10); ``motto``
-        is the footer's line, which a page of unchecked commentary replaces (F36-T5)."""
+        is the footer's line, which a page of unchecked commentary replaces (F36-T5); ``rules`` are
+        the decisions taken out of the body's sentences, kept in the source fold (F36-T12)."""
         links_ = []
         for p, label in NAV:
             current = ' aria-current="page"' if p == path else ""
@@ -1816,6 +1845,7 @@ class Renderer:
             head=head,
             body=body,
             motto=esc(motto),
+            rules=self.rules_line(rules),
             script=session + script,
             commit=esc(commit),
             commit_short=esc(commit[:12]),
@@ -2344,10 +2374,11 @@ class Renderer:
             return self.origin_words(tv)
         parts = []
         for s in sources:
-            kind, licence = esc(str(s.get("kind", "source"))), esc(str(s.get("licence", "")))
-            parts.append(
-                f'Imported from <a href="{esc(str(s["url"]))}">{kind}</a>'
-                + (f" ({licence})" if licence else "")
+            kind, licence = str(s.get("kind", "other")), str(s.get("licence", ""))
+            parts.append(  # F36-T12: in words, never the record's keys
+                f'The statement comes from <a href="{esc(str(s["url"]))}">'
+                f"{esc(SOURCE_KINDS.get(kind, kind))}</a>"
+                + (f"; {licence_words(licence)}" if licence else "")
             )
         forum = ((tv.record.get("prior_art") or {}).get("forum_url")) if tv.record else None
         if forum:
@@ -3396,7 +3427,7 @@ class Renderer:
             return f'<p class="sources">{self.origin_words(tv)}</p>'
         items = "".join(
             f'<li><a href="{esc(str(s["url"]))}">{esc(str(s["url"]))}</a> &mdash; '
-            f"{esc(str(s['attribution']))}; licence {esc(str(s['licence']))}; "
+            f"{esc(str(s['attribution']))}; {licence_words(str(s['licence']))}; "
             f"{esc(str(s['quote_policy']))} only</li>"
             for s in sources
         )
@@ -3643,9 +3674,11 @@ class Renderer:
             *self.gloss_renders(tv, None),
             *glossed,
         ]
+        body, rules = rule_numbers.take_out(body)  # F36-T12: the rules stand in the source fold
         return self.page(
             tid,
             body,
+            rules=rules,
             renders=list(dict.fromkeys(renders)),
             path=PROBLEMS_PATH,
             head=MATH_HEAD,
@@ -6346,7 +6379,8 @@ class Renderer:
         attempts = e.get("attempts") or {}
         counted, recorded = attempts.get("counted", 0), attempts.get("recorded", 0)
         parts.append(
-            f'<p class="attempts">Documented external attempts counting toward D-9\'s M: '
+            f'<p class="attempts">Documented external attempts counted as evidence for the '
+            f"statement (D-9): "
             f"<strong>{counted}</strong> against the statement as it stands"
             + (
                 f"; {recorded - counted} recorded against an earlier revision no longer count."
