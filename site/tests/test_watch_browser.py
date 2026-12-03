@@ -145,7 +145,7 @@ def open_page(browser: Browser, url: str, width: int = 1280) -> Any:
 def settled(page: Any) -> None:
     """Wait until the script has decided: the jumps are drawn or the player is hidden."""
     page.wait_for_function(
-        "() => document.querySelector('section.watch.watch-checked') !== null"
+        "() => document.querySelector('section.watch.times-ready') !== null"
         " || document.querySelector('.watch-player').hidden"
     )
 

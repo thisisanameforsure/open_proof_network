@@ -39,7 +39,7 @@ from opn_gate import glosses as glossesmod
 from opn_gate import graph as graphmod
 from opn_gate import ledger as ledgermod
 from opn_gate import names as namesmod
-from opn_site import activity, dag, links, one_view, paper_view, prose
+from opn_site import activity, dag, links, one_view, paper_view, prose, settled
 from opn_site.config import DEFAULT_TEST_IDENTITIES
 from opn_site.model import (
     ADMITTED_BY_CURATOR,
@@ -2657,7 +2657,7 @@ class Renderer:
         }
         return " ".join(f'data-{k}="{esc(v)}"' for k, v in attrs.items())
 
-    def stage_mark(self, tv: TargetView) -> str:
+    def stage_mark(self, tv: TargetView, *, worded: bool = False) -> str:
         """F34-T5 (handoff §2.3): proved → explained → written up as three dots on a line, each
         filled once reached, with the words for a reader who cannot see it."""
         digestion = tv.digestion or {}
@@ -2669,6 +2669,14 @@ class Renderer:
             ("written up", state == "written-up"),
         )
         words = " · ".join(f"{w}: {'yes' if on else 'not yet'}" for w, on in reached)
+        if worded:  # F36-T7: the settled page's status line says each stage beside its dot
+            named = '<span class="stage-line"></span>'.join(
+                f'<span class="stage-dot{" on" if on else ""}"></span>'
+                f'<span class="stage-word{"" if on else " off"}">{esc(w)}'
+                f'{"" if on else "<span class=visually-hidden> (not yet)</span>"}</span>'
+                for w, on in reached
+            )  # fmt: skip
+            return f'<span class="stage-mark worded">{named}</span>'
         dots = '<span class="stage-line"></span>'.join(
             f'<span class="stage-dot{" on" if on else ""}"></span>' for _w, on in reached
         )
@@ -3524,9 +3532,8 @@ class Renderer:
         )
         e = tv.index_entry
         resolved = str(tv.index_entry["status"]) == "resolved"
-        body = _template("target.html").substitute(
+        values = dict(
             agents_href=esc(self.agents_href),  # F34-T6: the fast check is in AGENTS.md
-            watch=self.watch_section(tv),  # F38-R6, R7
             # F04-T31: the section names the first stage as the problem reached it.
             digestion_heading=esc(self.resolution(tv).capitalize() if resolved else "Proved"),
             target_id=esc(tid),
@@ -3585,6 +3592,7 @@ class Renderer:
             graph_link=self.file_link(f"targets/{tid}/graph.json"),
             fast_check=esc(self.fast_check(e.get("mathlib_sha"))),
         )
+        body = self.target_body(tv, values)
         # F20-T8: the panels' glosses and the definition modules' are rendered here too.
         glossed = [p for nid in tv.nodes for p in self.gloss_renders(tv, nid, kinds=("statement",))]
         renders = [
@@ -3592,6 +3600,7 @@ class Renderer:
             *(["frontier.json"] if picture.sets else []),
             *(f.path for f in tv.definitions),
             *self.grouping_renders(tv),  # F35-T9
+            *(self.paper_texts(tv) if self.is_settled(tv) else []),
             *self.gloss_renders(tv, None),
             *glossed,
         ]
@@ -3600,11 +3609,13 @@ class Renderer:
             body,
             renders=list(dict.fromkeys(renders)),
             path=PROBLEMS_PATH,
+            motto=paper_view.MOTTO if self.is_settled(tv) else MOTTO,
             head=MATH_HEAD,
             script=MATH_SCRIPTS
             + '<script src="/graph.js"></script>'
             + ('<script src="/panel.js"></script>' if self.api_url else "")
             + ('<script src="/watch.js"></script>' if tv.explanation is not None else "")  # F38
+            + ('<script src="/settled.js"></script>' if self.is_settled(tv) else "")  # F36-T7
             + (
                 SHELVE_SCRIPT.replace("$repo", esc(self.repo_url))
                 if self.api_url and 'class="retire-act"' in picture.table + picture.retire
@@ -3612,74 +3623,42 @@ class Renderer:
             ),
         )
 
-    # -- F38-T4 (R6-R8; D-36 v3.54): the Watch section -----------------------------------------
+    def target_body(self, tv: TargetView, values: dict[str, str]) -> str:
+        """The page's own pieces in the order the problem's state calls for: a settled problem with
+        a paper or a video opens on those (F36-T7), every other one on its proof."""
 
-    def watch_section(self, tv: TargetView) -> str:
-        """F38-R6, R7: the head explanation as a video, its label, parts and transcript.
+        def piece(name: str, **over: str) -> str:
+            return _template(f"target_{name}.html").substitute({**values, **over})
 
-        Shown only when the root is proved and the target has an explanation (the loader says
-        both by returning one). The video and its captions are the site's own ``/media/`` files,
-        named by the hashes the merged record names (D-36 v3.54); ``watch.js`` checks the
-        manifest's hash (carried in ``data-manifest``) before it turns any part into a jump, and
-        hides the player when the manifest is missing or differs (R8). Every word of the record is
-        contributor text and is escaped here; the script sets only text, never markup."""
-        ex = tv.explanation
-        if ex is None:
-            return ""
-        doc = ex.doc
-        drafted = doc.get("drafted_with")
-        label = (
-            "An AI system drafted this explanation, and a synthetic voice reads it. Drafted with "
-            f'<span class="watch-model">{esc(drafted)}</span>.'
-            if drafted
-            else f"Drafted by {esc(doc.get('author'))}, with no model named; "
-            "a synthetic voice reads it."
-        )
-        signed_line = (
-            f'<p class="watch-signed">Signed by {esc(", ".join(ex.signers))}.</p>'
-            if ex.signers
-            else '<p class="watch-unsigned">Not signed. It may be wrong.</p>'
-        )
-        parts = []
-        rows = []
-        for part in doc.get("parts") or []:
-            names = [str(s["id"]) for s in part.get("statements") or []]
-            about = (
-                '<p class="watch-about">About: '
-                + ", ".join(
-                    self.node_link(tv.target_id, n) if n in tv.nodes else f"<code>{esc(n)}</code>"
-                    for n in names
-                )
-                + "</p>"
-                if names
-                else '<p class="watch-about">In a steward&rsquo;s own words.</p>'
+        if not self.is_settled(tv):
+            return _template("target.html").substitute(
+                values, **{k: piece(k) for k in ("proof", "statement", "record")}
             )
-            parts.append(
-                f'<li data-part="{esc(part["id"])}"><p class="watch-part-head">'
-                f'<strong class="watch-part-title">{esc(part["title"])}</strong></p>'
-                f'<p class="watch-says">{esc(part["says"])}</p>{about}</li>'
-            )
-            for row in part.get("rows") or []:
-                mark = (
-                    '<span class="watch-context">Context, not from the checked proof.</span> '
-                    if row.get("context")
-                    else ""
-                )
-                rows.append(f'<li data-row="{esc(row["id"])}">{mark}{esc(row["narration"])}</li>')
-        return (
-            f'<section class="watch" id="watch" data-manifest="{esc(doc["media"]["manifest"])}">'
-            '<h2 id="watch-heading">Watch</h2>'
-            f'<p class="watch-title">{esc(doc.get("title"))}</p>'
-            '<div class="watch-grid"><div class="watch-player">'
-            f'<video controls preload="metadata" src="{esc(ex.media_path("video"))}">'
-            '<track kind="captions" srclang="en" label="English" default '
-            f'src="{esc(ex.media_path("captions"))}"></video></div>'
-            '<p class="watch-unavailable" hidden>The video is unavailable.</p>'
-            f'<div class="watch-label"><p class="watch-ai">{label}</p>{signed_line}</div></div>'
-            f'<ol class="watch-parts">{"".join(parts)}</ol>'
-            '<details class="watch-transcript"><summary>Transcript</summary>'
-            f"<ol>{''.join(rows)}</ol></details></section>"
+        # the words open the folded proof, with no heading of their own (feedback item 20)
+        told = re.sub(r"<h2>.*?</h2>", "", values["proved_in_words"], count=1, flags=re.S)
+        return settled.Settled(self, tv).html(
+            {
+                "proof": f'{told}<div class="statements-section">'
+                f"{piece('proof', proved_in_words='', grouping='')}</div>",
+                "off_route": values["not_on_route"],
+                "statement": f'<div class="detail">{piece("statement")}</div>',
+                "record": f'<div class="detail">{values["calibration"]}'
+                f'<p class="provenance-line">{values["provenance"]}</p>{values["registrations"]}'
+                f"{piece('record')}</div>",
+            }
         )
+
+    def is_settled(self, tv: TargetView) -> bool:
+        """F36-T7: resolved, with a paper to read or a video to watch."""
+        shown = tv.explanation is not None or (
+            tv.groupings is not None and self.paper_reading(tv) is not None
+        )
+        return shown and str(tv.index_entry["status"]) == "resolved"
+
+    @staticmethod
+    def statement_unchecked(tv: TargetView) -> bool:
+        """Whether nobody has signed that the statement's Lean says what the problem asks."""
+        return FIDELITY_KEYS.get(str(tv.index_entry.get("fidelity") or "")) == "unchecked"
 
     # -- F26-T12 (R16, R17; D-9 v3.39): the review's state line and its page ---------------
 
@@ -3754,13 +3733,20 @@ class Renderer:
         shown = [view.shown_path] if view.shown_path else []
         return [f"targets/{tv.target_id}/{GROUPINGS_FILE}", *shown]
 
+    def paper_texts(self, tv: TargetView) -> list[str]:
+        """The held sources whose text is shown."""
+        reading = self.paper_reading(tv) if tv.groupings is not None else None
+        if reading is None or tv.groupings is None:
+            return []
+        return [tv.groupings.held[str(t.doc["id"])] for t in reading.texts if t.paper]
+
     def paper_page(self, tv: TargetView) -> str:
         """``/problems/<id>/paper/``: what the network checked, then the paper, complete, with
         the drafter's labels beside it (``paper_view``)."""
         view = tv.groupings
         assert view is not None
         reading = self.paper_reading(tv)
-        texts = [view.held[str(t.doc["id"])] for t in (reading.texts if reading else ()) if t.paper]
+        texts = self.paper_texts(tv)
         body = paper_view.page_body(self, tv, view, reading)
         return self.page(
             f"{tv.target_id}: the paper and the Lean",
@@ -3776,7 +3762,9 @@ class Renderer:
         status = self.problem_status(tv)
         tag = self.status_tag(tv)
         body = tag[tag.index('<span class="term-card"') :].removesuffix("</span>")
-        dot = {"open": "open", "resolved": "proved"}.get(status, "blocked")
+        # F36-T7: a resolved problem's word is "proved" (T31), never "resolved", so the dot had
+        # been the neutral ring beside it
+        dot = {"open": "open", "proved": "proved", "disproved": "refuted"}.get(status, "blocked")
         return (
             f'<span class="status-head">{self.dot(dot)}'
             f'<span class="term" tabindex="0">{esc(status)}{body}</span></span>'
@@ -5924,6 +5912,26 @@ class Renderer:
             bits.append(f'DOI <a href="{esc(url)}">{esc(item["doi"])}</a>')
         return " · ".join(bits)
 
+    def paper_here(self, tv: TargetView) -> str:
+        """F36-T7 (item 21): a published paper shown on this page is said before "no write-up"."""
+        if not self.is_settled(tv) or tv.groupings is None:
+            return ""
+        reading = self.paper_reading(tv)
+        held = [t.doc for t in (reading.texts if reading else ()) if t.paper]
+        if not held:
+            return ""
+        out = ""
+        for d in held:
+            source = tv.groupings.sources.get(str(d["id"])) or {}
+            grant = source.get("permission") or {}
+            licence = str(source.get("licence") or grant.get("licence") or "")
+            terms = f" under {esc(licence)}, its author&rsquo;s licence" if licence else ""
+            out += (
+                f'<p>The paper is on this page{terms}: <a href="#paper">{esc(d["title"])}</a>, '
+                f"{esc(', '.join(str(a) for a in d['authors']))}.</p>"
+            )
+        return out
+
     def writeup_section(self, tv: TargetView) -> str:
         """R9: the official write-up (D-32 v3.34: the highest stage, newest within it), its
         stage on the whole ladder so a reader sees what comes next, its authors and who has
@@ -5951,7 +5959,8 @@ class Renderer:
             return "<p>This index predates write-up stages (targets-index/v9).</p>"
         if not items:
             return (
-                "<p>No write-up has been recorded for this problem yet. Anyone signed in may "
+                self.paper_here(tv)
+                + "<p>No write-up has been recorded for this problem yet. Anyone signed in may "
                 "record one; it then climbs the ladder: "
                 + ", ".join(WRITEUP_LADDER)
                 + ".</p>"
@@ -9329,7 +9338,9 @@ def render_site(  # noqa: PLR0913 — one keyword per configured part of the sit
         files[f"targets/{tid}/index.html"] = r.redirect(r.target_path(tid))
         files[f"steward/{tid}/index.html"] = r.steward_page(tv)  # F23-R7
         if tv.groupings is not None:  # F36-T5: the proof beside its paper
-            files[f"problems/{tid}/paper/index.html"] = r.paper_page(tv)
+            files[f"problems/{tid}/paper/index.html"] = (
+                r.redirect(r.target_path(tid)) if r.is_settled(tv) else r.paper_page(tv)
+            )
         if tv.review_records is not None:  # F26-R16: one review page per target with one
             files[f"problems/{tid}/review/index.html"] = r.review_page(tv)
         for nid, nv in tv.nodes.items():
