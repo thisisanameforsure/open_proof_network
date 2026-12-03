@@ -1,0 +1,28 @@
+F36-T13: every label has a time; a borrowed one says so (Q10, the owner's ruling 2026-12-03)
+
+## Red (before the change)
+        assert marks["carried"][1] == "p2"
+>       assert "not in the video" not in both.page
+E       assert 'not in the video' not in '<!DOCTYPE h...>\n</html>\n'
+FAILED site/tests/test_f36_one_page.py::test_a_passage_with_no_part_takes_its_carrier_s_or_its_neighbour_s
+1 failed, 17 deselected in 1.32s
+
+## Green: uv run --frozen pytest -q site/tests/test_f36_one_page.py site/tests/test_f36_paper_view.py site/tests/test_grouping_outline.py site/tests/test_watch.py
+86 passed in 5.84s
+
+## Browser: uv run --frozen --with 'playwright==1.58.0' python -m pytest -q site/tests/test_f36_one_page_browser.py site/tests/test_f36_paper_browser.py site/tests/test_watch_browser.py
+18 passed in 17.45s
+
+## Live erdos-753 rendered from graph origin/main 11602bd266c
+32 labels, 32 with a time: 12 own, 20 borrowed; 'not in the video' absent; no placeholder left.
+Borrowed (group <- the passage whose time, part):
+  choosability, choice-number, chromatic-bound, multipartite-graph, extreme-cases, two-per-class,
+  theorem-1-1, other-models, corollary-1-3, little-o  <- corollary-1-2 (p2, 0:49; no earlier passage has a part)
+  proposition-3-1, property-b, lemma-3-2, l32-random, l32-blow-up, p31-pigeonhole  <- p21-end (p6)
+  cited-chromatic, independence, chromatic-estimate, closing-question  <- ac-complement (p3)
+Browser at 1440: theorem-1-1's control reads "0:49", dashed and grey, title "The video does not reach
+this passage. Its part on Corollary 1.2". Screenshot kept uncommitted: it shows the paper's text.
+
+## The video's lower-bound line (ruling 2): no re-recording needed. The head explanation on graph
+main, 9ae92eb5 (r2, supersedes 3fd9c868), already narrates p9r5 as 'Alon's matching lower bound, which
+completes Theorem 1.1, is also proved in Lean on this record.' The live page's transcript carries it.

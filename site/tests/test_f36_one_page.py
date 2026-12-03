@@ -210,10 +210,19 @@ def paper_marks(page: str) -> dict[str, tuple[str, str | None]]:
         assert gid is not None
         summary = m.group(1).split("</summary>")[0]
         st = re.search(r'class="st st-([\w-]+)"', summary)
-        part = re.search(r'class="mk-time" href="#part-([\w-]+)"', m.group(2))
-        if part is None:
-            assert "not in the video" in m.group(2), gid.group(1)
+        part = re.search(r'class="mk-time(?: near)?" href="#part-([\w-]+)"', m.group(2))
         out[gid.group(1)] = (st.group(1) if st else "", part.group(1) if part else None)
+    return out
+
+
+def near_marks(page: str) -> dict[str, str]:
+    """Group -> the passage it borrows its time from, for labels whose time is a neighbour's."""
+    out: dict[str, str] = {}
+    for m in re.finditer(r'<div class="mk-wrap">(.*?)</details>(.*?)</div>', page, re.S):
+        gid = re.search(r'id="group-([\w-]+)"', m.group(1))
+        near = re.search(r'class="mk-time near".*?data-from="([\w-]+)"', m.group(2), re.S)
+        if gid and near:
+            out[gid.group(1)] = near.group(1)
     return out
 
 
@@ -243,10 +252,24 @@ def test_the_two_lists_agree(both: Site) -> None:
     assert marks["upper-bound"][1] == "p2" and marks["the-swap"][1] == "p2"
 
 
-def test_a_passage_with_no_part_takes_its_carrier_s_or_says_so(both: Site) -> None:
+def test_a_passage_with_no_part_takes_its_carrier_s_or_its_neighbour_s(both: Site) -> None:
+    """F36-Q10 as the owner ruled it: every label has a time. One the video does not reach takes
+    the part of the nearest label before it in the paper that has one (after it, if none is
+    before), and says that the time is a neighbour's."""
     marks = paper_marks(both.page)
     assert marks["carried"][1] == "p2"
-    assert marks["lower-bound"][1] is None
+    assert "not in the video" not in both.page
+    assert all(part is not None for _, part in marks.values()), marks
+    near = near_marks(both.page)
+    assert "lower-bound" in near and "carried" not in near
+    order = list(marks)
+    own = [g for g in order if g not in near]
+    for gid, src in near.items():
+        i = order.index(gid)
+        before = [g for g in own if order.index(g) < i]
+        after = [g for g in own if order.index(g) > i]
+        assert src == (before[-1] if before else after[0]), gid
+        assert marks[gid][1] == marks[src][1], gid
 
 
 def test_every_part_has_a_name_in_the_paper_or_says_there_is_none(both: Site) -> None:
