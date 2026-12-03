@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: '1 < LehmerMahlerMeasureProblem.lehmerConstant'
+  justification: 'The strict bound is the problem: lehmerConstant is the infimum of M(f) over f with M(f) > 1 (its docstring), so it is always ≥ 1, and Lehmer''s question is whether it is strictly greater than 1.'

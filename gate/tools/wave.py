@@ -297,6 +297,18 @@ def _scan_library(
     return names, modules, notations, lemmas, scopes
 
 
+#: A library or file instance (`local instance` reaches no other file).
+_INSTANCE_RE = re.compile(
+    r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:noncomputable|private|protected|scoped)\s+)*instance\b"
+)
+
+
+def declares_instance(text: str) -> bool:
+    """Whether a problem file declares an instance of its own outside its theorems: its port is
+    then the statement's, used or not by name (F14-T55, banach-mazur's sphere action)."""
+    return any(_INSTANCE_RE.match(line) for line in strip_comments(text).splitlines())
+
+
 def helper_names(fc: Path) -> dict[str, set[str]]:
     """Every definition the registry's helper library declares, by short name, with the namespace
     it lives in (theorems are not vocabulary a statement can use without the library)."""
@@ -820,7 +832,27 @@ LOCAL_STEM = "Local"
 
 
 _VARIABLE_RE = re.compile(r"^variable\s+(?P<groups>.+?)\s*$")
-_GROUP_SPLIT_RE = re.compile(r"[({\[⦃][^(){}\[\]⦃⦄]*[)}\]⦄]")
+_OPENERS = {"(": ")", "{": "}", "[": "]", "⦃": "⦄"}
+
+
+def binder_groups(text: str) -> list[str]:
+    """The top-level bracket groups of a binder run, each whole: `{A : Finset (Finset n)}` is one
+    group and `(Fin n)` inside `(I : Ideal (MvPolynomial (Fin n) k))` is none (F14-T54; a pattern
+    that matched only bracket-free groups split the first and read the second as binding `n`)."""
+    groups: list[str] = []
+    depth, start, stack = 0, 0, []
+    for i, ch in enumerate(text):
+        if ch in _OPENERS:
+            if depth == 0:
+                start = i
+            stack.append(_OPENERS[ch])
+            depth += 1
+        elif stack and ch == stack[-1]:
+            stack.pop()
+            depth -= 1
+            if depth == 0:
+                groups.append(text[start : i + 1])
+    return groups
 
 
 def _theorem_line(text: str, decl: str) -> int:
@@ -849,7 +881,7 @@ def section_variables(text: str, decl: str) -> list[str]:
             continue
         m = _VARIABLE_RE.match(line)
         if m is not None:
-            stack[-1].extend(g.strip() for g in _GROUP_SPLIT_RE.findall(m.group("groups")))
+            stack[-1].extend(g.strip() for g in binder_groups(m.group("groups")))
     return [g for frame in stack for g in frame]
 
 
@@ -864,12 +896,35 @@ def used_variables(
     (F14-T36: burning-number's `{V : Type}` beside `variable {V : Type*}`, erdos-1088's `fun d`
     beside `variable {d : Nat}`, each drafted with both and refused at step 7)."""
     tokens = set(_TOKEN_RE.findall(statement_text)) - set(own)
+    # A chosen variable's type may name an earlier one the statement never writes:
+    # `(A : Finset (Finset (Fin m)))` needs `(m : Nat)` (F14-T54).
+    while True:
+        more = {
+            n
+            for group in groups
+            if not group.startswith("[")
+            and any(b in tokens for b in group[1:-1].split(":", 1)[0].split())
+            for n in _TOKEN_RE.findall(group[1:-1].split(":", 1)[-1])
+        } - set(own)
+        if more <= tokens:
+            break
+        tokens |= more
     chosen: list[str] = []
     names: set[str] = set()
+    # An instance group comes only when every section variable it names is chosen: `[Module R M]`
+    # beside a chosen `R` and an unchosen `M` would name what the draft does not bind (F14-T54).
+    section_names = {
+        n
+        for group in groups
+        if not group.startswith("[")
+        for n in group[1:-1].split(":", 1)[0].split()
+        if _TOKEN_RE.fullmatch(n)
+    }
     for group in groups:
         inner = group[1:-1]
         if group.startswith("["):
-            if any(n in names for n in _TOKEN_RE.findall(inner)):
+            over = set(_TOKEN_RE.findall(inner)) & section_names
+            if over and over <= names:
                 chosen.append(group)
             continue
         head = inner.split(":", 1)[0]
@@ -1310,7 +1365,6 @@ _NOTATION_RE = re.compile(
 )
 # A file's `local macro "𝔽ₚⁿ" : term => …` is its notation too, and a pattern may open with a
 # variable (`notation f " ≪ " g`), as the library's do (F14-T49, T51).
-_GROUP_RE = re.compile(r"\(([^()]*)\)")
 
 
 def leading_binders(prop: str) -> tuple[str, int] | None:  # noqa: PLR0911 — one exit per shape
@@ -1331,9 +1385,16 @@ def leading_binders(prop: str) -> tuple[str, int] | None:  # noqa: PLR0911 — o
         segment = rest[:comma].strip()
         if any(ch in segment for ch in "{⦃[") or _binder_has_condition(segment):
             return None
-        parts = _GROUP_RE.findall(segment) if segment.startswith("(") else [segment]
-        if segment.startswith("(") and _GROUP_RE.sub("", segment).strip():
-            return None  # something beside parenthesised groups
+        # Balanced groups: `(x : Option (List R))` is one (F14-T54).
+        parts = [segment]
+        if segment.startswith("("):
+            found = binder_groups(segment)
+            rest_text = segment
+            for g in found:
+                rest_text = rest_text.replace(g, " ", 1)
+            if rest_text.strip():
+                return None  # something beside parenthesised groups
+            parts = [g[1:-1] for g in found]
         for part in parts:
             head, colon, typ = part.partition(":")
             bound = head.split()
@@ -1569,7 +1630,7 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
     # The section's `variable`s the statement uses come first among its binders (F14-T23).
     own = bound_names(prop) | {
         n
-        for group in _GROUP_SPLIT_RE.findall(binders)
+        for group in binder_groups(binders)
         if not group.startswith("[")
         for n in group[1:-1].split(":", 1)[0].split()
         if _TOKEN_RE.fullmatch(n)
@@ -1629,11 +1690,13 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
     literals = notations_used(whole, lib_notations)
     # F14-T40: another problem file the statement reaches is ported, never left out or refused.
     problems = problem_imports_used(text, whole, fc)
-    if (local or used or literals or problems) and not hand.defs:  # local: names and notations
+    # The file's own instance is the statement's whether or not it is named (F14-T55).
+    own_instance = declares_instance(port_body(text)[0]) if not local else False
+    if (local or own_instance or used or literals or problems) and not hand.defs:
         modules = helper_modules(fc)
         try:
             body = ""
-            if local:
+            if local or own_instance:
                 # The file's own definitions may use the library too: port what they use.
                 body, _imports = port_body(text)
                 in_body = helpers_used_in_body(
@@ -1648,7 +1711,7 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
                 port_library_module(fc, module, ports, catalog)
             for module in problems:
                 port_problem_module(fc, module, ports, catalog)
-            if local:
+            if local or own_instance:
                 resting = sorted(
                     n
                     for n in row.get("local_defs") or []
