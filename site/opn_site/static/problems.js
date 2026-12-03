@@ -23,8 +23,8 @@
   };
   var chips = Array.prototype.slice.call(document.querySelectorAll("button[data-area]"));
   var wordsChip = document.querySelector("button[data-flag=words]");
-  var SORT_WORDS = { recent: "most recent activity", open: "most statements open", name: "name" };
-  var state = { q: "", status: "", steward: "", sort: "recent", area: "", words: false, open: false };
+  var SORT_WORDS = { work: "most work on the record", recent: "most recent activity", open: "most statements open", name: "name" };
+  var state = { q: "", status: "", steward: "", sort: "work", area: "", words: false, open: false };
   var shownWaiting = pageSize;
 
   function read() {
@@ -32,7 +32,7 @@
     state.q = p.get("q") || "";
     state.status = p.get("status") || "";
     state.steward = p.get("steward") || "";
-    state.sort = p.get("sort") || "recent";
+    state.sort = p.get("sort") || "work";
     state.area = p.get("area") || "";
     state.words = p.get("words") === "1";
     state.open = p.get("open") === "1";
@@ -41,7 +41,7 @@
     if (legacy === "proved") { state.status = "proved"; }
     if (legacy === "unstewarded") { state.steward = "needs"; }
     if (legacy === "words") { state.words = true; }
-    if (!SORT_WORDS[state.sort]) { state.sort = "recent"; }
+    if (!SORT_WORDS[state.sort]) { state.sort = "work"; }
   }
 
   function write() {
@@ -49,7 +49,7 @@
     if (state.q) { p.set("q", state.q); }
     if (state.status) { p.set("status", state.status); }
     if (state.steward) { p.set("steward", state.steward); }
-    if (state.sort !== "recent") { p.set("sort", state.sort); }
+    if (state.sort !== "work") { p.set("sort", state.sort); }
     if (state.area) { p.set("area", state.area); }
     if (state.words) { p.set("words", "1"); }
     if (state.open) { p.set("open", "1"); }
@@ -72,7 +72,13 @@
   }
 
   function order(rows) {
+    var num = function (r, k) { return parseInt(r.getAttribute("data-" + k) || "0", 10); };
     var by = {
+      // F34-T59: contributions, then statements proved, then newest activity, then name
+      work: function (x, y) {
+        return num(y, "contribs") - num(x, "contribs") || num(y, "proved") - num(x, "proved") ||
+          by.recent(x, y);
+      },
       recent: function (x, y) {
         var d = (y.getAttribute("data-last") || "").localeCompare(x.getAttribute("data-last") || "");
         return d || x.getAttribute("data-name").localeCompare(y.getAttribute("data-name"));

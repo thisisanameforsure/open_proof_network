@@ -9,11 +9,11 @@
 <label class="filter filter-search">Search problems<input class="input" type="search" name="q" placeholder="Name, number or words in the statement" autocomplete="off"></label>
 <label class="filter">Status<select class="input" name="status"><option value="">Any status</option><option value="worked">Being worked on</option><option value="notstarted">Open, not started</option><option value="proved">Proved</option></select></label>
 <label class="filter"><span>$steward_term</span><select class="input" name="steward"><option value="">Any</option><option value="has">Has a steward</option><option value="needs">Needs a steward</option></select></label>
-<label class="filter">Sort<select class="input" name="sort"><option value="recent">Most recent activity</option><option value="open">Most statements open</option><option value="name">Name</option></select></label>
+<label class="filter">Sort<select class="input" name="sort"><option value="work">Most work on the record</option><option value="recent">Most recent activity</option><option value="open">Most statements open</option><option value="name">Name</option></select></label>
 </div>
 <div class="chips" role="group" aria-label="Area" data-filters hidden>$chips</div>
 <section class="problems-section" data-section="worked">
-<div class="section-head"><h2><span class="sec">§1</span> With work on the record</h2><span class="section-note"><span class="count" data-count>$worked_n</span> <span data-noun>$worked_noun</span> · sorted by <span data-sort-words>most recent activity</span></span></div>
+<div class="section-head"><h2><span class="sec">§1</span> With work on the record</h2><span class="section-note"><span class="count" data-count>$worked_n</span> <span data-noun>$worked_noun</span> · sorted by <span data-sort-words>most work on the record</span></span></div>
 <div class="prows">
 $worked
 </div>
