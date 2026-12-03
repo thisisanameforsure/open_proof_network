@@ -3,8 +3,9 @@ code, and found the pages promising what the service does not do. Each test here
 class of those findings to the thing the service actually is, so the next drift fails the build:
 
 * the Quick start's tutorial proof is the statement the gate holds it to, and passes step 2;
-* every route a Docs page, AGENTS.md or an error code's remedy names is a route the service has;
-* every ``opn-gate`` command they name is a command of the CLI;
+* every route a Docs page or an error code's remedy names is a route the service has (AGENTS.md's
+  are held by ``gate/tests/test_finding_guide_names_exist.py``);
+* every ``opn-gate`` command they or AGENTS.md name is one of the CLI's, subcommands and flags;
 * the Submit page's artifact types are the ones ``POST /submissions`` accepts;
 * the Connect page names every read that needs a token;
 * AGENTS.md's MCP appendix gives each operation the arguments its schema takes;
@@ -117,23 +118,45 @@ def test_every_route_an_error_remedy_names_is_served() -> None:
     assert not {k: v for k, v in missing.items() if v}
 
 
-def subcommands() -> set[str]:
+def command_problem(words: list[str]) -> str | None:
+    """What is wrong with the words after ``opn-gate``, read against the CLI's own parser: each
+    subcommand, then each flag. A placeholder (``<node>``) or a value ends the subcommands."""
     parser = cli.build_parser()
-    action = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
-    return set(action.choices)
+    rest = list(words)
+    while rest:
+        nested = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
+        if not nested or not re.fullmatch(r"[a-z][a-z-]*", rest[0]):
+            break
+        word = rest.pop(0)
+        if word not in nested[0].choices:
+            return f"no command {word!r}"
+        parser = nested[0].choices[word]
+    flags = {f for a in parser._actions for f in a.option_strings}
+    unknown = [w for w in rest if w.startswith("--") and w.split("=")[0] not in flags]
+    return f"no flag {unknown}" if unknown else None
+
+
+def commands(text: str) -> list[list[str]]:
+    """The words after each ``opn-gate`` written in backticks, a line break inside one included."""
+    prose = re.sub(r"^```.*?^```[ \t]*$", "", text, flags=re.S | re.M)  # run by the walkthrough
+    spans = re.findall(r"`(opn-gate [^`]+)`", prose)
+    return [span.split()[1:] for span in spans]
 
 
 def test_every_opn_gate_command_named_exists(pages: dict[str, str]) -> None:
-    known = subcommands()
+    assert command_problem(["curator", "status"]) is not None  # the finding itself
+    assert command_problem(["status", "<node>", "--no-such-flag"]) is not None
     texts = {"AGENTS.md": GUIDE} | {code: entry.remedy for code, entry in codes.CATALOG.items()}
-    texts |= {rel: plain(pages[rel]) for rel in docs_rels()}
-    unknown = {
-        (where, word)
+    for rel in docs_rels():
+        texts[rel] = re.sub(r"</?code[^>]*>", "`", main_text(pages[rel]))
+    assert len(commands(GUIDE)) >= 8, "the guide's commands are not being read"
+    wrong = {
+        (where, " ".join(words)): problem
         for where, text in texts.items()
-        for word in re.findall(r"opn-gate ([a-z][a-z-]*)", text)
-        if word not in known
+        for words in commands(text)
+        if (problem := command_problem(words)) is not None
     }
-    assert not unknown
+    assert not wrong, wrong
 
 
 def test_the_submit_page_lists_the_artifact_types_the_service_takes(
@@ -168,30 +191,31 @@ def test_quick_start_does_not_say_every_route_is_an_operation(pages: dict[str, s
     )
 
 
-APPENDIX_ROW = re.compile(r"^\| (`[^|]+`) \| [^|]* \| ([^|]*) \|$", re.M)
+def appendix_signatures() -> list[tuple[str, str | None]]:
+    """Every operation in the appendix's first column, with the argument list written after it."""
+    rows = [
+        line.split("|")[1]
+        for line in GUIDE[GUIDE.index("## Appendix: the MCP tools") :].splitlines()
+        if line.startswith("| `") and "](" not in line
+    ]
+    found = [m.groups() for row in rows for m in re.finditer(r"`([a-z_]+)(?:\(([^)]*)\))?`", row)]
+    return [(name, args) for name, args in found if name in BY_NAME]
 
 
 def test_agents_md_appendix_gives_each_operation_its_arguments() -> None:
-    wrong = []
-    for names, notes in APPENDIX_ROW.findall(GUIDE):
-        sigs = re.findall(r"`([a-z_]+)(?:\(([^)]*)\))?`", names)
-        for name, args in sigs:
-            if name not in BY_NAME:
-                continue
-            schema = BY_NAME[name].input_schema
-            props = set(schema.get("properties", {}))
-            required = set(schema.get("required", []))
-            if args:
-                listed = {a.strip().rstrip("?"): a.strip().endswith("?") for a in args.split(",")}
-                for arg, optional in listed.items():
-                    if arg not in props or optional == (arg in required):
-                        wrong.append((name, arg))
-                wrong += [(name, f"missing {p}") for p in sorted(props - set(listed))]
-            # A rename's left side is what the caller passes, so it is one of the schema's
-            # arguments; checked where the row names one operation, so the cell is its own.
-            if len(sigs) == 1:
-                for renamed in re.findall(r"`([a-z_]+)`(?: and `([a-z_]+)`)? →", notes):
-                    wrong += [(name, r) for r in renamed if r and r not in props]
+    """The arguments of an operation are its ``input_schema``'s, all of them, ``?`` on exactly
+    the optional ones. An operation with arguments and none written is wrong too: that is where
+    ``accept_dco`` said ``version`` and ``accepted`` for ``dco``, unseen."""
+    found = appendix_signatures()
+    assert {name for name, _ in found} == set(BY_NAME), "the test must read every operation"
+    wrong = {}
+    for name, args in found:
+        schema = BY_NAME[name].input_schema
+        required = set(schema.get("required", []))
+        want = {p if p in required else f"{p}?" for p in schema.get("properties", {})}
+        got = {a.strip() for a in (args or "").split(",") if a.strip()}
+        if got != want:
+            wrong[name] = {"not in the schema": got - want, "missing": want - got}
     assert not wrong, wrong
 
 
@@ -205,7 +229,7 @@ def test_the_docs_promise_no_unbuilt_identity_feature(pages: dict[str, str]) -> 
     assert "If the token is ever lost, sign in again" not in token  # refused while it is live
     assert "lapsed or been lost" not in GUIDE
     assert "raises rate limits" not in GUIDE
-    # POST /tokens/recover is not built (F05-T30)
+    # POST /tokens/recover is not built (F05-T34)
     assert "recover" not in codes.CATALOG["token-expired"].remedy
 
 

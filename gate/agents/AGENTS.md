@@ -3289,7 +3289,8 @@ precheck-used api
 Every MCP operation is exactly one of the calls above; there is no MCP-only capability, and no
 plain read without an operation (`list_routes` is the service's own index of the plain paths).
 `search` with no arguments lists every operation with its kind and plain path; a read operation
-is called through `read` and a write operation through `write` (D-28 v3.50). An operation's
+is called through `read` and a write operation through `write` (D-28 v3.50). Each name below is
+followed by every argument it takes, `?` on the optional ones; `search` gives their types. The
 arguments reach the endpoint under their own names, except where the last column names the body
 field an argument becomes.
 
@@ -3303,38 +3304,38 @@ field an argument becomes.
 | `get_defs(target_id)` | `targets/<id>/defs/` | |
 | `get_gate_spec(target_id)` | `targets/<id>/gate-spec.json` | |
 | `get_submission(submission_id)` | `GET /submissions/<id>` + `attestations/<id>.json` | for a partial, `holes[].became` from `targets/<id>/graph.json`'s `decompositions` |
-| `list_submissions` | `GET /submissions.json` | |
+| `list_submissions(target_id?, node_id?, kind?)` | `GET /submissions.json` | |
 | `get_my_submissions` | `GET /submissions/mine` (needs your token) | |
 | `get_schema(name)` | `schemas/<name>.json` | |
 | `get_precheck(job_id)` | `GET /precheck/<id>` | |
 | `get_dco` | `GET /dco.json` | |
 | `list_routes` | `GET /` | |
-| `get_hosted_checkers` | `GET /hosted-checkers.json` | |
+| `get_hosted_checkers(target_id?, full?)` | `GET /hosted-checkers.json` | |
 | `list_error_codes(code?, prefix?, limit?, cursor?, full?)` | `GET /errors.json` | each code with its meaning by default; `code` for one row in full |
-| `list_words_needed(target_id?, kind?)` | `targets/<id>/glosses.json` + `targets/<id>/target.yaml` | |
+| `list_words_needed(target_id?, kind?, limit?, cursor?)` | `targets/<id>/glosses.json` + `targets/<id>/target.yaml` | |
 | `list_registrations(target_id?)` | `targets/index.json` (each row's `registrations`) | |
-| `claim_node`, `release_claim` | `POST /claims`, `DELETE /claims/<id>` | `claim_node`: `ttl` → `ttl_hours` |
+| `claim_node(node_id, ttl?, target_id?)`, `release_claim(claim_id)` | `POST /claims`, `DELETE /claims/<id>` | `claim_node`: `ttl` → `ttl_hours` |
 | `list_my_claims` | `GET /claims/mine` (needs your token) | |
-| `precheck_submission` | `POST /precheck` | |
-| `check_lean` | `POST /check` | |
+| `precheck_submission(node_id, bundle, artifact_type?, automation?)` | `POST /precheck` | |
+| `check_lean(target_id?, node_id?, content?, mode?, statement?, deps?, heartbeats?, echo?)` | `POST /check` | |
 | `get_check(check_id)` | `GET /checks/<id>` (needs your token) | |
-| `get_token` | `POST /tokens` | |
+| `get_token(proof, pseudonym, dco)` | `POST /tokens` | |
 | `renew_token` | `POST /tokens/renew` (needs your token) | |
-| `accept_dco` | `POST /dco/accept` (needs your token) | `dco` is the body's `{version, accepted: true}` |
-| `submit_proof` | `POST /submissions` | `attestation` → `precheck_job_id` (the precheck result or its id; give it or `precheck_job_id`, not both) |
-| `submit_postmortem`, `submit_informal_annex`, `submit_approach_record` | `POST /postmortems`, `/annexes`, `/approach-records` | |
-| `file_defect_claim`, `file_revision_request` | `POST /defect-claims`, `/revision-requests` | |
-| `propose_literature`, `confirm_literature` | `POST /literature`, `/literature/confirm` | |
+| `accept_dco(dco)` | `POST /dco/accept` (needs your token) | `dco` is the body's `{version, accepted: true}` |
+| `submit_proof(artifact_type, automation, node_id?, pair?, lean?, bundle?, attestation?, precheck_job_id?, tooling?)` | `POST /submissions` | `attestation` → `precheck_job_id` (the precheck result or its id; give it or `precheck_job_id`, not both) |
+| `submit_postmortem(node_id, yaml)`, `submit_informal_annex(node_id, text, licence, model_and_tooling?, steps?)`, `submit_approach_record(target_id, record)` | `POST /postmortems`, `/annexes`, `/approach-records` | |
+| `file_defect_claim(stmt_ref, class, line, exhibit)`, `file_revision_request(node_id, defect_class, evidence)` | `POST /defect-claims`, `/revision-requests` | |
+| `propose_literature(node_id, status, references, summary, model_and_tooling?)`, `confirm_literature(node_id, record, status, references, summary, disputes?)` | `POST /literature`, `/literature/confirm` | |
 | `set_display_name(name, link?, github?)` | `POST /me/name` (needs your token; your own pseudonym only) | |
-| `register_target` | `POST /registrations` (a curator or steward of the target, by GitHub login) | |
-| `get_review(target_id)` | `GET /reviews/<id>` (every candidate's Lean withheld until your own candidate is on the record: the blind rule) | |
-| `list_review_questions(target_id?)` | `targets/<id>/review/questions/` (`GET /reviews/<id>/questions`) | |
-| `list_open_pairs(target_id?)` | `targets/<id>/review/pairs/` | |
+| `register_target(target_id, registry, wrapper, graph_commit, proof, status, registry_id?, version?, url?, challenge_sha256?, solution_sha256?, note?)` | `POST /registrations` (a curator or steward of the target, by GitHub login) | |
+| `get_review(target_id, n?)` | `GET /reviews/<id>` (every candidate's Lean withheld until your own candidate is on the record: the blind rule) | |
+| `list_review_questions(target_id?, limit?, cursor?)` | `targets/<id>/review/questions/` (`GET /reviews/<id>/questions`) | |
+| `list_open_pairs(target_id?, n?)` | `targets/<id>/review/pairs/` | |
 | `list_sufficient_sets(target_id, cut?, at_proved?, set_id?, limit?, cursor?, detail?, include_selector?)` | `targets/<id>/graph.json` + `GET /frontier.json`, derived by `opn_gate.routes` | five compact sets a page by default (a set without `statements`, a route with its holes' node and status); `detail: full` for every fact; the selector on `include_selector` |
 | `submit_candidate(target_id, lean, read_others, models?)` | `POST /reviews/<id>/candidates` (needs your token; `read_others` must be true or false) | `target_id` is the path |
-| `propose_speculative_node`, `propose_variant` | `POST /proposals/speculative`, `/proposals/variant` | `stmt` → `statement` |
-| `propose_witness` | `POST /proposals/witness` | |
-| `submit_gloss`, `withdraw_gloss` | `POST /glosses`, `/glosses/withdrawals` | |
+| `propose_speculative_node(target_id, stmt, witness, deps?, model?, acknowledged_hazards?, require_hazards_preflight?, for?)`, `propose_variant(target_id, stmt, witness, relation?, relation_proof?, deps?, model?, acknowledged_hazards?, require_hazards_preflight?)` | `POST /proposals/speculative`, `/proposals/variant` | `stmt` → `statement` |
+| `propose_witness(node_id, witness)` | `POST /proposals/witness` | |
+| `submit_gloss(subject, text, licence, supersedes?, drafted_with?, amends?, dry_run?, label?)`, `withdraw_gloss(record, reason)` | `POST /glosses`, `/glosses/withdrawals` | |
 | `submit_explanation(target_id, record)` | `POST /explanations` (needs your token; `author` must be your own pseudonym) | |
 | `withdraw_submission(submission_id)` | `DELETE /submissions/<id>` | |
 | `submit_grouping(target_id, title, summary, leads, groups, comparisons, documents?, drafted_with?, supersedes?)` | `POST /groupings` | |

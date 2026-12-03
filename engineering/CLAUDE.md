@@ -2190,3 +2190,10 @@ The law of the project:
   of the source before any push, since the permission covers the record and not the test suite. **Check the
   owner of a VM process before ending it**: a hung Docker left a `com.apple.Virtualization` process that was the
   Claude app's, seen by `lsof`, not by its name.
+
+- 2026-12-03 — A guard can be green because it read almost nothing. The test that held AGENTS.md's MCP
+  appendix to the schemas matched 11 of 42 rows (an empty last cell broke its pattern), passed, and was
+  reported as covering the guide; so was a route check that never opened the guide (an older test did).
+  A test that scans a document asserts how much it read (`found == set(BY_NAME)`). And "the output
+  blocks are not compared", said after a grep that found nothing, was false: the runner was one import
+  away. An empty grep is not a finding (F10-T51).
