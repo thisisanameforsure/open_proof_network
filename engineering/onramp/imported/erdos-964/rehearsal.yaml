@@ -22,4 +22,10 @@ proofs:
     theorem: Erdos964.R_set_contains_pos_rationals
     term_file: proofs/eberhard-every-rational.term
 grouping: ../../../evidence/F35/pilot/964/grouping.yaml
+# The pilot grouping was drafted from the repository before anything was vendored. One of its 33
+# groups, `gpy-not-imported`, lists the six modules the proof does not import; the vendored tree
+# is the import closure (F35-Q30), so they are not in it and the group cannot resolve (shown by
+# round 2 of the rehearsal, run 46999399545). The grouping that merges must not have it.
+grouping_drop:
+  - gpy-not-imported
 arxiv: 2505.00727v2

@@ -1268,6 +1268,17 @@ class Rehearsal:
         def check() -> dict[str, Any]:
             doc = yaml.safe_load(source.read_text(encoding="utf-8"))
             doc["target"] = self.target
+            # A draft made before the import was vendored may group files the vendoring leaves
+            # out (F35-Q30: the closure only). rehearsal.yaml names such groups and the report
+            # says they were dropped; nothing else of the draft is touched.
+            drop = {str(g) for g in self.inputs.get("grouping_drop") or []}
+            known = {str(g.get("id")) for g in doc.get("groups") or []}
+            if drop - known:
+                raise StepError(
+                    "rehearsal.yaml drops a group the draft does not have",
+                    {"unknown": sorted(drop - known)},
+                )
+            doc["groups"] = [g for g in doc.get("groups") or [] if str(g.get("id")) not in drop]
             if held and doc.get("documents"):
                 for document in doc["documents"]:
                     if document.get("source"):
@@ -1286,6 +1297,7 @@ class Rehearsal:
             ]
             out = {
                 "groups": len(doc.get("groups") or []),
+                "dropped_groups": sorted(drop),
                 "problems": by_code,
                 "members_that_do_not_resolve": unknown,
                 "other": [

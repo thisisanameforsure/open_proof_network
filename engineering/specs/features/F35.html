@@ -555,6 +555,18 @@ named, a replayer of the gate&rsquo;s own that takes one module exactly, would s
 and is a change to R4&rsquo;s &ldquo;with <code>leanchecker</code>&rdquo;: the owner&rsquo;s, if the time
 is ever wanted back.</p>
 
+<p><strong>F35-Q36 &mdash; A grouping names only what the import vendors (T14).</strong> The pilot
+grouping of Erd&#337;s 964 was drafted from the repository, before anything was vendored, and one of its
+33 groups, <code>gpy-not-imported</code>, lists the six modules the proof does not import. The vendored
+tree is the import closure (Q30), so they are not in the declaration index and the gate refuses the
+record: <code>grouping-member-unknown</code>, and nothing else of the draft (round 2 of the rehearsal).
+The check is right. The rehearsal drops that group by name and says so
+(<code>grouping_drop</code> in <code>rehearsal.yaml</code>); the grouping that merges for T11 must be the
+draft without it, and its sentences that count &ldquo;179 local modules&rdquo; or call those files
+vendored need the same correction by whoever signs it. The other course, vendoring the six files so the
+group stands, means building six modules nobody has built at the pin for the sake of a note that they are
+unused.</p>
+
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, every question settled but the grants&rsquo; wording (Q13)
 &mdash; written from the owner&rsquo;s brief of 2026-11-28 and two rounds of rulings on 2026-11-29 (landing
@@ -611,8 +623,19 @@ without a grant, and the further node&rsquo;s proposal and admission all pass; a
 under each of the three options maps (Q31); the replay killed the main module&rsquo;s checker (Q35), so
 nothing after the import build ran &middot; <strong>T16 &#10003; 2026-12-03</strong> (every checker one
 environment at a time; a kill reported as a kill; 3 tests red first, one real-toolchain test of a module
-with sub-modules; <code>engineering/evidence/F35/task-16.txt</code>; Q35; shown on Mathlib by round 2 or
-not at all)</div>
+with sub-modules; <code>engineering/evidence/F35/task-16.txt</code>; Q35; shown on Mathlib by round 2) &middot; <strong>round 2, run 46999399545 (2026-12-03), job
+source-options: every act of the import passes on Mathlib, in the sandbox, on a clone of the live
+graph</strong> (35 rows pass, the one that fails is the pilot grouping, Q36): the import build in 42
+minutes (592 modules compiled, peak 7.1 GiB of the 14 allowed; all 592 replayed, the main module with its
+174 beneath it included; 3,805 declarations indexed, none unprinted; the three entry theorems on the
+standard three axioms), signed, its oleans served from the runner; each of the two proofs written by
+<code>import-proof-file</code>, prechecked in the image, passed by the authoritative gate under the 7 GiB
+cap (Q10 holds), re-derived on the merge, signed, credited on the upstreaming line with the authors named,
+and reproduced identical; both nodes proved and the target resolved in the rendered products; the
+paper&rsquo;s source fetched from arXiv and held; <code>engineering/evidence/F35/task-14.txt</code>.
+<em>Stood in</em>, and so still not shown: the grants, the re-pin and a pinned image digest, the gate key,
+the S3 upload and CloudFront fetch, the graph&rsquo;s import-build workflow (Q20), real pull requests with
+the ruleset and the merge actor, a real reviewer for step 9 on the root</div>
 
 <h2>Tasks</h2>
 <table>

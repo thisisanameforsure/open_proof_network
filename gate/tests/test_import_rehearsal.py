@@ -103,6 +103,41 @@ def write_inputs(tmp_path: Path, **changes: Any) -> Path:
     return inputs
 
 
+def write_grouping(inputs: Path) -> None:
+    """A draft grouping over the fixture import: one group that resolves against the index the
+    build writes, and one over a file the vendored tree does not hold, which rehearsal.yaml
+    names to be dropped."""
+
+    def group(gid: str, member: dict[str, str]) -> dict[str, Any]:
+        return {
+            "id": gid,
+            "title": f"The group {gid}",
+            "summary": "A group of the fixture draft.",
+            "kind": "plumbing",
+            "parent": None,
+            "members": [member],
+            "anchor": None,
+            "formalized": True,
+        }
+
+    doc = {
+        "schema": "grouping/v1",
+        "target": "some-other-target",
+        "title": "The fixture development, grouped",
+        "documents": [],
+        "groups": [
+            group("main", {"import": NAME, "declaration": ENTRY}),
+            group("not-vendored", {"import": NAME, "modules": "Fix.NeverVendored"}),
+        ],
+        "differences": [],
+        "author": CURATOR,
+        "drafted_with": None,
+        "date": "2026-12-03",
+        "supersedes": None,
+    }
+    (inputs / "grouping.yaml").write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+
+
 def rows(report: dict[str, Any]) -> dict[str, str]:
     return {str(row["step"]): str(row["status"]) for row in report["steps"]}
 
@@ -267,7 +302,8 @@ def test_real_rehearsal_of_the_fixture_import_passes_every_step(
     monkeypatch.setattr(sandbox, "SandboxToolchain", LocalSandbox)
     monkeypatch.setattr(cli, "ensure_image", lambda _spec, *, build: "local")
     graph = clone_of_fixture(tmp_path)
-    inputs = write_inputs(tmp_path)
+    inputs = write_inputs(tmp_path, grouping="grouping.yaml", grouping_drop=["not-vendored"])
+    write_grouping(inputs)
     rehearsal = tool.Rehearsal(
         inputs,
         graph,
@@ -288,6 +324,11 @@ def test_real_rehearsal_of_the_fixture_import_passes_every_step(
     bad = {name: status for name, status in rows(report).items() if status != "pass"}
     assert not bad, said(report)
     assert report["ready"] is True and report["verdict"] == "READY"
+    # The draft grouping resolves against the index the build wrote, once the group over a
+    # file the import does not vendor is dropped, and the report says which was.
+    grouped = next(r for r in report["steps"] if r["step"].startswith("the drafted grouping"))
+    assert grouped["dropped_groups"] == ["not-vendored"] and grouped["groups"] == 1
+    assert grouped["index_loaded"] is True and grouped["problems"] == {}
     published = next(r for r in report["steps"] if r["step"].startswith("publish the oleans"))
     assert published["url"].startswith("https://localhost:") and published["objects"]
     state = next(r for r in report["steps"] if r["step"].startswith("the rendered state"))

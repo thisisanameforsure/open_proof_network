@@ -76,6 +76,11 @@ uv run --frozen pytest -q -m lean gate/tests/test_import_build.py -k prefix_repl
   the real leanchecker without --fresh on Top, Top.A, Top.B: each asked by name, each answers, the
   plan carries LEAN_NUM_THREADS=1
 
-== not shown
-- That 175 modules replayed one after another in one process stay under 14 GiB on Mathlib, and how
-  long that takes: round 2 of the rehearsal.
+== shown on Mathlib: round 2, run 46999399545 on 365a187b, job source-options (143887570863)
+  import-build: 592 modules compiled at 1406 s (peak 7070 MiB, container cgroup)
+  import-build: 592 of 592 modules answered the replay at 2477 s (peak 6563 MiB)
+So the replay of all 592, the main module with its 174 sub-modules among them, took 1071 s in
+batches of four, and the call's peak was 6.6 GiB against the 14 GiB that killed it in round 1.
+(Round 1 had reached the main module about as fast: the whole of its build and 591 replays was
+under 37 minutes. What the prefix replay costs is the second replay of its sub-modules, inside
+those 1071 s; it was not timed apart.)
