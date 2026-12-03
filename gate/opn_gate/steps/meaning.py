@@ -43,7 +43,9 @@ target, three more imports of Mathlib's environment.
 
 from __future__ import annotations
 
-from opn_gate import judging, layout, uses
+from collections.abc import Callable, Sequence
+
+from opn_gate import judging, layout, node_imports, uses
 from opn_gate.steps import artifact
 from opn_gate.steps import stage as staging
 from opn_gate.steps.base import RunContext, StepResult
@@ -57,7 +59,9 @@ MEANING_DIR = judging.STATEMENT_DIR
 MEANING_KEY = "statement_meaning"
 
 
-def carried(own: str, staged: staging.Staged) -> dict[str, list[str]]:
+def carried(
+    own: str, staged: staging.Staged, roots: Callable[[str], Sequence[str]] | None = None
+) -> dict[str, list[str]]:
     """The use lines of every *other* proof staged for this build: node id -> the modules its
     merged ``Proof.lean`` declares (R22). Each is an import of a module the artifact's Context,
     or one of its own uses, brings in, so each is in the artifact's environment. Read from the
@@ -73,7 +77,9 @@ def carried(own: str, staged: staging.Staged) -> dict[str, list[str]]:
         parsed = layout.parse_statement(statement.read_text(encoding="utf-8"))
         if not isinstance(parsed, layout.Statement):
             continue
-        modules = uses.declared(parsed, proof.read_text(encoding="utf-8"), node_id).modules
+        modules = uses.declared(
+            parsed, proof.read_text(encoding="utf-8"), node_id, roots(node_id) if roots else ()
+        ).modules
         if modules:
             found[node_id] = list(modules)
     return dict(sorted(found.items()))
@@ -100,7 +106,9 @@ def guard(  # noqa: PLR0911 — one return per way the comparison can end
     node = ctx.node
     if node is None:
         return None
-    below = carried(node.node_id, staged)
+    # F35-R6: a proof below may carry import lines beside its use lines; they are read past.
+    nodes_dir = node.path.parent
+    below = carried(node.node_id, staged, lambda n: node_imports.roots_for(nodes_dir / n))
     claims = claims_statement(node.node_id, node.statement.decl_name, staged)
     if not claims and not declared and not below:
         return None

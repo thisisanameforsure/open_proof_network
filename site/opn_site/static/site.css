@@ -1851,6 +1851,31 @@ svg.dag[data-view^="hard/"] .node.harder, svg.dag[data-view^="hard/"] .junction.
   .picker-head .route-tabs button { min-height: 44px; padding: 4px 16px; }
 }
 
+/* F35-T9 (D-37 v3.53): the shown grouping on a problem page — one static section, an outline. */
+.grouping { max-width: 92ch; padding-bottom: var(--s8); }
+.grouping .g-title { margin: var(--s3) 0 var(--s2); font-size: 17px; }
+.grouping .g-sub { margin: var(--s6) 0 var(--s2); font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.grouping ul.g-docs, .grouping ul.g-others, .grouping ul.g-diffs { margin: 0; padding-left: var(--s6); font-size: 15px; }
+.grouping li { overflow-wrap: anywhere; }
+.grouping ol.g-outline { list-style: none; margin: 0; padding: 0; }
+.grouping ol.g-outline ol.g-outline { margin: var(--s3) 0 0 var(--s1); padding-left: var(--s5); border-left: 1px solid var(--rule); }
+.grouping .g-item { margin: 0 0 var(--s5); }
+.grouping .g-item:last-child { margin-bottom: 0; }
+.grouping .g-item p { margin: 2px 0; }
+.grouping .g-kind { font-family: var(--sans); font-size: 12.5px; color: var(--muted); margin-left: var(--s2); }
+.grouping .g-not { font-family: var(--sans); font-size: 12.5px; margin-left: var(--s2); white-space: nowrap; }
+.grouping .g-unformalized > .g-head strong { color: var(--muted); }
+.grouping .g-summary { font-size: 15.5px; }
+.grouping .g-anchor, .grouping .g-members, .grouping .g-foot, .grouping .g-coverage { font-family: var(--sans); font-size: 13.5px; color: var(--muted); }
+.grouping .g-quote { font-family: var(--serif); font-style: italic; }
+.grouping code { font-size: 12.5px; overflow-wrap: anywhere; }
+.grouping dl.g-diff { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--s4); margin: var(--s1) 0 var(--s3); font-size: 14.5px; }
+.grouping dl.g-diff dt { font-family: var(--sans); font-size: 13px; color: var(--muted); }
+.grouping dl.g-diff dd { margin: 0; overflow-wrap: anywhere; }
+.grouping .g-diff-head { margin: 0; }
+.grouping .g-coverage { margin-top: var(--s5); }
+.imported-mark { margin-left: var(--s2); }
+
 /* F38-T4 (R6-R8): the Watch section. The video on the left, the label (who drafted it, who signed
    it) beside it; the parts as a list under both, each given a time button by watch.js only once the
    manifest's hash matches the record; the transcript folded. On a phone the label drops under the

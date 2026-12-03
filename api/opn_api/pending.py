@@ -1778,6 +1778,9 @@ SUBMISSION_KINDS: tuple[str, ...] = (
     "writeup",
     "shelving",
     "registration",
+    # groupings (F35-R12; D-37 v3.53)
+    "grouping",
+    "grouping-signature",
     # formalization reviews (F26)
     "review",
     "candidate",

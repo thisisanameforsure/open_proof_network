@@ -1,0 +1,206 @@
+F35-T6 — intake import-proof, the ledger's credit, the steward exemption, the notices (R7; AC4; Q14)
+Branch f35-t6-intake, cut from f35-t2-contracts at 3d65a98f. 2026-11-29, an agent worktree.
+
+== what was read before any code, and what it decided
+1. The order of the pull requests. The brief and T10's row say import, build, intake, proofs.
+   That order does not run on what is built:
+   - products.target_ids lists every directory under targets/, so a merged import under a
+     target with no gate-spec.json stops the products of the whole graph. Probed on a copy of
+     the fixture (targets/newt/imports/fix/import.yaml and nothing else):
+       products.generate -> SchemaError: cannot read JSON .../targets/newt/gate-spec.json
+   - opn-gate import-build reads the target's gate-spec.json for the pin (cli._spec_for); with
+     no intake merged there is none.
+   - the graph's post-merge job reads $merge:targets/<t>/gate-spec.json for the network pin.
+   So the intake goes first and creates the target; the import, the held source, the build,
+   each further node and each proof follow, one pull request each, in the modes that exist.
+   No mode was widened.
+2. An intake adds exactly one node (modes._classify_intake, intake-root). A further node is a
+   proposal (a whole node directory, admitted in the sandbox), so the command stages it outside
+   the graph and names it in the plan; it does not ride the intake.
+3. The steward rule has one home, intake.claimability, and it binds the open track only: the
+   whole formalization track is exempt, calibration targets among them (check_calibration
+   refuses the flag on the open track, which is how "calibration is exempt" is implemented).
+   The brief's "an ordinary formalization target is still held to the rule" is not what the
+   code or D-6 says; the test holds an ordinary OPEN target to the rule instead.
+4. The ledger is one file per identity (pattern ^[A-Za-z0-9-]{1,39}$); an author's name as the
+   import record gives it cannot be one. See the judgment calls for the line chosen.
+
+== what was built
+gate/opn_gate/intake.py
+  is_imported, check_origin (the mark is refused off the formalization track, in check()),
+  steward_exempt (the one place the steward exemption is decided; claimability reads it),
+  spec_for/new: memory_mib, the one step-3 cap a curator may state (Q10),
+  _stage_root: node_id and imports (the root's META at meta/v8),
+  NodeSpec, StagedNode, ImportedIntake, imported_record, read_import, check_node_specs,
+  import_plan, import_proof                      -- `opn-gate intake import-proof`
+  ProofFile, proof_file_text, import_proof_file  -- `opn-gate intake import-proof-file`
+  import_notices_entries, target_import_notices  -- Q14
+gate/opn_gate/ledger.py    SCHEMA ledger/v3, Entry.imported, IMPORTED_LINE, imported_block,
+                           imported_entry; v1 and v2 files are read and lifted as before
+gate/opn_gate/cli.py       the two sub-commands, _node_spec (a --node directory),
+                           run_import_proof, _imported_line (called from _merge_entries),
+                           intake_checker admits any node directory (it admitted the root only)
+gate/opn_gate/products.py  notices_text also reads each target's merged import records
+gate/opn_gate/scaffold.py  meta_for writes meta/v8 when the proposal carries `imports`
+gate/schemas/ledger/v3.json (pinned in HASHES; v2 plus one optional entry field `imported`)
+gate/tests/test_intake_import_proof.py (new), and four older tests that pinned "ledger/v2" as
+  the written version restated to ledger.SCHEMA; test_schemas.py's published list; the three
+  golden info.json files (the schema index gained ledger/v3; nothing else in a golden moved).
+
+== the commands
+opn-gate intake import-proof <target> --graph G --from target.yaml --statement Statement.lean
+    --witness Witness.lean --import <dir holding import.yaml and src/> [--import ...]
+    [--node <dir named for the node: Statement.lean, Witness.lean, Relation.lean|relation,
+             hazards.yaml>] [--root-id ID] [--defs DIR] [--hazards YAML] [--memory-mib N]
+    [--staging DIR] [--spec gate-spec.json] --author LOGIN [--date] [--branch]
+    [--arxiv/--msc] [--no-toolchain|--sandbox|--install|--image|--no-build|--out]
+  writes the intake's tree (target.yaml at target/v4 with origin: imported, gate-spec.json,
+  defs/, the root node with META imports, the certificates, the listing that declares the
+  root), admits the root and each further node through the one admission seam, moves each
+  further node out to the staging directory, and prints `pull_requests`: the ordered plan.
+opn-gate intake import-proof-file <target> --graph G --node N --theorem T [--term TERM]
+    [--module M ...] [--branch]
+  writes nodes/N/Proof.lean: the statement's text, one import line per module directly after
+  its last import, the sorry body replaced by the term (default: the theorem's name); held to
+  paths.check_proof_is_statement and node_imports.artifact_problem before the file exists.
+
+== red before green
+Seams went in at today's behaviour first (steward_exempt as "track is not open", check_origin
+a no-op, spec_for taking and ignoring memory_mib, Entry.imported unused), and the command
+itself, so the tests below failed on the defect and not on a missing name. First run, 14 red:
+  memory_mib ignored                {'memory_mib': 2048} != {'memory_mib': 7168}
+  an open-track record marked imported        DID NOT RAISE IntakeError
+  the mark alone does not exempt              steward_exempt(marked) is False
+  the curator's merged proof                  earned False: "... curated imp-fix, so the proof
+                                              line is barred there (D-21)" (no line names the
+                                              authors at all)
+  another identity's merged proof             line == "proof", no `imported`
+  an ordinary proof / an old ledger           'ledger/v2' == 'ledger/v3'
+  the notices with a merged import            None
+  both command-line tests                     argparse: invalid choice 'import-proof'
+Three of the 14 were the test's own fixture, found by the same run and fixed in the test: the
+default import was re-staged over the one a test had just broken (so three refusals "did not
+raise"), curators.json was written in a shape the gate does not read, and the second proof's
+commit swept in the ledger file the first credit had written (mode mixed; the post-merge
+job's own commit is now a commit of its own in the test, as it is on the record).
+
+== mutants (pytest plugin, in memory, no file touched; each killed by the fast tier)
+exempt-ignores-origin 1 failed · exempt-everything 1 · origin-unchecked 2 · memory-ignored 2 ·
+import-unread (the staged import not held to its mode's checks) 5 · line-is-proof 1 ·
+authors-dropped 1 · nodes-never-listed 9 · notices-without-imports 1 · notices-drop-grant 1 ·
+imports-at-top 8 · term-ignored 1 · nodes-stay-in-the-intake 11 ·
+proof-file-unchecked: survived the first run (the helper never builds a text step 2 refuses),
+so test_a_text_step_2_would_refuse_is_never_written was added; killed, 1 failed.
+
+== judgment calls, as spec entries (numbers are the lead's to assign)
+F35-Q? — The intake goes first (T6). R7 and T10's row read as import, build, intake, proof.
+  On what is built, a merged import under a target with no gate-spec.json stops the products
+  of the whole graph (products.target_ids lists every directory under targets/; probed:
+  "cannot read JSON .../targets/newt/gate-spec.json"), the import build has no pin to read
+  (cli._spec_for), and the graph's post-merge job reads the merged target's gate-spec.json. So
+  the order is: intake (the target, its root) → import (mode import) → the import build →
+  each further node (a proposal) → each proof, with a paper's source (mode source) at any
+  point after the intake. `intake import-proof` therefore cannot find the import "in the
+  tree": it takes `--import <dir>`, the directory the import is staged in, and holds it to
+  what its own pull request will be held to (import/v1, the target and name it states, each
+  file's kind and source, the licences, the tree hash) before anything is written; a
+  directory that is not there, or would be refused, refuses the intake by name. The root's
+  META lists the import from the intake on; a proof of it is import-unattested until the
+  build lands. Reversal: making the products, the import build and the post-merge job
+  tolerate a target that is only an imports/ directory, then swapping two rows of the plan.
+F35-Q? — A further node is a proposal, staged beside the graph (T6). An intake adds exactly
+  one node (F11-R2, intake-root) and the brief forbade widening a mode. Each `--node` is
+  scaffolded as a variant with its relation to the root and the same `imports`, admitted
+  through the intake's own admission seam against the intake's tree (its relation proof
+  elaborates against the root), then moved to .opn-import-proof-<target>/nodes/<id>/ beside
+  the checkout; the plan names it as a pull request in mode proposal. Two consequences of
+  using the ordinary mode: the curator's merged proposal earns the statement line (D-19: a
+  variant's statement authorship), and nothing in the gate holds `imports` in a proposal's
+  META to a curator, although meta/v8 says "written at intake by a curator". Anyone can
+  propose a node that lists an import today; what that buys is a proof that may name an
+  attested development and a ledger line that credits its authors, so it is not a hole in
+  the trust base, but the rule is unenforced.
+F35-Q? — The ledger line (T6). ledger/<identity>.json is keyed by a pseudonym, which an
+  author's name as an import record gives it is not, so "credits the authors by name" (D-38)
+  is a field on the submitter's line: ledger/v3 adds one optional entry field,
+  `imported: {origin: imported, developments: [{name, formal_authors, informal_authors}]}`,
+  copied from the import records of the node. The line is `upstreaming`, not `proof`: D-19's
+  six lines are closed, the proof line would be the novelty credit R7 forbids (the site
+  counts it as "1 proof", D-19 v3.37 reads a registration's authors from it, and D-21 bars
+  the curator from it so the curator's merge would write no line and name no author), and
+  upstreaming is the line D-19 gives to carrying a result across the network's edge (D-7;
+  F25 put a registration there). The rule is keyed on the node listing an import, not on the
+  proof's `used` constants, and reaches Proof.lean only: a partial or an alternate on such a
+  node is credited as on any node. The curator is not barred (D-38: "the curator for the
+  intake"). An import record that does not read writes no line and says why. The site shows
+  the row as "upstreaming" and counts it among "other contributions"; it does not show the
+  authors (the site is out of this task). Every ledger file is written as v3 the next time
+  it gains a line, as v2's bump did; no line of an ordinary merge changes.
+F35-Q? — The steward exemption (T6). The rule has one home, intake.claimability, and binds
+  the open track only, so an imported target (formalization track) was exempt before this
+  task. What was built: steward_exempt, which says so in one named function and exempts an
+  `origin: imported` record by its own mark as D-6 v3.53 words it, and check_origin, which
+  refuses the mark off the formalization track at intake as calibration is refused there.
+  The brief's test, "an ordinary formalization target is still held to the rule", is not
+  D-6's rule or the code's; the test holds an ordinary open-track target to it. Step 9 is
+  not waived: D-6 says the statement "is written and reviewed as any target's is", so a
+  proof that settles an imported target's root waits for the statement's review or
+  certificate; only `calibration` skips it.
+F35-Q? — The notices (T6, Q14). products.notices_text reads each target's merged import
+  records after the target record's own entries: one entry per source, headed
+  "## <target>: import <name>, source <id>", with the upstream repository, URL, commit and
+  sub-directory, the licence stated or "<licence>, by grant of <grantor> on <date> (<scope>;
+  kept: <where>)", and the source's `notice` line where the record has one. A target with no
+  imports/ renders byte for byte as before (tested against render_notices of its record). An
+  import record that does not read is left out with a warning, so one import's defect does
+  not decide whether the graph has products. The grouping's held sources (sources/) are not
+  listed: Q14 names import records only.
+F35-Q? — The proof-file helper (T6). `intake import-proof-file` takes the module to import
+  from the import build's declarations.json, or from --module where the curator names it
+  (before the build, or for a term that draws on more than one module). With --term the
+  theorem need not be an entry theorem: it only says which module to import, and the term's
+  constants are the gate's at steps 4 and 8. A node's META list, the import's record on the
+  tree and each module's root are checked; the text is held to check_proof_is_statement and
+  node_imports.artifact_problem before the file is written; an existing Proof.lean is never
+  rewritten. A term that holds `sorry` is refused.
+F35-Q? — --memory-mib (T6, Q10). The flag sets step3_caps.memory_mib in the new target's
+  gate-spec.json and nothing else; `intake new` and `import-fc` do not take it. No bound is
+  enforced on the number beyond "positive": the spec is a visible diff a second curator
+  reviews (or the single-curator waiver records).
+
+== verification, as run (this laptop, after the last source change)
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" gate/tests/test_intake_import_proof.py
+  32 passed, 1 deselected (the lean case)
+uv run --frozen pytest -q -m lean gate/tests/test_intake_import_proof.py
+  1 passed, 32 deselected in 152.65s (first run, before the lint refactors: 1 passed in
+  474.40s, beside other load). The real toolchain: `intake import-proof` through the command
+  line with real admission of the root and of the second node (its Relation.lean elaborated
+  against the root), the import copied in as its pull request adds it, import_build.run on
+  the three-module fixture, then `intake import-proof-file` for the root (the bare entry
+  theorem) and for the second node (--term, an application of it), each through
+  pipeline.run_submission: steps 1, 2, 4, 5, 6, 7, 8 pass. Passed on its first run.
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" gate/tests
+  4357 passed, 390 skipped, 292 deselected in 403.96s, exit 0 (the skips read the graph
+  checkout "beside this repo", which is not beside an agent worktree)
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" api/tests site/tests
+  3916 passed, 90 skipped in 234.96s, exit 0 (the site's Contributors and activity tests
+  among them: they read ledgers through opn_gate.ledger.read, which accepts v3)
+make lint    exit 0          make types    exit 0 (mypy gate, api, site)
+
+== not run, not shown
+- docker tier: nothing of this task has run in the step-3 sandbox (the brief forbade docker).
+  `intake import-proof --sandbox` reaches the sandbox through intake_checker exactly as
+  `intake new --sandbox` does; the one new thing on that path is that a further node's
+  directory is admitted as a node (it was "root or a defs file").
+- Mathlib: nothing. The fixture is Lean core; --memory-mib 7168 is a number in a file here.
+- The live graph and its workflows: untouched. The plan's order was checked against
+  products.generate and the code that reads gate-spec.json, not against a live merge. The
+  graph's gate.yml was read (origin/main of the sibling checkout) only to confirm where the
+  post-merge job takes its pin from.
+- The service: a proof with an import line sent through the service was T8's to open; not
+  re-checked here. A curator's hand-opened proof pull request is what the plan describes.
+- The site: no change. An `upstreaming` line with `imported` is drawn as any upstreaming row.
+- `intake import-proof --branch`: the flag goes through _emit_curator as `intake new`'s
+  does; no test of this task drives it.
+- No command vendors a repository at a commit into import.yaml and src/ (R1's staging is by
+  hand: copy the files, write the record, tree_sha256 from opn_gate.imports.tree_hash).

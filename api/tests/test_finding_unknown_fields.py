@@ -326,6 +326,18 @@ def review_signatures(h: Harness, key: PrecheckKey) -> Prepared:
     return body, h.auth(h.token_for("code_alice", "alice"))
 
 
+def groupings_(h: Harness, key: PrecheckKey) -> Prepared:
+    """F35-T8: a grouping, refused before the graph is read."""
+    body = {"target_id": TARGET, "title": "A reading", "groups": [], "differences": []}
+    return body, h.auth(h.token_for("code_alice", "alice"))
+
+
+def grouping_signatures(h: Harness, key: PrecheckKey) -> Prepared:
+    """F35-T8: a grouping signature, refused before the approval key or the graph is read."""
+    body = {"target_id": TARGET, "grouping": "a" * 64}
+    return body, h.auth(h.token_for("code_alice", "alice"))
+
+
 def explanations_(h: Harness, key: PrecheckKey) -> Prepared:
     """F38-T3: an explanation, refused before the record or the graph is read."""
     return {"target_id": TARGET, "record": {}}, h.auth(h.token_for("code_alice", "alice"))
@@ -358,6 +370,8 @@ WRITE_ROUTES: dict[str, Prepare] = {
     "/literature": literature,  # F05-T29
     "/literature/confirm": literature_confirm,  # F23-T12
     "/shelvings": shelvings_,  # F31-T7
+    "/groupings": groupings_,  # F35-T8
+    "/groupings/signatures": grouping_signatures,  # F35-T8
     "/motions": motions,  # F24-T5
     "/votes": votes,  # F24-T5
     "/writeups": writeups,  # F24-T5

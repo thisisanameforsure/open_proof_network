@@ -17,7 +17,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import resource
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -443,6 +445,213 @@ class CloseRequest:
 
 VERDICT_TAG = "@opn-verdict"
 
+# --- F35-T4: a whole tree built, and replayed module by module, in one call each ----------------
+
+#: The tags the two plans print, each followed by the call's nonce (read from stdin first).
+TREE_BUILD_TAG = "@opn-build"
+TREE_REPLAY_TAG = "@opn-replay"
+#: Where a container's own memory accounting is read (cgroup v2, then v1).
+_CGROUP_PEAK = (
+    "/sys/fs/cgroup/memory.peak",
+    "/sys/fs/cgroup/memory/memory.max_usage_in_bytes",
+)
+
+
+@dataclass(frozen=True)
+class TreeModule:
+    """How one module of a tree build ended: ``built`` (exit 0), ``failed`` (with the exit code
+    and what ``lean --json`` said) or ``unbuilt`` (the plan stopped before it)."""
+
+    module: str
+    state: str
+    exit_code: int | None = None
+    messages: tuple[Message, ...] = ()
+    stderr: str = ""
+
+
+@dataclass(frozen=True)
+class TreeBuild:
+    """What :meth:`LocalToolchain.build_tree` found. ``ok`` only when every module built.
+    ``peak_memory_bytes`` and ``peak_memory_source`` say what was measured and how: the
+    container's own accounting in the sandbox, the largest child process otherwise."""
+
+    ok: bool
+    modules: tuple[TreeModule, ...]
+    peak_memory_bytes: int | None = None
+    peak_memory_source: str = "unmeasured"
+
+    @property
+    def failed(self) -> tuple[TreeModule, ...]:
+        return tuple(m for m in self.modules if m.state == "failed")
+
+
+@dataclass(frozen=True)
+class TreeReplay:
+    """What :meth:`LocalToolchain.replay_each` found: each module replayed in a process of its
+    own, in order, as ``(module, ok, output)``; the plan stops at the first that fails, and a
+    module it never reached is not in ``replayed``."""
+
+    ok: bool
+    replayed: tuple[tuple[str, bool, str], ...]
+    peak_memory_bytes: int | None = None
+    peak_memory_source: str = "unmeasured"
+    #: Each replayed module's checker exit status, in ``replayed``'s order (F35-T16): 137 is a
+    #: kill, which says nothing about the module. Empty where a seam does not report them.
+    exit_codes: tuple[int, ...] = ()
+
+
+def lean_option_args(options: dict[str, Any]) -> list[str]:
+    """``-Dname=value`` for each option, in name order, as ``lean`` reads them."""
+    out: list[str] = []
+    for name in sorted(options):
+        value = options[name]
+        text = ("true" if value else "false") if isinstance(value, bool) else str(value)
+        out.append(f"-D{name}={text}")
+    return out
+
+
+def _peak_line(tag: str, cgroup: bool) -> str:
+    """The plan's last line: the tag, the nonce, the plan's own verdict and the peak."""
+    read = " || ".join(f"cat {path} 2>/dev/null" for path in _CGROUP_PEAK) if cgroup else "false"
+    return f'peak="$({read} || echo -)"; echo "{tag} $NONCE done $fail $peak"'
+
+
+def tree_build_plan(
+    lean: Sequence[str],
+    root: Path,
+    levels: Sequence[Sequence[str]],
+    out_dir: Path,
+    logs: Path,
+    *,
+    options: dict[str, Any],
+    jobs: int,
+    cgroup: bool,
+) -> tuple[str, list[str]]:
+    """The sh plan that compiles ``levels`` (each a set of modules whose imports are in earlier
+    ones) under ``root``, at most ``jobs`` at a time, and the modules in the order their logs are
+    numbered. Every word that reaches the shell is quoted here; a module's log is
+    ``<logs>/<index>.out`` (``lean --json``), ``.err`` and ``.code`` (its exit status)."""
+    q = shlex.quote
+    command = " ".join(q(part) for part in [*lean, "--json", *lean_option_args(options)])
+    log = q(str(logs))
+    order: list[str] = []
+    lines = [
+        "#!/bin/sh",
+        "read -r NONCE",
+        f"cd {q(str(root))} || exit 1",
+        "fail=0",
+        f"finish() {{ {_peak_line(TREE_BUILD_TAG, cgroup)}; }}",
+        "one() { ( "
+        + command
+        + ' -o "$2" -i "$3" "$4" </dev/null '
+        + f'>{log}/"$1".out 2>{log}/"$1".err; echo $? >{log}/"$1".code ) & }}',
+    ]
+    width = max(1, jobs)
+    for level in levels:
+        names = list(level)
+        for start in range(0, len(names), width):
+            indexes: list[int] = []
+            for module in names[start : start + width]:
+                index = len(order)
+                order.append(module)
+                indexes.append(index)
+                olean = out_dir / module_output_path(module, ".olean")
+                ilean = out_dir / module_output_path(module, ".ilean")
+                source = module_output_path(module, ".lean")
+                lines.append(f"one {index} {q(str(olean))} {q(str(ilean))} {q(source.as_posix())}")
+            lines.append("wait")
+            checks = " ".join(str(i) for i in indexes)
+            lines.append(
+                f'for i in {checks}; do [ "$(cat {log}/$i.code 2>/dev/null)" = 0 ] || fail=1; done'
+            )
+            lines.append('[ "$fail" = 0 ] || { finish; exit 0; }')
+    lines.append("finish")
+    return "\n".join(lines) + "\n", order
+
+
+def tree_replay_plan(
+    checker: Sequence[str],
+    modules: Sequence[str],
+    *,
+    fresh: bool,
+    cgroup: bool,
+    jobs: int = 1,
+    scratch: Path | None = None,
+) -> str:
+    """The sh plan that runs ``leanchecker`` once per module, each in a process of its own
+    (F02-T7), at most ``jobs`` at a time, stopping after the first batch in which one fails.
+
+    Each checker writes to a file of its own under a directory the plan makes, and the plan
+    prints the answers in the modules' order once a batch is done: ``start <i>``, the checker's
+    output, ``end <i> <exit status>``, so what a module's answer is never depends on which
+    process finished first. The ``end`` line is always on a line of its own, whether or not the
+    output before it ended one (F35-T15).
+
+    Every checker runs its own tasks one at a time (``LEAN_NUM_THREADS=1``, F35-T16). Without
+    ``--fresh`` ``leanchecker`` replays every module its argument is a *prefix* of, as tasks
+    started together in the one process, so a module that has sub-modules brings its whole
+    subtree with it; each task imports the libraries again, and only the first can map their
+    oleans, the rest copy them. Erdős 964's main module, with 174 beneath it on Mathlib, was
+    killed at 14 GiB that way. One task at a time holds one environment at a time; the
+    sub-modules are replayed twice (once as themselves), which costs time and no memory.
+
+    The answers are kept under ``scratch`` where the caller names one (F35-T17): a sandboxed
+    call has no temp directory it may count on, so the caller mounts one writable. With none
+    named (a host), ``mktemp -d``."""
+    q = shlex.quote
+    width = max(1, jobs)
+    answers = f"T={q(str(scratch))}" if scratch is not None else 'T="$(mktemp -d)" || exit 1'
+    lines = [
+        "#!/bin/sh",
+        "read -r NONCE",
+        "LEAN_NUM_THREADS=1; export LEAN_NUM_THREADS",
+        "fail=0",
+        f"finish() {{ {_peak_line(TREE_REPLAY_TAG, cgroup)}; }}",
+        answers,
+        'one() { i="$1"; shift; ( "$@" </dev/null >"$T/$i.out" 2>&1; echo $? >"$T/$i.code" ) & }',
+        "answer() {",
+        f'  echo "{TREE_REPLAY_TAG} $NONCE start $1"',
+        '  cat "$T/$1.out" 2>/dev/null; echo',
+        '  code="$(cat "$T/$1.code" 2>/dev/null)"',
+        f'  echo "{TREE_REPLAY_TAG} $NONCE end $1 ${{code:-1}}"',
+        '  [ "$code" = 0 ]',
+        "}",
+    ]
+    names = list(modules)
+    for start in range(0, len(names), width):
+        batch = range(start, min(start + width, len(names)))
+        for index in batch:
+            argv = [*checker, *replay_command([names[index]], fresh=fresh)]
+            lines.append(f"one {index} " + " ".join(q(part) for part in argv))
+        lines.append("wait")
+        indexes = " ".join(str(i) for i in batch)
+        lines.append(f"for i in {indexes}; do answer $i || {{ fail=1; break; }}; done")
+        lines.append('[ "$fail" = 0 ] || { finish; exit 0; }')
+    lines.append("finish")
+    return "\n".join(lines) + "\n"
+
+
+def _tagged(stdout: str, tag: str, nonce: str) -> list[list[str]]:
+    """The fields of every line ``<tag> <nonce> …``, in order."""
+    prefix = f"{tag} {nonce} "
+    return [ln[len(prefix) :].split() for ln in stdout.splitlines() if ln.startswith(prefix)]
+
+
+def _peak_of(fields: list[list[str]]) -> int | None:
+    """The peak the plan's one ``done`` line reports, when it is a number."""
+    done = [f for f in fields if f and f[0] == "done"]
+    if len(done) != 1 or len(done[0]) != 3 or not done[0][2].isdigit():
+        return None
+    return int(done[0][2])
+
+
+def children_peak_bytes() -> int:
+    """The largest resident set of any child process this process has waited for. Linux counts
+    it in KiB, macOS in bytes."""
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    return int(peak) if sys.platform == "darwin" else int(peak) * 1024
+
+
 #: The executables the Lake package builds (F01-R1, F02-R1, F07-R4).
 METAPROGRAMS: tuple[str, ...] = (
     "opn-witness-type",
@@ -454,6 +663,7 @@ METAPROGRAMS: tuple[str, ...] = (
     "opn-axioms",
     "opn-outline",
     "opn-close",
+    "opn-declarations",
 )
 
 
@@ -785,6 +995,10 @@ def _join_search_path(search_path: Sequence[Path]) -> str:
 class LocalToolchain:
     """The real seam: shells out to elan-managed binaries. Used by pregate.sh, CI and reproduce."""
 
+    #: F35-T4: whether a call's process tree is its own memory cgroup, so a plan can read the
+    #: peak there. True of the step-3 sandbox (one container per call), false on a host.
+    cgroup_accounting = False
+
     def __init__(
         self,
         elan: Path,
@@ -1102,6 +1316,167 @@ class LocalToolchain:
         timeout_s: float | None = None,
     ) -> MetaprogramResult:
         return self._metaprogram_run(tc, "opn-close", req.args(), search_path, timeout_s)
+
+    # -- F35-T4: an imported development, built and replayed whole ------------------------------
+
+    def _peak(self, fields: list[list[str]]) -> tuple[int | None, str]:
+        if self.cgroup_accounting:
+            peak = _peak_of(fields)
+            return peak, "container cgroup" if peak is not None else "unmeasured"
+        return children_peak_bytes(), "largest child process (rusage)"
+
+    def build_tree(
+        self,
+        tc: ResolvedToolchain,
+        root: Path,
+        levels: Sequence[Sequence[str]],
+        out_dir: Path,
+        *,
+        plan: Path,
+        logs: Path,
+        options: dict[str, Any],
+        jobs: int,
+        timeout_s: float | None = None,
+    ) -> TreeBuild:
+        """Compile every module of ``levels`` from ``root`` into ``out_dir`` in one call: the
+        gate writes an sh plan into ``plan`` (a directory the call needs only to read) and runs
+        it, ``lean`` once per module with ``options`` and nothing of the gate's own, at most
+        ``jobs`` modules of one level at a time. The modules' sources are whatever ``root``
+        holds: contributor Lean, so the caller mounts ``root`` and ``plan`` read-only and
+        ``out_dir`` and ``logs`` writable, and believes nothing this answers about a module
+        beyond "its olean may be there" (the import build judges the oleans apart)."""
+        root, out_dir, plan, logs = (p.resolve() for p in (root, out_dir, plan, logs))
+        for directory in (plan, logs):
+            directory.mkdir(parents=True, exist_ok=True)
+        script, order = tree_build_plan(
+            [str(self.elan), "run", tc.name, "lean"],
+            root,
+            levels,
+            out_dir,
+            logs,
+            options=options,
+            jobs=jobs,
+            cgroup=self.cgroup_accounting,
+        )
+        for module in order:
+            olean = out_dir / module_output_path(module, ".olean")
+            olean.parent.mkdir(parents=True, exist_ok=True)
+        path = plan / "build.sh"
+        path.write_text(script, encoding="utf-8")
+        nonce = new_nonce()
+        proc = self._exec(
+            ["sh", str(path)],
+            extra_env={"LEAN_PATH": _join_search_path(tc.search_path(out_dir))},
+            timeout_s=timeout_s,
+            stdin=nonce + "\n",
+        )
+        modules: list[TreeModule] = []
+        for index, module in enumerate(order):
+            raw = _read_log(logs / f"{index}.code").strip()
+            olean = out_dir / module_output_path(module, ".olean")
+            if raw == "0" and olean.is_file() and not olean.is_symlink():
+                modules.append(TreeModule(module, "built", 0))
+            elif not raw.isdigit():
+                modules.append(TreeModule(module, "unbuilt"))
+            else:
+                messages = parse_json_messages(_read_log(logs / f"{index}.out"))
+                stderr = _read_log(logs / f"{index}.err")[-4000:]
+                modules.append(TreeModule(module, "failed", int(raw), messages, stderr))
+        peak, source = self._peak(_tagged(proc.stdout, TREE_BUILD_TAG, nonce))
+        ok = bool(modules) and all(m.state == "built" for m in modules)
+        return TreeBuild(ok, tuple(modules), peak, source)
+
+    def replay_each(
+        self,
+        tc: ResolvedToolchain,
+        modules: Sequence[str],
+        search_path: Sequence[Path],
+        plan: Path,
+        *,
+        fresh: bool,
+        jobs: int = 1,
+        scratch: Path | None = None,
+        timeout_s: float | None = None,
+    ) -> TreeReplay:
+        """``leanchecker`` once for each of ``modules``, each in a process of its own, at most
+        ``jobs`` at a time, in one call (F02-T7: never one process asked to hold several
+        modules' environments).
+        ``scratch`` is where each checker's answer is kept until its batch is printed: a
+        directory the caller mounts writable (the sandbox has no temp directory to count on).
+        ``fresh`` replays each module's whole import closure from an empty environment, as
+        :meth:`kernel_replay` does for a graph with no Mathlib; otherwise each module's own
+        declarations are replayed against its imports' oleans. ``leanchecker`` reads oleans and
+        runs nothing of them, and the caller mounts ``search_path`` and ``plan`` read-only."""
+        plan = plan.resolve()
+        plan.mkdir(parents=True, exist_ok=True)
+        if scratch is not None:
+            scratch = scratch.resolve()
+            scratch.mkdir(parents=True, exist_ok=True)
+        path = plan / "replay.sh"
+        script = tree_replay_plan(
+            [str(self.elan), "run", tc.name],
+            modules,
+            fresh=fresh,
+            cgroup=self.cgroup_accounting,
+            jobs=jobs,
+            scratch=scratch,
+        )
+        path.write_text(script, encoding="utf-8")
+        nonce = new_nonce()
+        proc = self._exec(
+            ["sh", str(path)],
+            extra_env={"LEAN_PATH": _join_search_path(tc.search_path(*search_path))},
+            timeout_s=timeout_s,
+            stdin=nonce + "\n",
+        )
+        prefix = f"{TREE_REPLAY_TAG} {nonce} "
+        replayed: list[tuple[str, bool, str]] = []
+        codes: list[int] = []
+        current: int | None = None
+        output: list[str] = []
+        for line in proc.stdout.splitlines():
+            if not line.startswith(prefix):
+                if current is not None:
+                    output.append(line)
+                continue
+            fields = line[len(prefix) :].split()
+            if fields[:1] == ["start"] and fields[1:] == [str(len(replayed))]:
+                current, output = len(replayed), []
+            elif fields[:2] == ["end", str(current)] and len(fields) == 3:
+                if current is not None and current < len(modules):
+                    replayed.append((modules[current], fields[2] == "0", "\n".join(output)))
+                    codes.append(int(fields[2]) if fields[2].isdigit() else 1)
+                current = None
+        peak, source = self._peak(_tagged(proc.stdout, TREE_REPLAY_TAG, nonce))
+        ok = len(replayed) == len(modules) and all(done for _m, done, _o in replayed)
+        return TreeReplay(ok, tuple(replayed), peak, source, tuple(codes))
+
+    def declarations(
+        self,
+        tc: ResolvedToolchain,
+        modules: Sequence[str],
+        directory: Path,
+        *,
+        timeout_s: float | None = None,
+    ) -> MetaprogramResult:
+        """F35-R5: ``opn-declarations`` — the declaration index of the compiled ``modules``
+        under ``directory``, read as data. ``directory`` is an argument and never on the
+        program's ``LEAN_PATH``, whose entries are the toolchain's and Mathlib's alone: what the
+        program imports is only what the development stands on."""
+        return self._metaprogram_run(
+            tc,
+            "opn-declarations",
+            ["--dir", str(directory.resolve()), "--modules", ",".join(modules)],
+            [],
+            timeout_s,
+        )
+
+
+def _read_log(path: Path) -> str:
+    """A plan's log file as text, empty when it is missing or is not a regular file."""
+    if path.is_symlink() or not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def _env_with(extra: dict[str, str] | None) -> dict[str, str] | None:

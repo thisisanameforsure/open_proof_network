@@ -29,7 +29,17 @@ from fakes import FakeToolchain, used_constants_result
 from harness import FIXTURES, GRAPH, TARGET, TUTORIAL, copy_graph
 from scripted import ScriptedToolchain
 
-from opn_gate import attestation, bounce, cli, postmerge, sandbox, scaffold, schemas, toolchain
+from opn_gate import (
+    attestation,
+    bounce,
+    cli,
+    ledger,
+    postmerge,
+    sandbox,
+    scaffold,
+    schemas,
+    toolchain,
+)
 from opn_gate.diagnostic import Diagnostic
 from opn_gate.paths import Change
 from opn_gate.sandbox import Caps, SandboxToolchain
@@ -1161,7 +1171,7 @@ def test_ledger_writes_the_proposers_statement_line_from_the_merge(
     assert code == cli.EXIT_PASS
     assert out["earned"] is True and out["identity"] == "alice" and out["node"] == "spec-one"
     assert out["line"] == "statement" and out["written"] == "ledger/alice.json"
-    doc = schemas.load_json(root / "ledger" / "alice.json", "ledger/v2")  # v2: F25-T1
+    doc = schemas.load_json(root / "ledger" / "alice.json", ledger.SCHEMA)  # the current version
     assert doc["entries"][0]["merge_commit"] == head
     assert doc["entries"][0]["artifact"] == "Statement.lean"
 

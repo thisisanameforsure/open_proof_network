@@ -361,10 +361,17 @@ def test_pin_a_tool_that_needs_a_token_refuses_inside_the_result(
 # check_lean's `echo` parameter and its description rewritten to say which okay a skeleton
 # aims for and that positions are the caller's lines, inside its 1,000. Pinned 115,500.
 # Both together, and WB1's check_lean `echo`: re-measured at the merge (below). Pinned 125,000.
+# F35-T8 (D-28, D-37 v3.53) measured 124,993 before and 129,556 after (+4,563, 3.7%): two new
+# operations, submit_grouping (2,885: a 965-character description, 1,156 of input schema, the
+# 562-character pass-through envelope) and sign_grouping (1,680). The pin had 7 characters to
+# spare, so any operation at all needed it moved. This is the legacy named-tool list; the
+# three-tool surface a client reads (search, read, write) does not grow. Pinned 130,000.
 # F38-T3 (D-35 v3.54): submit_explanation, one write tool, measured 124,979 without it and
 # 126,658 with it (+1,679: a 505-character description, two parameters and the pass-through
 # result envelope every write tool carries). Pinned 127,000.
-TOOLS_LIST_BUDGET = 127_000
+# Both together (F35 and F38 merged, 2026-12-03): measured 131,235 (124,993 + 4,563 + 1,679).
+# Pinned 131,500.
+TOOLS_LIST_BUDGET = 131_500
 
 
 def test_the_whole_tools_list_fits_its_budget(harness: Harness) -> None:

@@ -1,0 +1,571 @@
+schema: grouping/v1
+target: erdos-753
+title: Alon, Choice numbers of graphs, read against Erdos753.lean
+documents:
+- id: alon
+  title: Choice numbers of graphs; a probabilistic approach
+  authors:
+  - Noga Alon
+  url: https://web.math.princeton.edu/~nalon/PDFS/choice.pdf
+  source: 125da80fad6b8fa6c17f5fe2920fbc062e0ac880a12bfd7f992c04641b14eab8
+groups:
+- id: defs-choice
+  title: Choosability and the choice number
+  summary: The paper's $k$-choosable and $ch(G)$. The Lean takes colours in $\mathbb{N}$, lists of exactly
+    $k$ colours, and defines $ch(G)$ as an infimum over $k$, which is $0$ when no $k$ works. The two agree
+    on finite graphs, which are all the paper considers.
+  kind: definitions
+  parent: null
+  members:
+  - import: alon-choice
+    declaration: Erdos753.IsKChoosable
+  - import: alon-choice
+    declaration: Erdos753.listChromaticNumber
+  anchor:
+    document: alon
+    lines:
+    - 62
+    - 68
+    quote: A graph $G=(V,E)$ is {\em $k$-choosable} if for every
+  formalized: true
+- id: defs-kmr
+  title: The complete multipartite graph $K_{m*r}$
+  summary: The complete $r$-partite graph with $m$ vertices in each class. In the Lean it is `completeEquipartite
+    r m` on the vertex set $\{0,\dots,r-1\} \times \{0,\dots,m-1\}$, two vertices adjacent when their
+    first coordinates differ. The Lean writes the number of parts first; the paper writes it second.
+  kind: definitions
+  parent: null
+  members:
+  - import: alon-choice
+    declaration: Erdos753.completeEquipartite
+  - import: alon-choice
+    declaration: Erdos753.completeEquipartite_adj
+  anchor:
+    document: alon
+    lines:
+    - 78
+    - 80
+    quote: let $K_{m*r}$ denote the complete $r$-partite graph with $m$ vertices in each vertex class.
+  formalized: true
+- id: choice-basics
+  title: Bookkeeping for the choice number
+  summary: 'Three facts the paper uses without comment: a $j$-choosable graph is $k$-choosable for $k
+    \geq j$; a $k$-choosable graph has $ch(G) \leq k$; and for a finite graph some $k$ works, so the minimum
+    defining $ch(G)$ exists.'
+  kind: plumbing
+  parent: null
+  members:
+  - import: alon-choice
+    declaration: Erdos753.IsKChoosable.mono
+  - import: alon-choice
+    declaration: Erdos753.listChromaticNumber_le
+  - import: alon-choice
+    declaration: Erdos753.choosable_set_nonempty
+  anchor: null
+  formalized: true
+- id: t11
+  title: Theorem 1.1
+  summary: $c_1 r \log m \leq ch(K_{m*r}) \leq c_2 r \log m$ for all $m, r \geq 2$. No Lean declaration
+    states this. Of its two halves, the Lean proves the upper bound only, and only for $r \leq m$ (see
+    Proposition 2.1). The lower bound (Proposition 3.1) is absent.
+  kind: paper-item
+  parent: null
+  members: []
+  anchor:
+    document: alon
+    label: t11
+    lines:
+    - 88
+    - 95
+    quote: There exist two positive constants $c_1$ and $c_2$ such that for every $m \geq 2$ and for every
+      $r \geq 2$
+  formalized: false
+- id: c11
+  title: Corollary 1.2
+  summary: 'For every $n$ there is an $n$-vertex graph with $ch(G)+ch(G^c) \leq b\, n^{1/2}(\log n)^{1/2}$.
+    The Lean proves a weaker statement: for every $c>0$ there are arbitrarily large $n$ and a graph on
+    $n$ vertices with $ch(G)+ch(G^c) \leq n^{1/2+c}$. That is enough to answer the question of Erdős,
+    Rubin and Taylor.'
+  kind: paper-item
+  parent: null
+  members:
+  - import: alon-choice
+    declaration: Erdos753.erdos_753
+  anchor:
+    document: alon
+    label: c11
+    lines:
+    - 97
+    - 105
+    quote: There exists a positive constant $b$ so that for every $n$ there is an $n$-vertex graph $G$
+      so that
+  formalized: true
+- id: c11-construction
+  title: 'Proof of Corollary 1.2: the choice of $m$ and $r$'
+  summary: The paper takes $G = K_{m*r}$ with $m = \sqrt{n \log n}$ and $r = n/m$. The Lean takes $r =
+    m$ and $n = m^2$, which costs a factor $\sqrt{\log n}$ and is why its bound is $n^{1/2+c}$. This group
+    holds the Lean's main theorem, whose proof makes that choice and assembles the pieces below.
+  kind: paper-item
+  parent: c11
+  members:
+  - import: alon-choice
+    declaration: Erdos753.erdos_753
+  anchor:
+    document: alon
+    lines:
+    - 458
+    - 460
+    quote: Define $m=\sqrt n \sqrt {\log n}$
+  formalized: true
+- id: c11-complement
+  title: 'Proof of Corollary 1.2: the complement'
+  summary: The complement of $K_{m*r}$ is a disjoint union of $r$ cliques of size $m$, so $ch(G^c) = m$.
+    The Lean proves the inequality $ch(G^c) \leq m$, which is the half the corollary needs, by Hall's
+    theorem on each clique.
+  kind: paper-item
+  parent: c11
+  members:
+  - import: alon-choice
+    declaration: Erdos753.compl_completeEquipartite_choosable
+  - import: alon-choice
+    declaration: Erdos753.listChromaticNumber_compl_le
+  anchor:
+    document: alon
+    lines:
+    - 460
+    - 463
+    quote: is a disjoint union of $r$ cliques of size $m$ each, and thus $ch(G^c)=m=
+  formalized: true
+- id: c11-transport
+  title: Relabelling the vertices
+  summary: 'The Lean''s theorem speaks of graphs on the vertex set $\{0,\dots,n-1\}$, while $K_{m*m}$
+    is built on pairs. These lemmas carry choosability, and the complement, across a bijection of vertex
+    sets. The paper has no counterpart: it says "an $n$-vertex graph".'
+  kind: plumbing
+  parent: c11
+  members:
+  - import: alon-choice
+    declaration: Erdos753.IsKChoosable.equiv
+  - import: alon-choice
+    declaration: Erdos753.compl_comap_equiv
+  - import: alon-choice
+    declaration: Erdos753.listChromaticNumber_comap_equiv_le
+  anchor: null
+  formalized: true
+- id: c11-log
+  title: A logarithm is below any power
+  summary: For any $C$ and any $c>0$, $C \log m + 1 \leq m^c$ for all large $m$. The Lean uses it to turn
+    $C m \log m + m$ into $m^{1+2c} = n^{1/2+c}$. It stands where the paper's $O(\sqrt{n}\sqrt{\log n})$
+    computation stands.
+  kind: plumbing
+  parent: c11
+  members:
+  - import: alon-choice
+    declaration: Erdos753.log_dominated_by_rpow
+  anchor: null
+  formalized: true
+- id: c12
+  title: Corollary 1.3
+  summary: 'For the random graph, $ch(G_{n,1/2}) \leq c\, n \log\log n / \log n$ with probability tending
+    to $1$. Not in the Lean: it has no random graphs, and the proof needs Proposition 2.1 with $r > m$,
+    which the Lean does not prove.'
+  kind: paper-item
+  parent: null
+  members: []
+  anchor:
+    document: alon
+    label: c12
+    lines:
+    - 113
+    - 119
+    quote: There exists a positive constant $c$ so that for the random graph $G_{n,1/2}$ on $n$ vertices
+  formalized: false
+- id: c12-bollobas
+  title: 'Cited: the chromatic number and independent sets of a random graph'
+  summary: The proof of Corollary 1.3 cites Bollobás for the chromatic number of $G_{n,1/2}$ and the bound
+    $2\log_2 n$ on its independent sets. Neither is in the Lean.
+  kind: cited-result
+  parent: c12
+  members: []
+  anchor:
+    document: alon
+    lines:
+    - 472
+    - 481
+    quote: As proved by Bollob\'as in \cite{Bo},
+  formalized: false
+- id: ert-question
+  title: The question of Erdős, Rubin and Taylor (Erdős Problem 753)
+  summary: 'Is there $\epsilon > 0$ with $ch(G)+ch(G^c) > n^{1/2+\epsilon}$ for every $n$-vertex graph?
+    The paper says Corollary 1.2 settles it. The Lean states the negative answer as its final theorem,
+    in the form: no $\epsilon$ works even for all large $n$.'
+  kind: paper-item
+  parent: null
+  members:
+  - import: alon-choice
+    declaration: Erdos753.erdos_753_negation
+  anchor:
+    document: alon
+    lines:
+    - 121
+    - 126
+    quote: ask if there exists a constant $\epsilon >0$ so that for every $n$-vertex graph $G$,
+  formalized: true
+- id: p21
+  title: Proposition 2.1
+  summary: The upper bound $ch(K_{m*r}) \leq c\, r \log m$ for all $m \geq 2$ and all $r$. The Lean proves
+    it only when $r \leq m$, which is Case 1 of the paper's proof. Case 2 ($r > m$, the splitting argument)
+    is not in the Lean.
+  kind: paper-item
+  parent: null
+  members:
+  - import: alon-choice
+    declaration: Erdos753.alon_prop_2_1
+  anchor:
+    document: alon
+    label: p21
+    lines:
+    - 146
+    - 150
+    quote: There exists a positive constant $c$ so that for all positive integers $m \geq 2$ and $r$,
+      $ch(K_{m*r}) \leq c r \log m$.
+  formalized: true
+- id: p21-trivial-bound
+  title: 'Proof of 2.1: the trivial bound $ch \leq rm$'
+  summary: The paper notes that the number of vertices bounds the choice number. The Lean proves this
+    for every finite graph, by Hall's theorem. It uses the fact only to know that $ch(G)$ is a minimum
+    over a nonempty set, not for the paper's reduction to $m > c$.
+  kind: paper-item
+  parent: p21
+  members:
+  - import: alon-choice
+    declaration: Erdos753.isKChoosable_card
+  - import: alon-choice
+    declaration: Erdos753.listChromaticNumber_le_card
+  anchor:
+    document: alon
+    lines:
+    - 152
+    - 152
+    quote: Since $rm$ is a trivial upper bound for $ch(K_{m*r})$
+  formalized: true
+- id: p21-reductions
+  title: 'Proof of 2.1: the reductions to $m > c$ and to $r$ a power of $2$'
+  summary: 'The paper assumes $m > c$ and, since $ch(K_{m*r})$ is non-decreasing in $r$, that $r$ is a
+    power of $2$. Neither is in the Lean, and neither is needed for Case 1: the power of $2$ serves Case
+    2, and the Lean handles small $m$ directly with its constant.'
+  kind: paper-item
+  parent: p21
+  members: []
+  anchor:
+    document: alon
+    lines:
+    - 153
+    - 163
+    quote: Since $ch(K_{m*r})$ is a non-decreasing function of $r$ we may and will assume that $r$ is
+      a power of $2$.
+  formalized: false
+- id: p21-assembly
+  title: 'Proof of 2.1: the statement and its assembly in the Lean'
+  summary: The Lean's theorem. Its proof takes lists of size $\lceil 3 r \log m \rceil + 1$, applies the
+    Case 1 steps below, and checks that this is at most $6 r \log m$. It treats $r = 1$ apart, where the
+    graph has no edges and $ch \leq 1$.
+  kind: paper-item
+  parent: p21
+  members:
+  - import: alon-choice
+    declaration: Erdos753.alon_prop_2_1
+  anchor:
+    document: alon
+    lines:
+    - 159
+    - 161
+    quote: We must show that there is a proper coloring of $K$ assigning to each vertex $v$ a color from
+      $S(v)$.
+  formalized: true
+- id: p21-case1-colouring
+  title: 'Case 1: a good map of colours to classes gives a colouring'
+  summary: If $f$ sends colours to classes so that every vertex $v \in V_i$ has a colour $c \in S(v)$
+    with $f(c) = i$, then choosing such a colour at each vertex is a proper colouring. The paper says
+    this in one sentence; the Lean proves it.
+  kind: paper-item
+  parent: p21
+  members:
+  - import: alon-choice
+    declaration: Erdos753.proper_coloring_from_partition
+  anchor:
+    document: alon
+    lines:
+    - 171
+    - 181
+    quote: The colors $c$ for which $f(c)=i$ will be the ones to be used for coloring the vertices in
+      $V_i$.
+  formalized: true
+- id: p21-case1-one-vertex
+  title: 'Case 1: one vertex fails with probability $(1-1/r)^{|S(v)|}$'
+  summary: 'The paper computes a probability. The Lean counts instead: among all maps $f : S \to \{1,\dots,r\}$,
+    those that send no colour of a list of at least $k$ colours to class $i$ number at most $r^{|S|} (1-1/r)^k$.'
+  kind: paper-item
+  parent: p21
+  members:
+  - import: alon-choice
+    declaration: Erdos753.fiber_count_for_subset
+  - import: alon-choice
+    declaration: Erdos753.fiber_card_bound
+  anchor:
+    document: alon
+    lines:
+    - 183
+    - 187
+    quote: The probability that there is no color $c \in S(v)$ so that $f(c)=i$ is clearly
+  formalized: true
+- id: p21-case1-estimate
+  title: 'Case 1: the estimate $(1-1/r)^{c r \log m} < 1/(rm)$'
+  summary: The analytic inequality behind the union bound. The Lean proves $r m (1-1/r)^k < 1$ for every
+    natural $k \geq 3 r \log m$ when $2 \leq r \leq m$, using $1 - 1/r \leq e^{-1/r}$. The paper takes
+    $c \geq 4$; the Lean's $3$ suffices.
+  kind: paper-item
+  parent: p21
+  members:
+  - import: alon-choice
+    declaration: Erdos753.union_bound_condition
+  anchor:
+    document: alon
+    lines:
+    - 185
+    - 192
+    quote: where the last inequality follows from the fact that $r \leq m$ and $c \geq 4 >2$.
+  formalized: true
+- id: p21-case1-union-bound
+  title: 'Case 1: the union bound over the $rm$ vertices'
+  summary: 'Some $f$ is good for every vertex at once. The paper sums $rm$ probabilities. The Lean argues
+    by contradiction: if every $f$ failed at some vertex, the $r^{|S|}$ maps would be covered by $rm$
+    sets of total size below $r^{|S|}$.'
+  kind: paper-item
+  parent: p21
+  members:
+  - import: alon-choice
+    declaration: Erdos753.sum_fiber_bound
+  - import: alon-choice
+    declaration: Erdos753.exists_partition_function
+  anchor:
+    document: alon
+    lines:
+    - 192
+    - 195
+    quote: There are $rm$ possible choices of $i$
+  formalized: true
+- id: p21-case2
+  title: 'Case 2: $r > m$, the splitting argument'
+  summary: The paper halves the classes repeatedly with a random two-colouring of the colours, controls
+    the list sizes $s_i$ by a binomial tail bound and a recurrence, and lands in Case 1 after $j$ rounds.
+    None of this is in the Lean.
+  kind: paper-item
+  parent: p21
+  members: []
+  anchor:
+    document: alon
+    lines:
+    - 197
+    - 319
+    quote: '{\bf Case 2:}\, $r >m$.'
+  formalized: false
+- id: p21-case2-tail
+  title: 'Cited: the tail estimate for a binomial variable'
+  summary: Case 2 cites the standard tail estimate (Alon and Spencer) to bound $\Pr(|S^1(v)| < s_0/2 -
+    s_0^{2/3}/2)$. Not in the Lean, which has no Case 2.
+  kind: cited-result
+  parent: p21-case2
+  members: []
+  anchor:
+    document: alon
+    lines:
+    - 231
+    - 238
+    quote: by the standard known tail estimates for such variables (cf., e.g., \cite{AS}),
+  formalized: false
+- id: p31
+  title: Proposition 3.1
+  summary: The lower bound $ch(K_{m*r}) > d\, r \log m$ for all $m$ and all $r \geq 2$. Not in the Lean.
+    Its proof (lines 420 to 450 of the source) builds list assignments from the family of Lemma 3.2.
+  kind: paper-item
+  parent: null
+  members: []
+  anchor:
+    document: alon
+    label: p31
+    lines:
+    - 325
+    - 329
+    quote: There exists a positive constant $d$ so that for all integers $m$ and $r \geq 2$, $ch(K_{m*r})
+      > d r \log m$.
+  formalized: false
+- id: l32
+  title: Lemma 3.2
+  summary: A set $S$ of $c\, r \log m$ colours and $m$ subsets of it, each of size at least $|S|/20$,
+    such that no set of at most $c \log m$ colours meets them all. Not in the Lean.
+  kind: paper-item
+  parent: null
+  members: []
+  anchor:
+    document: alon
+    label: l32
+    lines:
+    - 338
+    - 349
+    quote: so that there is no $X \subset S$ of size $|X| \leq c \log m$ that intersects each member of
+      ${\cal F}$.
+  formalized: false
+differences:
+- group: defs-choice
+  member:
+    import: alon-choice
+    declaration: Erdos753.IsKChoosable
+  document_says: $G$ is $k$-choosable if for every family of sets $S(v)$ with $|S(v)| = k$ there is a
+    proper colouring taking the colour of each $v$ from $S(v)$. The colours come from no fixed set. All
+    graphs are finite.
+  lean_says: The same, with every list a finite set of natural numbers of exactly $k$ elements, and for
+    a graph on any vertex type, finite or not. For a finite graph nothing is lost, since the colours in
+    play are finitely many and can be renamed as natural numbers. The Lean does not prove that equivalence;
+    it is stated in a comment.
+  relation: different-definition
+- group: defs-choice
+  member:
+    import: alon-choice
+    declaration: Erdos753.listChromaticNumber
+  document_says: $ch(G)$ is the minimum integer $k$ such that $G$ is $k$-choosable.
+  lean_says: $ch(G)$ is the infimum in $\mathbb{N}$ of the set of $k$ for which $G$ is $k$-choosable.
+    When that set is empty the value is $0$, so an infinite graph with no finite choice number gets $0$.
+    For a finite graph the set is nonempty (`choosable_set_nonempty`) and the value is the paper's minimum.
+    Every graph in the Lean's theorems is finite.
+  relation: different-definition
+- group: defs-kmr
+  member:
+    import: alon-choice
+    declaration: Erdos753.completeEquipartite
+  document_says: '$K_{m*r}$, for positive integers $m$ and $r$: the complete $r$-partite graph with $m$
+    vertices in each class. The class size is written first.'
+  lean_says: '`completeEquipartite r m`, for any natural numbers including $0$: vertices are pairs (class,
+    index), adjacent when the classes differ. The number of classes is written first. It is the same graph
+    when $r, m \geq 1$, on a fixed labelling of the vertices.'
+  relation: more-general
+- group: t11
+  member: null
+  document_says: There are $c_1, c_2 > 0$ with $c_1 r \log m \leq ch(K_{m*r}) \leq c_2 r \log m$ for every
+    $m \geq 2$ and every $r \geq 2$.
+  lean_says: No declaration states the two-sided bound. `alon_prop_2_1` gives the right-hand inequality
+    when $1 \leq r \leq m$. The right-hand inequality for $r > m$ and the whole left-hand inequality are
+    not proved.
+  relation: partial
+- group: c11
+  member:
+    import: alon-choice
+    declaration: Erdos753.erdos_753
+  document_says: For every $n$ there is an $n$-vertex graph $G$ with the bound.
+  lean_says: For every $N$ there is some $n \geq N$ and a graph on $n$ vertices with the bound. The statement
+    promises only arbitrarily large $n$, not every $n$; the proof produces perfect squares $n = m^2$ only.
+  relation: weaker
+- group: c11
+  member:
+    import: alon-choice
+    declaration: Erdos753.erdos_753
+  document_says: The bound is $ch(G)+ch(G^c) \leq b\, n^{1/2} (\log n)^{1/2}$ for one constant $b$. (Read
+    literally at $n = 1$ the right side is $0$; the statement is meant for $n \geq 2$ or asymptotically.)
+  lean_says: The bound is $ch(G)+ch(G^c) \leq n^{1/2+c}$, for each real $c > 0$. No logarithm and no constant
+    appear. The paper's bound implies this one for large $n$; this one does not imply the paper's. The
+    Lean's own route gives $O(n^{1/2} \log n)$ at best, because it takes $r = m$.
+  relation: weaker
+- group: c11-complement
+  member:
+    import: alon-choice
+    declaration: Erdos753.compl_completeEquipartite_choosable
+  document_says: The complement of $K_{m*r}$ is a disjoint union of $r$ cliques of size $m$, and thus
+    $ch(G^c) = m$.
+  lean_says: The complement of `completeEquipartite r m` is $m$-choosable, for all natural $r$ and $m$;
+    hence $ch \leq m$ (`listChromaticNumber_compl_le`). The lower bound $ch(G^c) \geq m$ is not proved,
+    and the description as a disjoint union of cliques is not stated; the proof works on each class separately.
+  relation: weaker
+- group: ert-question
+  member:
+    import: alon-choice
+    declaration: Erdos753.erdos_753_negation
+  document_says: The question asked is whether there is $\epsilon > 0$ so that for every $n$-vertex graph
+    $G$, $ch(G)+ch(G^c) > n^{1/2+\epsilon}$. The paper says Corollary 1.2 settles it and writes out no
+    formal negation.
+  lean_says: There is no $c > 0$ and no $N$ such that $n^{1/2+c} < ch(G)+ch(G^c)$ for all $n \geq N$ and
+    all graphs $G$ on $n$ vertices. This rules out the bound even for all large $n$, which is more than
+    refuting it for all $n$.
+  relation: stronger
+- group: p21
+  member:
+    import: alon-choice
+    declaration: Erdos753.alon_prop_2_1
+  document_says: 'There is $c > 0$ such that for all integers $m \geq 2$ and all positive integers $r$:
+    $ch(K_{m*r}) \leq c\, r \log m$. Natural logarithm.'
+  lean_says: 'There is a real $C > 0$ such that for all natural $m, r$ with $2 \leq m$, $1 \leq r$ and
+    $r \leq m$: $ch(K_{m*r}) \leq C\, r \log m$, with the natural logarithm and the left side read as
+    a real number. The extra hypothesis $r \leq m$ is the difference: the range $r > m$ is not covered.
+    The docstring calls this Proposition 2.1 and states it with $r \leq m$ as if that were the paper''s
+    hypothesis.'
+  relation: weaker
+- group: p21
+  member:
+    import: alon-choice
+    declaration: Erdos753.alon_prop_2_1
+  document_says: 'The constant $c$ is not given: it is at least $4$ and "sufficiently large", fixed by
+    Case 2.'
+  lean_says: The statement is also existential in $C$. The proof takes $C = 6$, and shows the graph is
+    $(\lceil 3 r \log m \rceil + 1)$-choosable when $2 \leq r \leq m$. The value $6$ is not part of the
+    statement and cannot be used by a later theorem.
+  relation: equal
+- group: p21-trivial-bound
+  member:
+    import: alon-choice
+    declaration: Erdos753.isKChoosable_card
+  document_says: $rm$ is a trivial upper bound for $ch(K_{m*r})$.
+  lean_says: Every graph on a finite vertex set $V$ is $|V|$-choosable, so $ch(G) \leq |V|$ (`listChromaticNumber_le_card`).
+    This is for all finite graphs, not only $K_{m*r}$.
+  relation: more-general
+- group: p21-case1-one-vertex
+  member:
+    import: alon-choice
+    declaration: Erdos753.fiber_card_bound
+  document_says: 'For a random $f : S \to R$, the probability that no colour of $S(v)$ is sent to $i$
+    is exactly $(1-1/r)^{|S(v)|}$.'
+  lean_says: 'For $r \geq 1$ and a list of at least $k$ colours inside $S$: the number of maps $S \to
+    \{1,\dots,r\}$ sending none of its colours to $i$ is at most $r^{|S|} (1-1/r)^k$. A count in place
+    of a probability, and an upper bound in place of an equality (the exact count, for a list of exactly
+    $k$ colours, is `fiber_count_for_subset`).'
+  relation: weaker
+- group: p21-case1-estimate
+  member:
+    import: alon-choice
+    declaration: Erdos753.union_bound_condition
+  document_says: $(1-1/r)^{c r \log m} \leq e^{-c \log m} = m^{-c} < 1/(rm)$ when $r \leq m$, for $c \geq
+    4$.
+  lean_says: $r m (1-1/r)^k < 1$ for every natural $k \geq 3 r \log m$, when $r \leq m$ and $m \geq 2$.
+    The constant $3$ in place of $4$ covers smaller lists, and so includes the paper's case.
+  relation: stronger
+- group: p21-case1-estimate
+  member:
+    import: alon-choice
+    declaration: Erdos753.union_bound_condition
+  document_says: Case 1 is argued for every $r \leq m$, including $r = 1$ (where the probability is $0$).
+  lean_says: The lemma assumes $r \geq 2$. The case $r = 1$ is proved separately inside `alon_prop_2_1`,
+    by colouring each vertex from its own list.
+  relation: weaker
+- group: p21-case1-union-bound
+  member:
+    import: alon-choice
+    declaration: Erdos753.exists_partition_function
+  document_says: With positive probability, for every $i$ and every $v \in V_i$ there is a colour $c \in
+    S(v)$ with $f(c) = i$, when $|S(v)| \geq c\, r \log m$ and $r \leq m$.
+  lean_says: 'For $r \geq 1$ and any $k$ with $r m (1-1/r)^k < 1$: if every list has at least $k$ colours,
+    a map $f : \mathbb{N} \to \{1,\dots,r\}$ with that property exists. The condition on $k$ is left as
+    a hypothesis, with no assumption $r \leq m$; $f$ is defined on all natural numbers, not only on $S$;
+    existence replaces positive probability.'
+  relation: more-general
+author: fable-1129-pilot
+drafted_with: claude-fable-5-2
+date: '2026-11-29'
+supersedes: null

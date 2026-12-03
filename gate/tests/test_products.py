@@ -313,7 +313,7 @@ def test_products_of_the_fixture(tmp_path: Path) -> None:
     assert idx["node_counts"]["ready"] == 2 and idx["node_counts"]["blocked"] == 1
     info = loads(prod, "info.json")
     assert info["protocol_version"] == products.PROTOCOL_VERSION == "3.54"  # v3.54 (F38-T1)
-    assert info["schemas"]["attestation"] == [1, 2, 3, 4, 5, 6, 7, 8]  # v8: F32-T0
+    assert info["schemas"]["attestation"] == [1, 2, 3, 4, 5, 6, 7, 8, 9]  # v9: F35-T5
     assert info["schemas"]["meta"] == [
         1,
         2,
@@ -322,6 +322,7 @@ def test_products_of_the_fixture(tmp_path: Path) -> None:
         5,
         6,  # v3.38: lemmas
         7,  # F07-T78: restated
+        8,  # F35-T2: imports
     ]
     assert info["schemas"]["defect-claim"] == [1, 2, 3] and info["schemas"]["revision-request"] == [
         1,
@@ -1252,7 +1253,7 @@ def test_index_v6_fields(tmp_path: Path) -> None:
     for name in ("steward", "explainer-signature", "writeup", "policy"):
         # F21 publishes explainer-signature/v2 beside v1; what this pins is that F15's are named
         assert 1 in info["schemas"][name], name
-    assert info["schemas"]["target"] == [1, 2, 3] and 8 in info["schemas"]["targets-index"]
+    assert info["schemas"]["target"] == [1, 2, 3, 4] and 8 in info["schemas"]["targets-index"]
 
     # R3: the policy file, present and enforced, is published at the top; a malformed one is a
     # graph defect that stops the products (C7).

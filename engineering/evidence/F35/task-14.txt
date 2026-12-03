@@ -1,0 +1,272 @@
+F35-T14 — the dress rehearsal of an import (Erdős 964 first), on a clone of the live graph
+branch f35-rehearsal (from f35-merge-main 04a445ad), 2026-12-03. Running log, newest last.
+
+== what it is
+gate/tools/import_rehearsal.py --inputs <dir> --graph <clone> --work <dir>
+    [--sandbox --image <tag>] [--cache-port N] [--placeholder-grant] [--options JSON] [--until STAGE]
+plays every act of an import in the order `intake import-proof` prints (Q25), each as the graph's
+workflows would run it, through `opn_gate.cli.main` in process:
+  prepare      schemas.publish on the clone; a gate key made in the run replaces keys/gate.pub
+  vendor       vendor_import (T13); with no grant: the vendoring, `intake import-proof` and the
+               import pull request's classification each refuse `import-unlicensed`; then, with
+               --placeholder-grant, a grant block whose every field says it is a placeholder
+  intake       `intake import-proof` (real admission), branch, `classify` = intake, merge, render
+  import       branch, `classify` = import, merge, render
+  build        `import-build`, `sign`, exactly two new files committed, oleans to the run's cache
+  nodes        each staged further node: branch, `classify` = proposal, `admit`, merge, ledger, render
+  proofs       each: `intake import-proof-file`, `classify` = proof, `pregate` (in the image),
+               `gate` with the precheck block, merge, `classify` on the merge, `postmerge`, `sign`,
+               render, `ledger`, `reproduce --compare`
+  state        graph.json statuses, target.yaml origin, the notices; the closure sweep on the target
+  grouping     `source fetch-arxiv` as a source-mode pull request, then the drafted grouping through
+               groupings.check_record against the real declarations.json
+One row per step: pass, fail or not-attempted; a row that is not `pass`, or `--until`, makes the
+verdict NOT READY. The report is written after every step, so a killed run leaves what it showed.
+Nothing of the vendored sources is printed or reported: paths, counts, hashes, the gate's messages.
+
+== the inputs of Erdős 964 (the network's own text; no file of the authors')
+engineering/onramp/imported/erdos-964/
+  rehearsal.yaml, target.yaml (origin: imported, formalization track, not calibration)
+  plan.yaml       the vendoring plan: two sources at their commits, three patches, `grant: null`
+  root/           Opn.consecutive_divisor_ratios_dense: the calibration target's root, renamed (Q29),
+                  with its own Context import; witness; the div-zero acknowledgement
+  nodes/eberhard-every-rational/   Opn.eberhard_theorem, witness, acknowledgement, Relation.lean
+                  (`resolves`: the paper's theorem implies the root)
+  proofs/*.term   the two bridging terms (Q34)
+Checked before any CI, on the hosted fast check (target erdos-402's environment, Lean 4.33.1):
+  both proof terms against a mock of the authors' five declarations   no errors   01M8WA3XD02V6VXN9RG3WSJ6H3
+  the relation proof                                                  okay        01M8WAB1XG0HMK32X51TB2NTD1
+  hazards of the root statement    one div-zero row, location `↑(n + 1).divisors.card / ↑n.divisors.card`
+                                                                                  01M8WAB7S0NWMP1TD7JDCG8MDB
+  hazards of the node's statement  the same one row                               01M8WAB8R8EV77WJBQVNMRTM79
+The mock restates `tau`, `divisor_ratios`, `R_set` and three theorem statements; it is not on disk here.
+
+== local dry run 1: a clone of the live graph, no toolchain (this laptop, 2026-12-03 00:40)
+graph 1fe8d5d4e3 (gate: #2436 pass), `git clone --shared` in the session's scratch directory
+uv run python gate/tools/import_rehearsal.py --inputs engineering/onramp/imported/erdos-964 \
+    --graph <clone> --work <scratch> --no-toolchain --until import --placeholder-grant
+  NOT READY (by design: --until, and no renders)   pass 9, fail 0, not-attempted 2
+  pass  prepare the clone            12 schema versions published (attestation/v9, context/v12,
+                                     declarations/v1, grouping-signature/v1, grouping/v1, groupings/v1,
+                                     import-attestation/v1, import/v1, ledger/v3, meta/v8, source/v1, target/v4)
+  pass  fetch the sources            38 s
+  pass  with no grant the import is refused: import-unlicensed (vendoring and the intake)
+  pass  vendor the import            593 files, 4368635 bytes, tree dc7e1b11…4354
+  pass  intake import-proof, classified as an intake     admission skipped (--no-toolchain); the plan:
+        1. intake  2. import eberhard-gpy  3. import build eberhard-gpy  4. node eberhard-every-rational
+        5. proof erdos-964-imported  6. proof eberhard-every-rational
+  pass  merge the intake
+  pass  the import pull request with no grant is refused: mode import, import-unlicensed and no other
+  pass  the import pull request, classified in mode import (593 files; needs_review false)
+  pass  merge the import
+  n/a   the two renders (a render scans new statements in the image; `docker image inspect` hangs here)
+First attempt: the intake classified with `append-unreadable` twice. My driver's fault: `classify`
+reads the records from the working tree, and the tree was on main; the driver now checks the head out.
+
+== local dry run 2: the fixture, real toolchain (lean tier)
+uv run --frozen pytest -q gate/tests/test_import_rehearsal.py      3 passed in 459.54s
+  the two fast tests (no toolchain: the refusal shown, the placeholder staged; and without the flag
+  the rehearsal stops at the refusal) and
+  test_real_rehearsal_of_the_fixture_import_passes_every_step: Lean 4.33.1, the step-3 sandbox class
+  stood in by the local toolchain, the cache a memory store. Every row passes: intake with real
+  admission 34 s, import-build 60 s (three modules, each replayed), each proof prechecked, gated,
+  merged, re-derived (steps 1, 2, 4, 5, 6, 7, 8), signed, credited on the upstreaming line with the
+  import's authors, and reproduced identical. imports[0].used is [Fix.main_theorem] for both.
+With the closure sweep added as the last import row (nothing to join, nothing written): 1 passed in
+591.07s, beside another test run on the same laptop.
+First run of it: three rows failed, each a wrong read in the driver (the harness pins the running
+network commit to forty zeros; graph.json's key is node_id; the ledger's `imported` is in the
+ledger file). Fixed in the driver and the test, not in the gate.
+
+== what the rehearsal stands in for (the report's `stand_ins`, and the workflow's header)
+- schemas/ of the clone seeded as a re-pin would; no target of the clone is re-pinned
+- the image is built in the runner from the commit under test; the new target's spec pins no digest
+- the gate key is generated in the run
+- the olean cache is a directory served over https from the runner (throwaway certificate, put in
+  the process's CA bundle); the S3 upload and its role are not exercised
+- the grant is a placeholder that says so
+- the root proof's step 9 is a simulated approving review
+- pull requests are branches and merge commits in the clone; no host, no ruleset, no merge actor,
+  no deploy key, no post-merge workflow file (its commands, in its order, run from the driver)
+
+== round 1 on Mathlib: import-rehearsal run 46985078676, a0ceba1c, 2026-12-02 22:27Z to 23:46Z
+pull request #154 (draft, against f35-t1-decisions) carries the workflow. Three jobs, one per
+options map; hosted runners (4 cpu, 16 GiB); the image built in the runner in about 5 minutes; the
+live graph cloned in the runner. Every job: pass 14, fail 1, not-attempted 2. The rows, with the
+seconds of lean-defaults / synth-depth-only / source-options:
+  pass  prepare the clone                                               1 / 2 / 5
+  pass  fetch the sources at their pinned commits                       25 / 28 / 31
+  pass  with no grant the import is refused: import-unlicensed
+  pass  vendor the import
+  pass  intake import-proof, classified as an intake                    65 / 68 / 119
+  pass  merge the intake
+  pass  products after the intake                                       238 / 239 / 325
+  pass  the import pull request with no grant is refused: import-unlicensed
+  pass  the import pull request, classified in mode import
+  pass  merge the import
+  pass  products after the import                                       115 / 116 / 148
+  FAIL  import-build: build, replay, judge, index                       2201 / 2192 / 3043
+  pass  node eberhard-every-rational: a proposal, admitted              56 / 52 / 82
+  pass  merge node eberhard-every-rational
+  pass  products after node eberhard-every-rational                     122 / 122 / 162
+  n/a   the proofs; the drafted grouping
+The failure and its fix are T16's (task-16.txt): the main module's checker killed at the memory
+cap, reported as a kernel rejection. Shown by this round, for the first time anywhere: admission
+on Mathlib of an imported target's root and of its further node with a `resolves` relation proof;
+the products of this branch's gate over the whole live graph with the new target in it; all 592
+modules compiling in the sandbox under each options map (Q31).
+
+== round 2 on Mathlib: import-rehearsal run 46999399545, 365a187b, 2026-12-03 00:08Z onwards
+With T16 in (every checker one environment at a time). Job source-options (143887570863; options
+{relaxedAutoImplicit: false, maxSynthPendingDepth: 3}; image opn-gate:leanprover-lean4-v4.33.1-
+mathlib-0df444a360ea built in the runner from 365a187b):
+  35 pass, 1 fail, 0 not attempted; import_ready true. The failing row is the pilot grouping.
+  pass  prepare / fetch (26 s) / refused with no grant / vendor
+  pass  intake import-proof, classified as an intake                      69 s
+  pass  products after the intake                                         1269 s  (see "oddities")
+  pass  the import pull request refused with no grant; classified import; merged
+  pass  products after the import                                         130 s
+  pass  import-build: build, replay, judge, index                         2534 s
+          592 modules compiled at 1406 s            peak 7070 MiB (container cgroup; cap 14336)
+          592 of 592 answered the replay at 2477 s  peak 6563 MiB
+          3805 declarations indexed at 2508 s       0 statements unprinted
+            abbrev 7, definition 766, instance 11, structure 2, theorem 3019
+          3 entry theorems judged at 2526 s, each [Classical.choice, Quot.sound, propext]:
+            Erdos964.erdos_964 (ErdosProblems.Erdos964, lines 1559-1563),
+            Erdos964.R_set_contains_pos_rationals (lines 1498-1519),
+            Erdos964.goldston_graham_pintz_yildirim
+          attestation wall_s 2526, peak_memory_mib 7071; oleans packed as 2 archives, 76,958,100 bytes
+          (§6's caps for the job: 5 h, 14 GiB, 4 cpu: 42 min and half the memory)
+  pass  sign the import attestation and commit the two records (the run's key; exactly two files)
+  pass  publish the oleans to the rehearsal's cache (manifest + 2 archives, https://localhost:8443/cache)
+  pass  products after the import build                                   133 s
+  pass  node eberhard-every-rational: a proposal, admitted                36 s
+  pass  merge node; products after the node                               136 s
+  for each proof (root erdos-964-imported / node eberhard-every-rational):
+  pass  written by import-proof-file, classified as a proof    review_kind pr-approval / intermediate
+  pass  precheck (pregate in the image, oleans from the cache)            39 / 38 s   steps 1 2 4 5 6 7 8
+  pass  the authoritative gate (sandbox, memory cap 7168 MiB)             49 / 50 s   steps 1 2 4 5 6 7 8
+          step 4 22 s, step 5 7 s, step 6 5 s, step 7 7 s, step 8 7 s
+  pass  merged, re-derived, signed                                        49 / 55 s
+          imports[0].used: root [Erdos964.divisor_ratios, Erdos964.erdos_964, Erdos964.tau]
+                           node [Erdos964.R_set_contains_pos_rationals,
+                                 Erdos964.goldston_graham_pintz_yildirim, Erdos964.tau]
+  pass  products after the proof                                          131 s
+  pass  the ledger's line: upstreaming, `imported` naming D. Chin, B. Alexeev, Aristotle, Gemini,
+        Antigravity (formal) and S. Eberhard (informal)
+  pass  reproduce gives an identical verdict                              51 / 53 s
+  pass  the rendered state: both nodes proved, target resolved, origin imported, notices list the import
+  pass  the closure sweep finds nothing to join
+  pass  the paper's source held: arXiv 2505.00727v2 (first run of fetch-arxiv against the live host;
+        held as sources/5dcbf37790296fad7597d7b4ad5ec803dd0ff0003d9bf298277365ed99818a15, mode source)
+  FAIL  the drafted grouping against the real declaration index: 33 groups, one problem,
+        grouping-member-unknown: group `gpy-not-imported` names modules of the import that it does
+        not hold: ErdosProblems.Erdos964.{AffineSieveCandidate, AffineSieveS1, AffineSieveS1Saving,
+        AffineSieveS2Support, PrimeLogScaleLimit} (the message lists five; the group has a sixth,
+        SelbergSemiprimeFaces). They are the six modules the proof does not import, and the vendored
+        tree is the import closure (Q30). No other member, anchor, label, line range or quote of the
+        draft failed: check_record reports every problem and reported this one.
+Q10's question (does 7 GiB hold for a one-line proof that loads the import): yes here, four gate
+runs per proof, none killed.
+
+The other two jobs of round 2 ended the same way: 35 pass, the pilot grouping the one failing row,
+import_ready true. All three options maps therefore carry the whole import (Q31).
+  job                options                                  import-build   build peak   replay done
+  source-options     relaxedAutoImplicit=false, depth 3       2526 s         7070 MiB     at 2477 s
+  synth-depth-only   maxSynthPendingDepth 3                   3885 s         7943 MiB     at 3818 s
+  lean-defaults      none                                     4576 s         8435 MiB     at 4509 s
+(the spread is the runners': the same job's renders and gate runs are slower in the same ratio;
+gate runs per proof 49 to 90 s, reproductions identical in all three)
+
+== round 3 on Mathlib: import-rehearsal run 47024053104, caf5478d, 2026-12-03 02:59Z to 04:11Z
+With T17 in and `grouping_drop: [gpy-not-imported]` in rehearsal.yaml.
+  job source-options     143972520807   READY   36 pass, 0 fail, 0 not attempted   (GitHub: success)
+  job synth-depth-only   143972520978   READY   36 pass, 0 fail, 0 not attempted   (GitHub: success)
+  job lean-defaults      143972520528   READY   36 pass, 0 fail, 0 not attempted   (GitHub: success)
+The run's conclusion: success. import-build under no options: 3127 s, build peak 8000 MiB.
+Every row of round 2 passes again, and the last one with it:
+  pass  the drafted grouping against the real declaration index: 32 groups (one dropped by name),
+        no problem of any code; the index loaded
+  import-build 2565 s / 2609 s (compiled at 1424 / 1458 s, peak 7199 / 8282 MiB; replay done at
+  2516 / 2560 s, peak 6548 / 6382 MiB; 3805 declarations, 0 unprinted; 3 entry theorems)
+  first render after the intake 143 / 139 s (round 2's long first renders were the live graph
+  ahead of its products that hour)
+  each proof: precheck, gate, re-derivation, signature, ledger, reproduction identical (50 to 53 s)
+  the whole rehearsal step: 65 to 66 minutes; the job, with the image build, 72 minutes
+
+== the real import, once the grants exist: the commands, in order
+(what the rehearsal ran, with its stand-ins taken out; G is a clone of the graph, N the network
+checkout at the commit the graph pins, I = engineering/onramp/imported/erdos-964 in N)
+
+0. Before anything (the owner's):
+   a. F35 on main; tag; image-publish; re-pin every target (pin_image.py), seed schemas/
+      (opn_gate.schemas.publish adds 12 versions), the guide copy; the graph's import-build workflow
+      installed from engineering/evidence/F35/import-build.draft.yml with its four OWNER marks
+      settled; the cache role's policy covering <target>/imports/<name>/<tree>/<pin>/.
+   b. the target's id, the two theorem names (Q29), the root's wording (Q34); the two grants.
+1. Record the grants: in I/plan.yaml give `lean-proofs-main` (D. Chin's file) and
+   `lean-proofs-gpy` (B. Alexeev's repository-level grant) each
+   `grant: {grantor, date, licence, scope, kept}`; set `target:` (and the id in I/target.yaml,
+   I/rehearsal.yaml, the root's own-Context import line and the node directory if renamed).
+2. Stage the import (network checkout, no Lean):
+     uv run python gate/tools/vendor_import.py --plan I/plan.yaml --out /tmp/staged
+   exit 0 and `"problems": []`; expect 593 files, tree dc7e1b11…4354 unless a commit moved.
+3. The intake (branch intake/<target> of G; admission runs in the pinned image):
+     opn-gate intake import-proof <target> --graph G --from I/target.yaml \
+       --statement I/root/Statement.lean --witness I/root/Witness.lean --hazards I/root/hazards.yaml \
+       --root-id <target> --import /tmp/staged/eberhard-gpy --node I/nodes/eberhard-every-rational \
+       --memory-mib 7168 --author <curator> --sandbox --staging /tmp/staging
+   commit what it wrote, open the pull request (mode intake), merge. It prints the plan.
+4. The import (branch import/eberhard-gpy): copy /tmp/staged/eberhard-gpy to
+   G/targets/<target>/imports/eberhard-gpy/ (import.yaml and src/ only), pull request (mode
+   import), merge.
+5. The paper's source, at any point after 3 (mode source):
+     opn-gate source fetch-arxiv 2505.00727v2 --graph G --target <target> --curator <curator>
+6. The import build: dispatch the graph's import-build workflow (target, name). It commits
+   attestation.json (signed) and declarations.json and uploads the oleans.
+7. The further node (branch propose/eberhard-every-rational): copy
+   /tmp/staging/nodes/eberhard-every-rational to G/targets/<target>/nodes/, pull request (mode
+   proposal; admitted by the gate), merge.
+8. Each proof, root then node (branch submit/<node>):
+     opn-gate intake import-proof-file <target> --graph G --node <node> \
+       --theorem <Erdos964.erdos_964 | Erdos964.R_set_contains_pos_rationals> \
+       --term "$(cat I/proofs/<root|eberhard-every-rational>.term)"
+   precheck in the devcontainer (the pinned image), on the branch:
+     gate/pregate.sh --graph G --node <node> --target <target> --base main --out /tmp/pre
+   paste the attestation as the precheck block of the pull request's body
+   (opn_gate.bounce.render_block), open it, the gate runs; the root's waits for a non-author
+   approval or the statement's certificate (step 9); merge.
+9. The grouping (after 6): set `target:` and the document's `source:` to the held source's
+   directory name, name the file for its sha256, pull request.
+
+== oddities
+- "products after the intake" took 1269 s in round 2's source-options job against 238 to 325 s in
+  round 1; every later render took about 130 s. The live graph took some forty merges in the hour
+  before that clone (an intake wave, read from the graph's commit list), so the likeliest reading
+  is that the first render scanned statements the live products had not yet caught up with. Not
+  checked further; nothing of the import is in that row.
+- The root's META.yaml says `provenance.author: upstream` (intake's own, F11), for a statement the
+  network wrote. Left as the command writes it.
+
+== what the real import needs that this stood in for or skipped
+- The two grants, recorded in plan.yaml (the gate refuses the record without them, shown three ways).
+- The re-pin: F35 on main, a tag, the published image and its digest in every gate-spec, schemas/
+  seeded, the guide copy. Here the image was built in the runner and the new target pins no digest
+  (the attestations' image_digest is null).
+- The graph's import-build workflow (Q20, a draft that has never run): its dispatch guard, its
+  commit with the deploy key, the artifact hand-off to the cache job, the OIDC role and whether its
+  policy covers <target>/imports/<name>/<tree>/<pin>/. Here the driver ran `import-build`, `sign`
+  and the commit itself, and the cache was a directory served from the runner.
+- The gate key (a throwaway here) and so a signature anyone else can verify.
+- Real pull requests: the ruleset's required check, the merge actor (whether it takes a curator's
+  hand-opened import, proposal and proof branches was not looked at), the post-merge job as a
+  workflow (its commands ran from the driver, in its order).
+- Step 9 on the root: a non-author's approval or the statement's certificate; and the
+  formalization review (F26) T10 opens. Simulated reviewer here.
+- The precheck on the curator's machine: shown as `pregate` in the image with the cache reachable;
+  the real cache is fetched over the network (77 MB for this import).
+- The site and the service reading the new product versions; not touched.
+- The target's id, the two theorem names and the grouping's final text (Q29, Q34, Q36).
+
+== not shown
+- the stood-in things above, and nothing else: round 3 is READY

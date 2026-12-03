@@ -1,0 +1,7 @@
+fun x hx ε hε => by
+  obtain ⟨y, ⟨q, ⟨n, hn, rfl⟩, rfl⟩, hy⟩ :=
+    Metric.mem_closure_iff.mp (Erdos964.erdos_964 hx) ε hε
+  have hy' : dist x ((((n + 1).divisors.card : ℚ) / (n.divisors.card : ℚ) : ℚ) : ℝ) < ε := hy
+  rw [Real.dist_eq, abs_sub_comm] at hy'
+  push_cast at hy'
+  exact ⟨n, hn, hy'⟩

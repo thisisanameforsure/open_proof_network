@@ -116,6 +116,13 @@ D35_OWNED_BY_F26: frozenset[str] = frozenset(
 # append under the node (D-14 v3.47). No MCP tool: only a person shelves.
 D35_POST_SHELVINGS = "POST /shelvings"
 D35_OWNED_BY_F31: frozenset[str] = frozenset({D35_POST_SHELVINGS})
+# F35's row (D-35 v3.53): groupings. A contributor submits one reading of a target's Lean against
+# a paper (D-37), refused before any pull request opens when it fails the gate's grouping check;
+# a steward of the target or a curator signs one, by the approval key.
+D35_POST_GROUPINGS = "POST /groupings"
+D35_POST_GROUPING_SIGNATURES = "POST /groupings/signatures"
+D35_OWNED_BY_F35: frozenset[str] = frozenset({D35_POST_GROUPINGS, D35_POST_GROUPING_SIGNATURES})
+
 # F38's row (D-35 v3.54): explanations. ``POST /explanations`` appends one ``explanation/v1``
 # file under the target for the bearer; the signature is ``POST /approvals`` (F23's row) with
 # ``kind: explanation``. The tool is ``submit_explanation``; no tool signs.
@@ -439,6 +446,26 @@ ROUTES: tuple[RouteSpec, ...] = (
         feature="F31",
         web=True,
     ),
+    # F35-R12 (D-35, D-37 v3.53): a grouping, held to the gate's grouping check before any pull
+    # request opens; and a steward's or curator's signature on one, signed by the approval key,
+    # for a web session or a bearer with a GitHub login, as POST /literature/confirm takes.
+    RouteSpec(
+        "POST",
+        "/groupings",
+        "groupings:post_groupings",
+        D35_POST_GROUPINGS,
+        authenticated=True,
+        feature="F35",
+    ),
+    RouteSpec(
+        "POST",
+        "/groupings/signatures",
+        "groupings:post_signatures",
+        D35_POST_GROUPING_SIGNATURES,
+        authenticated=True,
+        feature="F35",
+        web=True,
+    ),
     # F38-R5 (D-35 v3.54): the script of an explanation video, refused before any pull request
     # opens when the record fails a check the merge would apply, read against the products.
     RouteSpec(
@@ -569,6 +596,13 @@ PURPOSES: dict[str, str] = {
     "decomposition of it, or lift a shelving, as a steward of its problem or a curator, with a "
     "cause: signed with the network's approval key, by pull request; not a status, and never "
     "the root or a statement a merged proof uses.",
+    "POST /groupings": "Submit a grouping: one reading of a target's Lean against a "
+    "paper, as named groups of nodes and of an import's declarations, each anchored to a "
+    "place in a document, with the differences between the two. Commentary, by pull "
+    "request; refused first by the gate's own grouping check.",
+    "POST /groupings/signatures": "Sign a grouping as a steward of its problem or a "
+    "curator, standing behind that reading: signed with the network's approval key, by "
+    "pull request.",
     "GET /hosted-checkers.json": "Which hosted checker environment serves each pin and target.",
     # --- F05-T23, F05-T24 ---
     "GET /errors.json": "Every error code the gate and the service emit, what it means and what "

@@ -136,7 +136,7 @@ def test_the_hole_is_born_with_the_proof_its_run_checked(
     partial = schemas.load_json(out_dir / "attestation.json")
     hole = schemas.load_json(out_dir / "hole-attestations" / f"{H1}.json")
     for doc in (partial, hole):
-        assert schemas.violations(doc, "attestation/v8") == []
+        assert schemas.violations(doc, "attestation/v9") == []
     assert partial["carried_by"] is None and partial["node_id"] == ROOT
     assert hole["node_id"] == H1
     assert hole["statement_hash"] == schemas.content_hash(statement.encode("utf-8"))
@@ -208,7 +208,7 @@ def test_a_partial_carrying_no_proof_is_what_it_was(
     nodes = root / NODES
     assert not (nodes / H1 / "Proof.lean").exists() and not (nodes / H2 / "Proof.lean").exists()
     doc = schemas.load_json(out_dir / "attestation.json")
-    assert doc["schema"] == "attestation/v8" and doc["carried_by"] is None
+    assert doc["schema"] == "attestation/v9" and doc["carried_by"] is None
     as_v7 = {k: v for k, v in doc.items() if k != "carried_by"} | {"schema": "attestation/v7"}
     assert schemas.violations(as_v7, "attestation/v7") == []
 

@@ -204,7 +204,7 @@ def test_the_attestation_records_why_nobody_was_asked(kind: str) -> None:
     review = postmerge.review_block(kind)  # type: ignore[arg-type]
     assert review == {"kind": kind, "reviewer": None, "reference": None}
     doc = postmerge.record_step9(samples.attestation(), merge_commit="3" * 40, review=review)
-    assert doc["schema"] == "attestation/v8" and doc["review"]["kind"] == kind  # v8: F32-T0
+    assert doc["schema"] == "attestation/v9" and doc["review"]["kind"] == kind  # v9: F35-T5
     for extra in ({"reviewer": "someone"}, {"reference": "fidelity/root-1.yaml"}):
         with pytest.raises(ValueError, match="not asked"):
             postmerge.review_block(kind, **extra)  # type: ignore[arg-type]

@@ -109,7 +109,7 @@ def test_a_field_the_block_does_not_know_is_refused() -> None:
 
 def test_the_attestation_copies_the_block_as_declared() -> None:
     doc = samples.attestation(automation=samples.automation())
-    assert attestationmod.SCHEMA == "attestation/v8"  # F32-T0: v8 adds carried_by
+    assert attestationmod.SCHEMA == "attestation/v9"  # F35-T5: v9 adds imports
     assert schemas.violations(doc, attestationmod.SCHEMA) == []
     assert schemas.violations(samples.attestation(automation=None), attestationmod.SCHEMA) == []
     # the block's own rule holds inside the attestation too
@@ -139,7 +139,7 @@ def test_a_ledger_entry_carries_the_block_or_null() -> None:
     without = ledger.Entry(**base)  # type: ignore[arg-type]
     empty = {"schema": ledger.SCHEMA, "identity": "alice", "entries": []}
     doc = ledger.append(ledger.append(empty, with_block), without)
-    assert doc["schema"] == "ledger/v2"
+    assert doc["schema"] == ledger.SCHEMA  # v3 since F35-T6; the block is v2's
     assert [e["automation"] for e in doc["entries"]] == [samples.automation(), None]
     assert doc["entries"][0]["tooling"] == ledger.UNDECLARED  # the string stays what it was
 
@@ -168,12 +168,12 @@ def test_a_v1_ledger_file_is_lifted_and_rewritten_as_v2_with_null_on_old_entries
     path.parent.mkdir(parents=True)
     path.write_bytes(schemas.canonical_json(old))
     loaded = ledger.load(tmp_path, "alice")
-    assert loaded["schema"] == "ledger/v2"
+    assert loaded["schema"] == ledger.SCHEMA  # the current version (v3 since F35-T6)
     (entry,) = ledger.entries_of(loaded)
     assert entry["automation"] is None
     assert entry["tooling"] == "claude-opus-5 2026-09 claude-code"
     ledger.write(tmp_path, loaded)
-    rewritten = schemas.load_json(path, "ledger/v2")
+    rewritten = schemas.load_json(path, ledger.SCHEMA)
     first: dict[str, Any] = old["entries"][0]
     assert ledger.entries_of(rewritten) == [{**first, "automation": None}]
 

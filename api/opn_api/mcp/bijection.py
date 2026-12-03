@@ -272,6 +272,19 @@ TABLE: tuple[Row, ...] = (
         ("POST /reviews/{target_id}/candidates",),
         "reviews: submit_candidate, and the intent signer's and the signers' acts (v3.39)",
     ),
+    # F35-T8 (D-35, D-37 v3.53): D-35's row "groupings", one endpoint each.
+    Row(
+        "submit_grouping",
+        "write",
+        ("POST /groupings",),
+        "groupings: submit_grouping, sign_grouping (v3.53)",
+    ),
+    Row(
+        "sign_grouping",
+        "write",
+        ("POST /groupings/signatures",),
+        "groupings: submit_grouping, sign_grouping (v3.53)",
+    ),
     # F38-T3 (D-3, D-35 v3.54): D-35's row "explanations", its one tool; no tool signs.
     Row(
         "submit_explanation",

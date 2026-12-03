@@ -1,0 +1,105 @@
+F35-T7 — the grouping record: mode, checks, signature, groupings.json; source documents and
+`opn-gate source fetch-arxiv` (R8–R11, R14; AC5, AC7, the gate half of AC6)
+Branch f35-t7-groupings, cut from origin/f35-t1-decisions (d007b9c8). 2026-11-29.
+
+WHAT WAS BUILT
+  gate/opn_gate/groupings.py     the R9 form check, signatures (as an explainer's), the product
+  gate/opn_gate/sources.py       the R11 record check of an added source directory
+  gate/opn_gate/source_fetch.py  R14: fetch-arxiv, the archive read as untrusted data
+  gate/schemas/groupings/v1.json the product's schema (pinned in HASHES, listed in test_schemas)
+  paths.py   roles grouping, grouping-signature, source-record, source-file; their grammar
+  modes.py   mode `source`; the two grouping roles join the explainer family; three checks
+  codes.py   28 rows, one block at the end of the table
+  products.py  groupings.json, only for a target that has a grouping
+  ledger.py  MERGE_LINES["source"] = None
+  cli.py     `opn-gate source fetch-arxiv`
+
+RED (seams at today's behaviour first: groupings.py and sources.py as stubs whose names exist,
+no path role, no product, no command). 91 failed, 6 passed, and the failures are the defect:
+
+  $ uv run --frozen pytest -q gate/tests/test_grouping.py gate/tests/test_groupings_product.py \
+      gate/tests/test_source_mode.py gate/tests/test_source_fetch.py
+  28 x  Classification(mode=None ... Diagnostic(code='path-forbidden' ...   (no role, no mode)
+  26 x  assert None == 'explainer'
+   8 x  assert (None is not None)                      (paths.locate)
+   6 x  KeyError: PosixPath('targets/propositional/groupings.json')   (no product)
+   1 x  KeyError: 'groupings'                          (info.json lists no groupings schema)
+  22 x  'not-built' != 'source-…'                      (fetch refuses nothing by its code)
+   3 x  argparse: invalid choice: 'source'             (no command)
+  91 failed, 6 passed in 81.31s
+  (the 6 that passed are tests of fixtures and of refusals that the seam already gave: the
+  parametrised "nothing else under sources/ is anyone's" cases, which stay green by design)
+
+GREEN
+  $ uv run --frozen pytest -q gate/tests/test_grouping.py gate/tests/test_groupings_product.py \
+      gate/tests/test_source_mode.py gate/tests/test_source_fetch.py
+  97 passed in 9.90s
+  Two of my own tests were wrong on the first green run and were restated, not the code:
+  a non-record file named for a fixed hash met `content-hash-name` before `grouping-invalid`
+  (the name check is first, as for an explainer), and the command's `--date` is a UTC timestamp.
+
+  with the catalog, schema, ledger, mode and path tests:
+  $ uv run --frozen pytest -q gate/tests/test_error_codes.py gate/tests/test_grouping.py \
+      gate/tests/test_groupings_product.py gate/tests/test_source_mode.py \
+      gate/tests/test_source_fetch.py gate/tests/test_schemas.py gate/tests/test_ledger.py \
+      gate/tests/test_modes.py gate/tests/test_paths.py
+  378 passed in 13.14s
+
+MUTANTS (in memory, as a pytest plugin; no file touched). Each wrong implementation turns a test
+red, so the green run is not vacuous:
+  quote-exact           (no white-space normalisation)        20 failed, 77 passed
+  no-ancestors          (a child may not repeat its parent)    1 failed, 96 passed
+  no-merge-order        (newest by typed date)                 1 failed, 96 passed
+  always-holdable       (licence rule off)                     2 failed, 95 passed
+  prefix-by-string      (Erdos75 matches Erdos753)             1 failed, 96 passed
+  main-first            (first .tex is main)                   1 failed, 96 passed
+  signatures-all-count  (a bad signature counts)               3 failed, 94 passed
+
+CHECKED AGAINST THE LIVE HOST BEFORE WRITING THE PARSER (docs first; one generic request each,
+User-Agent "opn-gate", nothing personal sent):
+  https://arxiv.org/abs/2505.00727v2   200 text/html; title and authors are
+      <meta name="citation_title" …>, <meta name="citation_author" content="Eberhard, Sean">;
+      the licence is <a href="http://creativecommons.org/licenses/by/4.0/"
+      title="Rights to this article" class="has_license">
+  https://arxiv.org/e-print/2505.00727v2   200 application/gzip, 3913 bytes, a gzip'd tar of
+      00README.json, main.bbl, main.tex
+      sha256 5dcbf37790296fad7597d7b4ad5ec803dd0ff0003d9bf298277365ed99818a15
+  So an e-print carries a file that is not text (arXiv's own 00README.json): the command keeps
+  text kinds, leaves the rest out and says so (`skipped`), rather than refusing every e-print.
+  The command itself was not run against the live host; its tests replace the one seam.
+
+GOLDENS
+  PYTHONPATH=gate:gate/tests uv run --frozen python -c "import test_products as t; t.write_goldens()"
+  changed only the three info.json files, three lines each ("groupings": [1] in the schema
+  index). No other golden moved: a target with no grouping gains no file.
+
+JUDGMENT CALLS (proposed Q entries are in the report to the lead)
+  1. A grouping rides the explainer mode (roles added to EXPLAINER_FAMILY), not a mode of its
+     own: R9 says "in the explainer mode's way", the merge actor and the service already know
+     that mode, and a new Mode turns site/tests/test_docs_states red until the Docs page names it.
+  2. Sources are a mode of their own, `source`, curator only, since `import` is T3's.
+  3. "Newest" is the order the history added the files (one git log per target that has
+     groupings), with (typed date, hash) as the tie-break and as the whole order where there is
+     no history. A git-archive copy therefore orders by date.
+  4. Labels and line ranges resolve against the source's `main` file only.
+  5. fetch-arxiv keeps text kinds only and reports what it left out.
+  6. The licence is read from the listing's "Rights to this article" link; only CC BY 4.0 maps
+     onto the allowlist. `--licence` states one; `--permission` records a grant.
+  7. A source's caps (2 MiB, 200 files held; 16 MiB as downloaded or decompressed) are T7's;
+     F35 §6 names none.
+  8. An archive's sha256 is recorded, never recomputed by the gate; a single supplied file's is.
+  9. No second-curator review is asked of a `source` pull request.
+
+BEFORE THE COMMIT
+  $ make lint     exit 0  (ruff check: All checks passed; ruff format --check: 1124 files formatted)
+  $ make types    exit 0  (mypy gate 498 files, api 325, site 186: no issues)
+  $ uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" gate/tests -x -q
+      exit 0: 4214 passed, 390 skipped, none failed (counted from the progress lines; -q -q prints
+      no totals). The skips are the tests that read the sibling graph checkout, which is not
+      beside an agent's worktree; none is of this task.
+  Not run: the lean, docker and network tiers (nothing here elaborates Lean), api/ and site/.
+
+KNOWN RED OUTSIDE gate/tests, LEFT FOR T9
+  site/tests/test_docs_states.py::test_the_actions_table_names_every_mode_the_classifier_knows
+  fails: the Docs page's actions table does not name the new mode `source` (run alone: 1 failed).
+  The page is the site task's; T3's `import` mode will turn the same test red.

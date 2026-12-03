@@ -45,12 +45,14 @@ from opn_gate import (
     fidelity,
     footprints,
     glosses,
+    import_build,
     intake,
     layout,
     ledger,
     lemma_backfill,
     models,
     modes,
+    node_imports,
     objectstore,
     outline,
     outline_graph,
@@ -70,6 +72,7 @@ from opn_gate import (
     sections,
     signed,
     signer,
+    source_fetch,
     steward,
     toolchain,
     writeup,
@@ -350,6 +353,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 — one statemen
         _add_intake_parsers,
         _add_qa_parsers,
         _add_cache_parsers,
+        _add_import_build_parser,
         _add_gloss_parsers,
     ):
         add_parsers(sub)
@@ -565,6 +569,38 @@ def _add_cache_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     pub.add_argument("--no-build", action="store_true", help="fail if the image is not present")
 
 
+def _add_import_build_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """``import-build`` (D-38 v3.53; F35-R4, R5): the gate owner's job for one import."""
+    ib = sub.add_parser(
+        "import-build",
+        help="build, replay and attest one imported development, and index its declarations",
+    )
+    ib.add_argument("--graph", required=True, type=Path, help="path to the graph checkout")
+    ib.add_argument("--target", required=True, help="the target that holds the import")
+    ib.add_argument("--name", required=True, help="the import's name under imports/")
+    ib.add_argument("--commit", default="HEAD", help="the graph commit the attestation names")
+    ib.add_argument("--out", type=Path, help="work directory (default: a fresh temp dir)")
+    ib.add_argument("--install", action="store_true", help="let elan install the pinned toolchain")
+    ib.add_argument("--sandbox", action="store_true", help="build and judge inside the image")
+    ib.add_argument("--image", help="sandbox image (default: the one the target's spec pins)")
+    ib.add_argument("--no-build", action="store_true", help="fail if the image is not present")
+    # R4: the job is not bound by the target's step3_caps; these are its own (§6).
+    ib.add_argument("--wallclock-s", type=int, default=import_build.DEFAULT_WALLCLOCK_S)
+    ib.add_argument("--memory-mib", type=int, default=import_build.DEFAULT_MEMORY_MIB)
+    ib.add_argument("--cpu", type=float, default=import_build.DEFAULT_CPU)
+    ib.add_argument(
+        "--no-write", action="store_true", help="leave the checkout as it is; report only"
+    )
+    ib.add_argument("--bucket", help="the S3 bucket of the olean cache (omit: pack only)")
+    ib.add_argument("--prefix", default="", help="key prefix inside the bucket")
+    ib.add_argument(
+        "--upload",
+        type=Path,
+        metavar="DIR",
+        help="build nothing: upload the cache an earlier run packed under DIR (needs --bucket)",
+    )
+
+
 def _add_import_parser(acts: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """``intake import-fc`` (F11-R9; D-10): one registry statement, under its own licence."""
     imp = acts.add_parser("import-fc", help="import a Formal Conjectures statement (F11-R9)")
@@ -601,6 +637,102 @@ def _add_import_parser(acts: argparse._SubParsersAction[argparse.ArgumentParser]
     imp.add_argument("--evidence-from", type=Path, help="docs/lean_conjecture_catalog.json")
     imp.add_argument("--key", help="the catalog row for this statement, e.g. erdos:376")
     imp.add_argument("--network-commit", help="the network commit the catalog was read at")
+
+
+def _add_import_proof_parsers(
+    acts: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    """``intake import-proof`` and ``intake import-proof-file`` (F35-R7; D-6, D-38 v3.53)."""
+    imp = acts.add_parser(
+        "import-proof",
+        help="take in a target whose proof exists in Lean elsewhere: the intake, and the plan",
+    )
+    imp.add_argument("target_id", help="the new target's id")
+    imp.add_argument("--graph", required=True, type=Path, help="path to the graph checkout")
+    imp.add_argument("--from", dest="record", required=True, type=Path, help="the target.yaml")
+    imp.add_argument("--statement", required=True, type=Path, help="the root's Statement.lean")
+    imp.add_argument("--witness", required=True, type=Path, help="the root's Witness.lean")
+    imp.add_argument("--root-id", help="the root node's id (default: the target's)")
+    imp.add_argument("--defs", type=Path, help="the target's defs/ directory")
+    imp.add_argument(
+        "--hazards",
+        type=Path,
+        help="the curator's step-6 acknowledgements for the root, a YAML list (F02-R4)",
+    )
+    imp.add_argument(
+        "--import",
+        dest="imports",
+        action="append",
+        required=True,
+        type=Path,
+        metavar="DIR",
+        help="where an import is staged: the directory, named for the import, that holds its "
+        "import.yaml and src/ (repeatable). It is read and checked, never copied: the import "
+        "is a pull request of its own",
+    )
+    imp.add_argument(
+        "--node",
+        dest="nodes",
+        action="append",
+        type=Path,
+        metavar="DIR",
+        help="a further node: a directory named for its id holding Statement.lean, "
+        "Witness.lean, and Relation.lean with its `-- relation:` line (or a one-word "
+        "`relation` file; neither: related), optionally hazards.yaml (repeatable)",
+    )
+    imp.add_argument(
+        "--memory-mib",
+        type=int,
+        help="the target's step3_caps.memory_mib (default: the inherited spec's; F35-Q10)",
+    )
+    imp.add_argument(
+        "--staging",
+        type=Path,
+        help="where the further nodes are staged for their own pull requests (default: "
+        ".opn-import-proof-<target> beside the checkout)",
+    )
+    imp.add_argument(
+        "--spec",
+        type=Path,
+        help="gate-spec.json to take the gate's own settings from (default: the graph's)",
+    )
+    imp.add_argument("--author", required=True, help="the curator, on every record")
+    imp.add_argument("--date", help="UTC timestamp of the act (default: now)")
+    imp.add_argument("--branch", help="also commit what was written on this branch")
+    imp.add_argument("--arxiv", action="append", metavar="CODE", help="as `intake new`")
+    imp.add_argument("--msc", action="append", metavar="CODE", help="as `intake new`")
+    imp.add_argument("--no-toolchain", action="store_true", help="skip admission (R2); testing")
+    imp.add_argument("--out", type=Path, help="work directory (default: a fresh temp dir)")
+    imp.add_argument("--install", action="store_true", help="let elan install the pin")
+    imp.add_argument("--sandbox", action="store_true", help="admit inside the step-3 image")
+    imp.add_argument("--image", help="sandbox image tag (default: built from gate/Dockerfile)")
+    imp.add_argument("--no-build", action="store_true", help="fail if the image is not present")
+
+    pf = acts.add_parser(
+        "import-proof-file",
+        help="write a node's Proof.lean naming a theorem of an import its META lists",
+    )
+    pf.add_argument("target_id")
+    pf.add_argument("--graph", required=True, type=Path)
+    pf.add_argument("--node", required=True, help="the node the proof is of")
+    pf.add_argument(
+        "--theorem",
+        required=True,
+        help="the import's theorem the proof names: an entry theorem, unless --term is given",
+    )
+    pf.add_argument(
+        "--term",
+        help="the proof term, where the bare theorem name does not prove the statement "
+        "(an application, a lambda); its constants are the gate's to check",
+    )
+    pf.add_argument(
+        "--module",
+        action="append",
+        metavar="MODULE",
+        help="a module of the import to import (repeatable; default: the one that declares "
+        "--theorem, from the import build's declarations.json)",
+    )
+    pf.add_argument("--branch", help="also commit what was written on this branch")
 
 
 def _add_intake_parsers(  # noqa: PLR0915 — one statement per flag
@@ -654,6 +786,7 @@ def _add_intake_parsers(  # noqa: PLR0915 — one statement per flag
     post.add_argument("--branch", help="also commit what was written on this branch")
 
     _add_import_parser(acts)
+    _add_import_proof_parsers(acts)
 
     act = acts.add_parser("activate", help="flip the target to active, or say what is missing")
     act.add_argument("target_id")
@@ -682,6 +815,7 @@ def _add_intake_parsers(  # noqa: PLR0915 — one statement per flag
 
     _add_steward_parsers(sub)
     _add_review_parsers(sub)
+    _add_source_parsers(sub)
 
     ev = sub.add_parser("evidence", help="record a root's catalog evidence (F14-R3, R4)")
     ev_acts = ev.add_subparsers(dest="action", required=True)
@@ -694,6 +828,35 @@ def _add_intake_parsers(  # noqa: PLR0915 — one statement per flag
     ev_add.add_argument("--author", required=True, help="the curator recording it")
     ev_add.add_argument("--date", help="UTC timestamp of the act (default: now)")
     ev_add.add_argument("--branch", help="also commit what was written on this branch")
+
+
+def _add_source_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """F35-R14 (D-37 v3.53): stage a paper's source text for a curator's pull request."""
+    top = sub.add_parser("source", help="a paper's source text held beside a target (F35-R11)")
+    acts = top.add_subparsers(dest="action", required=True)
+    fetch = acts.add_parser(
+        "fetch-arxiv",
+        help="download one version's e-print source and stage sources/<sha256>/ (F35-R14)",
+    )
+    fetch.add_argument("identifier", help="the arXiv identifier with its version: 2505.00727v2")
+    fetch.add_argument("--graph", required=True, type=Path)
+    fetch.add_argument("--target", required=True, help="the target the source is held under")
+    fetch.add_argument("--curator", required=True, help="the curator's login, for the record")
+    fetch.add_argument(
+        "--licence",
+        help="the licence the text is under, stated by the curator; default: the listing's own",
+    )
+    fetch.add_argument(
+        "--permission",
+        type=Path,
+        help="a YAML file holding the rights holder's grant (grantor, date, licence, scope, kept)",
+    )
+    fetch.add_argument("--main", help="the top-level .tex file, when the archive does not say")
+    fetch.add_argument("--title", help="the paper's title; default: the listing's")
+    fetch.add_argument(
+        "--author", action="append", help="an author, repeatable; default: the listing's"
+    )
+    fetch.add_argument("--date", help="UTC timestamp of the act (default: now)")
 
 
 SECTIONS_HELP = (
@@ -1031,6 +1194,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "qa": run_qa,
         "fidelity": run_fidelity,
         "evidence": run_evidence,
+        "source": run_source,
         "steward": run_steward,
         "explainer": run_explainer,
         "gloss": run_gloss,
@@ -1042,6 +1206,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "products": run_products,
         "sign": run_sign,
         "cache": run_cache,
+        "import-build": run_import_build,
     }
     try:
         return commands[args.command](args, settings)
@@ -2744,9 +2909,14 @@ def run_sign(args: argparse.Namespace, settings: config.Settings) -> int:
         msg = "OPN_GATE_SIGNING_KEY is not set"
         raise CliError(msg)
     doc = schemas.load_json(args.attestation)
-    # F28-T9: a closure record is signed the same way, in the same step (C8: one reader).
-    if doc.get("schema") not in (*attestation.ACCEPTED_SCHEMAS, closure.SCHEMA):
-        msg = f"not an attestation or a closure record: schema {doc.get('schema')!r}"
+    # F28-T9: a closure record is signed the same way, in the same step (C8: one reader); so
+    # is an import attestation (F35-R4).
+    signable = (*attestation.ACCEPTED_SCHEMAS, closure.SCHEMA, import_build.SCHEMA)
+    if doc.get("schema") not in signable:
+        msg = (
+            "not an attestation, a closure record or an import attestation: "
+            f"schema {doc.get('schema')!r}"
+        )
         raise CliError(msg)
     public_key = args.public_key.read_text(encoding="utf-8")
     s = signer.SshKeygenSigner()
@@ -2762,6 +2932,140 @@ def run_sign(args: argparse.Namespace, settings: config.Settings) -> int:
     args.out.write_bytes(schemas.canonical_json(signed))
     sys.stdout.write(json.dumps({"signed": str(args.out), "key_id": signed["signature"]["key_id"]}))
     sys.stdout.write("\n")
+    return EXIT_PASS
+
+
+def _import_seam(
+    args: argparse.Namespace,
+    settings: config.Settings,
+    spec: dict[str, Any],
+    caps: sandbox.Caps,
+) -> tuple[import_build.ImportSeam, str | None]:
+    """The seam ``import-build`` runs on and the image it is, if any: the step-3 image under the
+    job's own caps with ``--sandbox`` (every call narrows its mounts), else the local toolchain.
+    Tests replace this."""
+    if args.sandbox:
+        tag = args.image or ensure_image(spec, build=not args.no_build)
+        return sandbox.SandboxToolchain(tag, caps), tag
+    try:
+        return toolchain.LocalToolchain.from_settings(settings), None
+    except toolchain.ToolchainMissingError as exc:
+        raise CliError(str(exc)) from exc
+
+
+def run_import_build(args: argparse.Namespace, settings: config.Settings) -> int:
+    """F35-R4, R5: build every module of one import at the target's pin, replay each through the
+    kernel, refuse a sorry or a foreign axiom under an entry theorem, and write the unsigned
+    ``attestation.json`` and ``declarations.json`` beside the record; the oleans are packed under
+    the work directory and, with ``--bucket``, uploaded. Contributor Lean: ``--sandbox`` on the
+    job (C9). Exit 0 on a pass, 1 with the refusal named."""
+    if args.upload is not None:
+        return _import_upload(args)
+    graph, commit = _checkout_and_commit(args.graph, args.commit)
+    spec = _spec_for(graph, args.target)
+    directory = import_build.import_dir(graph, args.target, args.name)
+    if not (directory / import_build.RECORD_FILE).is_file():
+        msg = f"no import record at {directory / import_build.RECORD_FILE}"
+        raise CliError(msg)
+    caps = sandbox.Caps(cpu=args.cpu, memory_mib=args.memory_mib, wallclock_s=args.wallclock_s)
+    out_dir = _out_dir(args.out, "opn-import-build-")
+    seam, image = _import_seam(args, settings, spec, caps)
+    report: dict[str, Any] = {
+        "target": args.target,
+        "import": args.name,
+        "graph_commit": commit,
+        "sandboxed": bool(args.sandbox),
+        "caps": {"cpu": caps.cpu, "memory_mib": caps.memory_mib, "wallclock_s": caps.wallclock_s},
+    }
+    try:
+        outcome = import_build.run(
+            graph,
+            args.target,
+            args.name,
+            seam,
+            out_dir / "work",
+            spec=spec,
+            graph_commit=commit,
+            runner=settings.runner,
+            caps=caps,
+            image=image,
+            install=bool(args.install) and not args.sandbox,
+        )
+    except import_build.ImportBuildError as exc:
+        report.update(ok=False, refused=exc.diagnostic.as_dict(settings.diagnostic_max_bytes))
+        sys.stdout.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+        sys.stderr.write(f"opn-gate: import not attested: {exc.diagnostic.message}\n")
+        return EXIT_FAIL
+    except toolchain.ToolchainMissingError as exc:
+        raise CliError(str(exc)) from exc
+    doc = outcome.attestation
+    import_build.save_packed(out_dir / "cache", outcome.manifest, outcome.archives)
+    (out_dir / import_build.ATTESTATION_FILE).write_bytes(schemas.canonical_json(doc))
+    written: list[Path] = [] if args.no_write else import_build.write(graph, outcome)
+    report.update(
+        ok=True,
+        tree_sha256=doc["tree_sha256"],
+        modules=len(doc["modules"]),
+        entry_theorems=doc["entry_theorems"],
+        declarations=len(outcome.declarations["declarations"]),
+        statements_unprinted=outcome.unprinted,
+        wall_s=doc["wall_s"],
+        peak_memory_mib=doc["peak_memory_mib"],
+        peak_memory_source=outcome.peak_memory_source,
+        image_digest=doc["image_digest"],
+        written=[p.relative_to(graph).as_posix() for p in written],
+        cache={
+            "directory": str(out_dir / "cache"),
+            "prefix": outcome.cache_prefix,
+            "archives": sorted(outcome.archives),
+            "bytes": sum(len(a) for a in outcome.archives.values()),
+            "uploaded": False,
+        },
+    )
+    if args.bucket:
+        try:
+            store = objectstore.S3Store(args.bucket, prefix=args.prefix)
+            keys = import_build.upload(
+                store, outcome.cache_prefix, outcome.manifest, outcome.archives
+            )
+        except objectstore.ObjectStoreError as exc:
+            report["ok"] = False
+            report["error"] = str(exc)
+            sys.stdout.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+            sys.stderr.write(f"opn-gate: import attested but its oleans not uploaded: {exc}\n")
+            return EXIT_FAIL
+        report["cache"].update(uploaded=True, keys=keys)
+    sys.stdout.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    return EXIT_PASS
+
+
+def _import_upload(args: argparse.Namespace) -> int:
+    """``import-build --upload DIR --bucket B``: the upload alone, from what an earlier run packed
+    and held to its own manifest first. The workflow runs it in a step of its own, so the step
+    that builds contributor Lean is granted nothing (C8)."""
+    if not args.bucket:
+        msg = "--upload needs --bucket"
+        raise CliError(msg)
+    try:
+        manifest, raw, archives = import_build.load_packed(args.upload.resolve())
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        msg = f"cannot read the packed cache under {args.upload}: {exc}"
+        raise CliError(msg) from exc
+    if manifest.get("target") != args.target or manifest.get("import") != args.name:
+        msg = (
+            f"the packed cache is of {manifest.get('target')}/{manifest.get('import')}, "
+            f"not {args.target}/{args.name}"
+        )
+        raise CliError(msg)
+    prefix = import_build.cache_prefix(manifest)
+    try:
+        store = objectstore.S3Store(args.bucket, prefix=args.prefix)
+        keys = import_build.upload(store, prefix, raw, archives)
+    except objectstore.ObjectStoreError as exc:
+        sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}) + "\n")
+        sys.stderr.write(f"opn-gate: import oleans not uploaded: {exc}\n")
+        return EXIT_FAIL
+    sys.stdout.write(json.dumps({"ok": True, "uploaded": True, "keys": keys}, indent=2) + "\n")
     return EXIT_PASS
 
 
@@ -3061,7 +3365,9 @@ def intake_checker(
             settings=settings,
             install_toolchain=bool(args.install) and not args.sandbox,
         )
-        if subject == fidelity.ROOT_SUBJECT:
+        if subject == fidelity.ROOT_SUBJECT or path.is_dir():
+            # The root, or (F35-R7) a further node of an imported target: a node directory is
+            # admitted as a node; only a defs/ file is merely elaborated.
             result = admit.run(ctx)
             detail = "" if result.admitted else f"{result.first_failing_check}: {result.diagnostic}"
             return intake.SubjectCheck(subject, result.admitted, detail)
@@ -3108,6 +3414,23 @@ def run_intake(args: argparse.Namespace, settings: config.Settings) -> int:
         return _emit_curator(doc, graph, args.branch, f"intake: {args.target_id} active")
     if args.action == "import-fc":
         return run_import_fc(args, settings, graph)
+    if args.action == "import-proof":
+        return run_import_proof(args, settings, graph)
+    if args.action == "import-proof-file":
+        proof_file = intake.import_proof_file(
+            graph,
+            args.target_id,
+            args.node,
+            theorem=args.theorem,
+            term=args.term,
+            modules=args.module or (),
+        )
+        return _emit_curator(
+            {"ok": True, **proof_file.as_dict()},
+            graph,
+            args.branch,
+            f"prove {args.node} by {args.theorem} of an imported development",
+        )
     record = intake.with_classification(
         intake.read_record(args.record.resolve()),
         arxiv=args.arxiv or (),
@@ -3183,6 +3506,94 @@ def run_import_fc(args: argparse.Namespace, settings: config.Settings, graph: Pa
     return _emit_curator(doc, graph, args.branch, f"intake: import {args.target_id}")
 
 
+RELATION_LABEL_FILE = "relation"
+HAZARDS_FILE = "hazards.yaml"
+
+
+def _node_spec(directory: Path) -> intake.NodeSpec:
+    """`--node DIR` of ``intake import-proof``: a further node, read from a directory named for
+    its id that holds ``Statement.lean``, ``Witness.lean``, and what says its relation to the
+    root (D-30): a ``Relation.lean`` carrying its own ``-- relation: <label>`` line (F03's
+    convention: the file carries its claim), or with no such file a one-word ``relation`` file,
+    or nothing, which is ``related``. ``hazards.yaml`` holds its step-6 acknowledgements."""
+    if not directory.is_dir():
+        msg = f"--node {directory} is not a directory"
+        raise CliError(msg)
+    relation_file = directory / scaffold.RELATION_FILE
+    proof = _read_flag_file(relation_file, "--node") if relation_file.is_file() else None
+    label_file = directory / RELATION_LABEL_FILE
+    label = "related"
+    if proof is not None:
+        found = graphmod.relation_of(directory, "variant")
+        if found is None:
+            msg = (
+                f"{relation_file} carries no `-- relation: <label>` line, so it claims nothing "
+                "(D-30; F08-Q6)"
+            )
+            raise intake.IntakeError(msg)
+        label = found
+    elif label_file.is_file():
+        label = label_file.read_text(encoding="utf-8").strip()
+    hazards = _acknowledged_hazards(
+        directory / HAZARDS_FILE if (directory / HAZARDS_FILE).is_file() else None
+    )
+    return intake.NodeSpec(
+        node_id=directory.name,
+        statement=_read_flag_file(directory / "Statement.lean", "--node"),
+        witness=_read_flag_file(directory / "Witness.lean", "--node"),
+        relation=label,
+        relation_proof=proof,
+        acknowledged_hazards=tuple(hazards or ()),
+    )
+
+
+def run_import_proof(args: argparse.Namespace, settings: config.Settings, graph: Path) -> int:
+    """F35-R7 (D-6, D-38 v3.53): stage the intake of a target whose proof exists in Lean
+    elsewhere, and print the pull requests that put the rest of it on the record, in order.
+
+    The root's statement, witness, definitions and acknowledgements are taken as ``intake
+    import-fc`` takes them and go through ``intake.new`` unchanged; the record is marked
+    ``origin: imported``; each ``--import`` is the directory an import is staged in, read and
+    held to its own mode's checks before anything is written; each ``--node`` is a further node
+    with its relation to the root, admitted here and staged beside the graph for its own
+    proposal. Nothing of the import and no proof rides the intake."""
+    record = intake.with_classification(
+        intake.read_record(args.record.resolve()),
+        arxiv=args.arxiv or (),
+        msc=args.msc or (),
+    )
+    checker: intake.Checker = (
+        _fake_checker
+        if args.no_toolchain
+        else intake_checker(graph, args.target_id, args, settings)
+    )
+    result = intake.import_proof(
+        graph,
+        args.target_id,
+        doc=record,
+        statement=_read_flag_file(args.statement, "--statement"),
+        witness=_read_flag_file(args.witness, "--witness"),
+        import_dirs=[p.resolve() for p in args.imports],
+        root_id=args.root_id,
+        defs_dir=args.defs.resolve() if args.defs else None,
+        acknowledged_hazards=_acknowledged_hazards(args.hazards),
+        nodes=[_node_spec(p.resolve()) for p in args.nodes or ()],
+        spec_template=spec_template(graph, args.spec, record["library_coverage"]["mathlib_sha"]),
+        memory_mib=args.memory_mib,
+        checker=checker,
+        author=args.author,
+        date=_intake_date(args),
+        repo_url=settings.graph_repo_url,
+        staging=args.staging.resolve() if args.staging else None,
+    )
+    return _emit_curator(
+        {"ok": True, **result.as_dict()},
+        graph,
+        args.branch,
+        f"intake: list {args.target_id} (imported)",
+    )
+
+
 def _acknowledged_hazards(path: Path | None) -> list[dict[str, Any]] | None:
     """`--hazards FILE`: a YAML list of {checker, location, justification} (F14-T18)."""
     if path is None:
@@ -3248,6 +3659,61 @@ def run_evidence(args: argparse.Namespace, settings: config.Settings) -> int:
         "written": [p.resolve().relative_to(root).as_posix() for p in written],
     }
     return _emit_curator(doc, graph, args.branch, f"evidence: {args.target_id} {args.key}")
+
+
+def run_source(args: argparse.Namespace, settings: config.Settings) -> int:
+    """F35-R14: ``source fetch-arxiv <id>v<n>`` — download that version's e-print source, read
+    the archive as untrusted data, and stage ``targets/<id>/sources/<sha256>/`` with its record
+    for the curator's pull request. A refusal names its code and writes nothing; TeX is never
+    run."""
+    del settings  # nothing configurable: the listing and the archive are the inputs
+    graph = _intake_graph(args)
+    directory = intake.target_dir(graph, args.target)
+    if not directory.is_dir():
+        msg = f"target {args.target!r} is not in {graph}; a source is held under a target"
+        raise CliError(msg)
+    permission: dict[str, Any] | None = None
+    if args.permission is not None:
+        loaded = yaml.safe_load(_read_flag_file(args.permission, "--permission"))
+        if not isinstance(loaded, dict):
+            msg = f"--permission {args.permission} must hold one grant (a YAML mapping)"
+            raise CliError(msg)
+        permission = loaded
+    try:
+        got = source_fetch.fetch_arxiv(
+            directory,
+            args.identifier,
+            target_id=args.target,
+            curator=args.curator,
+            date=_intake_date(args),
+            licence=args.licence,
+            permission=permission,
+            main=args.main,
+            title=args.title,
+            authors=args.author,
+            get=source_fetch.http_get,
+        )
+    except source_fetch.SourceError as exc:
+        doc = {"ok": False, "code": exc.code, "refused": str(exc)}
+        sys.stdout.write(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+        sys.stderr.write(f"opn-gate: refused: {exc}\n")
+        return EXIT_FAIL
+    root = graph.resolve()
+    written = sorted(
+        p.resolve().relative_to(root).as_posix() for p in got.directory.rglob("*") if p.is_file()
+    )
+    out: dict[str, Any] = {
+        "ok": True,
+        "target": args.target,
+        "sha256": got.record["sha256"],
+        "version": got.record["version"],
+        "licence": got.record["licence"],
+        "main": got.record["main"],
+        "written": written,
+        "skipped": got.skipped,
+    }
+    sys.stdout.write(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
+    return EXIT_PASS
 
 
 def run_fidelity(args: argparse.Namespace, settings: config.Settings) -> int:
@@ -4341,7 +4807,7 @@ def _write_merge_entries(
     )
 
 
-def _merge_entries(  # noqa: PLR0912, PLR0913 — one argument per fact every entry records
+def _merge_entries(  # noqa: PLR0912, PLR0913, PLR0915 — one argument per fact, one branch per line
     graph: Path,
     classification: modes.Classification,
     *,
@@ -4416,6 +4882,18 @@ def _merge_entries(  # noqa: PLR0912, PLR0913 — one argument per fact every en
                     f"{route_class!r} on {node_id} (D-13)"
                 )
                 continue
+        elif loc.role == "proof" and node_imports.listed(node_dir):
+            # F35-R7 (D-38 v3.53): a proof of a node that lists an import is its authors'
+            # result. The line names them and is never a proof line, for the curator or for
+            # anyone else, so D-21's bar is not asked.
+            found = _imported_line(
+                graph, node_dir, doc, target_id=target_id, artifact=artifact, commit=commit,
+                date=date, tooling=tooling, automation=automation,
+            )  # fmt: skip
+            if isinstance(found, str):
+                skipped.append(found)
+                continue
+            entry = found
         else:
             curator = intake.curator_of(graph / "targets" / target_id)
             bar = ledger.curator_bar(
@@ -4443,6 +4921,43 @@ def _merge_entries(  # noqa: PLR0912, PLR0913 — one argument per fact every en
                 commit=commit, date=date, tooling=tooling, curator=curator, automation=automation,
             )  # fmt: skip
     return earned, skipped, doc
+
+
+def _imported_line(  # noqa: PLR0913 — one argument per fact the entry records
+    graph: Path,
+    node_dir: Path,
+    doc: dict[str, Any],
+    *,
+    target_id: str,
+    artifact: str,
+    commit: str,
+    date: str,
+    tooling: str,
+    automation: dict[str, Any] | None,
+) -> ledger.Entry | str:
+    """F35-R7: the entry a merged proof of ``node_dir`` earns when its META lists imports, read
+    from their records on the tree, or the reason nothing is written: a record that does not
+    read (the authors cannot be named, and a line without them would be the thing R7 forbids),
+    or a line the ledger already holds (a replay of the merge)."""
+    try:
+        imported = ledger.imported_block(
+            [
+                import_build.load_record(import_build.import_dir(graph, target_id, name))
+                for name in node_imports.listed(node_dir)
+            ]
+        )
+    except (OSError, schemas.SchemaError) as exc:
+        return (
+            f"{node_dir.name} lists an import whose record does not read, so its authors "
+            f"cannot be named and nothing is written: {exc}"
+        )
+    entry = ledger.imported_entry(
+        target=target_id, node=node_dir.name, artifact=artifact, merge_commit=commit,
+        date=date, tooling=tooling, automation=automation, imported=imported,
+    )  # fmt: skip
+    if ledger.holds(doc, entry):
+        return f"this line for {node_dir.name} is already on the ledger (a replay of the merge)"
+    return entry
 
 
 def _append_born_proved(  # noqa: PLR0913 — one argument per fact every entry records

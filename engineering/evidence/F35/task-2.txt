@@ -1,0 +1,21 @@
+F35-T2 — contracts (2026-11-29)
+
+New, pinned in gate/schemas/HASHES:
+  import/v1  import-attestation/v1  declarations/v1  source/v1  grouping/v1
+  grouping-signature/v1  meta/v8 (imports)  target/v4 (origin: imported)
+Readers: layout.META_SCHEMAS takes meta/v8; intake.READABLE_SCHEMAS takes target/v4. Ordinary
+intake still writes target/v3 and nodes are still written at the versions they were.
+No path role and no error code yet: paths.locate answers None for imports/, sources/ and
+groupings/, so no mode may touch them until T3 and T7 (pinned by the test). Codes land with the
+code that emits them, because the catalog holds each code to a source.
+Goldens: the three products' info.json regenerated (schema index only).
+
+Red first: uv run pytest gate/tests/test_f35_contracts.py -> 19 failed, 12 passed (unknown
+schema, meta/v8 and target/v4 not accepted), then 31 passed.
+Each schema is held to the first cases: Erdős 753's one-file import, Erdős 964's three sources
+with a repository-level grant and a patch, Alon's author-supplied source, the arXiv shape, and a
+grouping with a paper item the Lean does not prove.
+
+OPN_GRAPH_CHECKOUT=<graph origin/main worktree> make verify
+  ruff, mypy --strict: clean
+  8352 passed, 91 skipped, 283 deselected, 2 warnings in 770.64s (0:12:50) 

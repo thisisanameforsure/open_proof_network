@@ -276,8 +276,9 @@ def live_partial_attestation(partial: str) -> dict[str, Any]:
         "details": {"path": partial},
         "message": f"a partial proof: {partial} (D-12 #5)",
     }
-    # F32-T0: the samples are v8 now; the live shape is the same with carried_by null.
-    assert schemas.violations(doc, "attestation/v8") == [], "the live-shaped attestation is not v8"
+    # F35-T5: the samples are v9 now; the live shape is v8's with carried_by null, and v9 is v8
+    # plus a field only a node that lists an import carries.
+    assert schemas.violations(doc, "attestation/v9") == [], "the live-shaped attestation is not v9"
     return doc
 
 

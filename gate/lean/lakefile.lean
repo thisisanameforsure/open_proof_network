@@ -67,3 +67,11 @@ lean_exe «opn-close» where
 @[default_target]
 lean_exe «opn-axioms» where
   root := `OpnGate.AxiomsMain
+
+-- F35-T4 (R5): the declaration index of an imported development. It reads the development's
+-- oleans as data and imports, with their extensions, only the libraries it stands on (which is
+-- why it supports the interpreter: Mathlib's attributes are registered by initializers).
+@[default_target]
+lean_exe «opn-declarations» where
+  root := `OpnGate.DeclarationsMain
+  supportInterpreter := true

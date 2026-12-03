@@ -1,7 +1,7 @@
 # Open Proof Network — build instructions for Claude
 
 A distributed crowdsourced Lean 4 proof network for open mathematical problems, built spec-first.
-The protocol is decided (`docs/architecture_decisions.html`, decisions D-1 to D-36 with
+The protocol is decided (`docs/architecture_decisions.html`, decisions D-1 to D-38 with
 frozen identifiers); the implementation stack is locked (conventions §1). Everything in
 `engineering/` is about how to build it, not what it is (`engineering/README.md`). The workflow
 below is in force from the first line of code.
@@ -2131,6 +2131,40 @@ The law of the project:
   **Measure the safe-looking guard before keeping it**: "the graph must be rendered past every walked
   commit" spared 0 of 46, because the actor updates seconds after a merge and before its render; judging
   each unrendered commit's paths against the last rendered graph spared 44 with the same argument.
+- 2026-11-29 — F35 (imported proofs and groupings, decisions v3.53) from the owner's brief: a probe
+  first, then the spec, the amendment and the contracts in one day. Four things worth keeping.
+  **Probe the premise on a hosted runner before the spec**: one workflow on a draft pull request
+  built both first developments at the graph's pin and proved the network's statements by naming
+  the authors' theorems, which is what made "vendor it and name it" a design and not a hope. Its
+  first run failed on dependency order: with Mathlib required before a package written for an
+  older Lean, Lake took the older package's shared revisions, the olean cache missed and Mathlib
+  began compiling from source; require Mathlib last and assert `Mathlib.olean` exists after the
+  cache fetch. **A job's log cannot be read while it runs**; cancel it to read it. **Importing a
+  large development costs its whole environment**: one line naming Erdős 964's theorem peaked at
+  6.7 GiB against a 4 GiB cap, a number no build-time measurement gives. **Ask where the text
+  comes from before designing anchors**: one paper had CC BY LaTeX on arXiv, the other was a 1992
+  journal article with no source anywhere until the owner asked its author. And a question from
+  the owner can rest on a mix-up (a repository proving a different Erdős problem offered as the
+  Lean for this one): say what the thing actually proves before answering whether it can be used.
+- 2026-11-30 — F35's build tasks (T3–T9) landed overnight from nine worktree agents on one
+  committed contract, and the page for a written-up proof was designed in five rounds (draft F36).
+  Five things worth keeping. **A pilot of the real content is the best test of a record and a
+  brief**: two agents drafting real groupings for Erdős 753 and 964 found in twenty minutes that
+  the Lean proves far less than Alon's paper while its own comments say otherwise, that
+  `formalized` needs a middle value, that the gate refuses a heading with no members, and that
+  the brief's validation command did not run. **A fresh reader with no context finds what the
+  designer's screenshots cannot**: two "sceptical mathematician" agents given only the pages
+  found the network's own definitions shown nowhere, an AI's reading sitting above the line that
+  said nothing below was checked, a headline looser than its Lean, and a dozen counts that
+  disagreed; each round after a reader test was the one that mattered. **Checked and read must be
+  two boxes**, not two sentences. **An order written in a spec is a claim about the code**: the
+  intake had to go before the import, because a target that is only an `imports/` directory stops
+  the products, and only the agent building the command could see it. **A push cancels the run in
+  flight**: my ledger-only push to the pull request killed the hour-long real-toolchain tier 42
+  minutes in; batch docs commits locally while a run you need is going. Also: two agents wrote
+  rows for the same two error codes and a both-sides merge of a dict literal split a row in half
+  (ruff said so at once); and a paper's full text under its author's permission does not belong
+  in a public repository's mockups — keep those outside it.
 
 - 2026-12-02 — F38 (explanation videos, decisions v3.54) built and carried live in one sitting:
   three worktree agents on a contract and a shared reader the lead wrote first. Three things worth

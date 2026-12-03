@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from opn_gate import carried, closure, layout, paths, uses
+from opn_gate import carried, closure, layout, node_imports, paths, uses
 from opn_gate.diagnostic import Diagnostic
 from opn_gate.steps import artifact
 from opn_gate.steps.artifact import ALTERNATE_KEY, PARTIAL_KEY
@@ -112,7 +112,10 @@ class PathsStep:
         # (F00-R19); a counterexample or a vacuity certificate declares another theorem, whose
         # *type* step 4 checks with the metaprogram. The file says which, never the submitter.
         shape_problem = paths.check_proof_is_statement(
-            loaded.statement, proof_text, node_id=ctx.claim.node_id
+            loaded.statement,
+            proof_text,
+            node_id=ctx.claim.node_id,
+            import_roots=node_imports.roots_for(node_dir),
         )
         if shape_problem is None:
             return declared_uses(ctx, loaded, proof_text) or StepResult.passed()
@@ -219,7 +222,7 @@ def declared_uses(ctx: RunContext, node: layout.Node, text: str) -> StepResult |
     (``uses.check``) and recorded for steps 4 and 8; ``None`` when there are none or they are
     all usable. An artifact without use lines leaves no record, and every later step is then
     exactly what it was."""
-    found = uses.declared(node.statement, text, node.node_id)
+    found = uses.declared(node.statement, text, node.node_id, node_imports.roots_for(node.path))
     if not found:
         return None
     problem = uses.check(node, found)
@@ -312,8 +315,15 @@ def take_alternate(
             path=rel,
         )
     text = alternate.read_text(encoding="utf-8")
+    # F35-R6: an alternate names only the developments its node lists, as its proof does.
+    undeclared = node_imports.artifact_problem(node_dir, rel, text)
+    if undeclared is not None:
+        return StepResult(ok=False, diagnostic=undeclared)
     shape_problem = paths.check_proof_is_statement(
-        loaded.statement, text, node_id=ctx.claim.node_id
+        loaded.statement,
+        text,
+        node_id=ctx.claim.node_id,
+        import_roots=node_imports.roots_for(node_dir),
     )
     if shape_problem is not None:
         kind, _unknown = artifact.declared_kind(loaded.statement.decl_name, text)
@@ -349,7 +359,13 @@ def partial_refusal(statement: layout.Statement, node_dir: Path, text: str) -> D
 
     # F00-T10: a skeleton of an old statement may carry the own-Context import too (the node's
     # directory is named for its id).
-    shape_problem = paths.check_proof_is_statement(statement, text, node_id=node_dir.name)
+    # F35-R6: and it names only the developments its node lists, as a proof does.
+    undeclared = node_imports.artifact_problem(node_dir, "the assembly", text)
+    if undeclared is not None:
+        return undeclared
+    shape_problem = paths.check_proof_is_statement(
+        statement, text, node_id=node_dir.name, import_roots=node_imports.roots_for(node_dir)
+    )
     if shape_problem:
         return shape_problem
     return postmerge.check_annex_citation(node_dir, text)
