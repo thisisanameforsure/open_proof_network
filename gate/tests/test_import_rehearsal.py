@@ -130,13 +130,23 @@ def write_grouping(inputs: Path) -> None:
         "target": "some-other-target",
         "title": "The fixture development, grouped",
         "summary": "The fixture, grouped.",
-        "leads": "some-node",
+        "leads": ROOT,
         "documents": [],
         "groups": [
             group("main", {"import": NAME, "declaration": ENTRY}),
             group("not-vendored", {"import": NAME, "modules": ["Fix.NeverVendored"]}),
         ],
-        "comparisons": [],
+        "comparisons": [
+            {
+                "group": "main",
+                "member": {"node": ROOT},
+                "document_says": "the fixture's statement",
+                "lean_says": "the same statement",
+                "relation": "equal",
+                "material": False,
+                "cost": None,
+            }
+        ],
         "author": CURATOR,
         "drafted_with": None,
         "date": "2026-12-03",

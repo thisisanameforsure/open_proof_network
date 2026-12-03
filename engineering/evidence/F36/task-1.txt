@@ -5,3 +5,8 @@ First full fast suite (task-1-suite.txt): = 3 failed, 8810 passed, 93 skipped, 2
 The three: the MCP tools list 20 characters over its 131500 budget (descriptions trimmed, budget kept) and two auth tests sending the v1 arguments (one shared fixture updated).
 Re-run of those files and test_grouping_v2.py: 45 passed. The commit's hook then ran make verify whole.
 Suites run with OPN_GRAPH_CHECKOUT at the graph branch f36-guide (3eaf29b3c4c), which carries the guide copy.
+
+Lean tier, run 47074222973 on 5d9ada10: 278 passed, 1 failed (test_import_rehearsal, real toolchain): its draft
+grouping had been moved to v2 without a comparison and with a leads node that does not exist, so the gate refused
+it (grouping-invalid). The fast tier deselects that test. Draft corrected; the test alone on Lean 4.33.1 on the
+laptop: 1 passed in 1145.26 s (2026-12-03).
