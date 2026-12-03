@@ -1580,6 +1580,21 @@ def static_files() -> tuple[dict[str, str], dict[str, bytes]]:
     return text, binary
 
 
+def without_slot(lean: str) -> tuple[str, str]:
+    """F36-T9: a proved statement's Lean without the closing ``sorry``, the slot a proof fills
+    (``paper_view.statement_lean`` decides what that is), and the sentence saying what was taken
+    out. Its comments stay unless one stands inside the slot; Lean with no slot is left alone."""
+    plain = paper_view.statement_lean(lean)
+    if plain == paper_view.without_comments(lean):
+        return lean, ""
+    head, tail = (part.strip() for part in lean.rsplit(":=", 1))
+    comments = ""
+    if paper_view.without_comments(tail) != tail or paper_view.statement_lean(head) != plain:
+        head, comments = plain, "its comments and without "
+    without = "the closing <code>sorry</code>, the slot a proof fills."
+    return head, f"Shown without {comments}{without}"
+
+
 def sorry_note(statement: str) -> str:
     """F22-T18 (P, Q): the note a statement's Lean carries when it is written with ``sorry``."""
     return SORRY_NOTE if "sorry" in statement else ""
@@ -5095,16 +5110,23 @@ class Renderer:
         where the history, the controls and the cue for writing them are."""
         return f"{self.node_path(tv.target_id, nv.node_id)}#{STATEMENT_WORDS_ID}"
 
+    @staticmethod
+    def shown_lean(nv: NodeView, cls: str, *, page: bool) -> str:
+        """A statement's declaration. F36-T9: a proved one, on the problem page, is shown without
+        the closing ``sorry`` and says so; its own page (``page``) shows it as it is filed."""
+        text, said = declaration_only(nv.statement), ""
+        if nv.status == "proved" and not page:
+            text, said = without_slot(text)
+        note = f'<p class="cue slot-note">{said}</p>' if said else ""
+        return f'<pre class="{esc(cls)}">{esc(text)}</pre>{note}'
+
     def claim_block(self, tv: TargetView, nv: NodeView, *, page: bool = False) -> str:
         """What is claimed. A current statement gloss that opens with math (F20-T16) leads with
         that math and its convention notes, one mark saying whether it is signed, and the Lean
         folded; otherwise the Lean leads, a gloss that is not math first follows as its first
         sentence, and "Explain this" goes to where the words are written."""
         state = self.node_state(nv)
-        lean = (
-            f'<pre class="lean statement st-{esc(state)}">'
-            f"{esc(declaration_only(nv.statement))}</pre>"
-        )
+        lean = self.shown_lean(nv, f"lean statement st-{state}", page=page)
         note = sorry_note(nv.statement)
         if page and note:  # F04-T50: on the statement's page the Lean says why, one click away
             lean += (
@@ -5503,10 +5525,10 @@ class Renderer:
             f'<a href="{esc(self.node_href(tv.target_id, child.node_id, page=page))}">'
             f"{shown}</a> ({self.dot(self.dot_state(state))}"
             f"{esc(self.state_label(state))})</span>"
-            f"{self.hole_statement(tv, child)}</li>"
+            f"{self.hole_statement(tv, child, page=page)}</li>"
         )
 
-    def hole_statement(self, tv: TargetView, child: NodeView) -> str:
+    def hole_statement(self, tv: TargetView, child: NodeView, *, page: bool = False) -> str:
         """T46: the first block of the child's current statement gloss when the gloss opens with
         math (F20-T16's contract), rendered for the math renderer; otherwise its Lean
         declaration."""
@@ -5516,7 +5538,7 @@ class Renderer:
                 first = v.body.strip().split("\n\n", 1)[0]
                 html = breakable_opening(prose.render(first, math=True))
                 return f'<div class="prose split-gloss">{html}</div>'
-        return f'<pre class="lean split-stmt">{esc(declaration_only(child.statement))}</pre>'
+        return self.shown_lean(child, "lean split-stmt", page=page)
 
     def split_lean(self, pv: PartialView | None, rel: str) -> str:
         """T47 (Q46): the partial's Lean from its theorem line on (the statement panel's trim,

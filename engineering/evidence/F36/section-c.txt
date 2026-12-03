@@ -1,0 +1,22 @@
+F36 section C (the owner's feedback of 2026-12-03, items 17, 18, 19, 22), branch f36-section-c
+==============================================================================================
+Live data: graph 11602bd266c, the problem pages rendered alone through opn_site.model / render
+(erdos-753, erdos-1094, euclid-primes). Screenshots stay in scratch, none is in this repository.
+
+Item 17 (T9): a proved statement's panel ended in ":= by sorry"
+---------------------------------------------------------------
+Cause: claim_block and hole_statement print declaration_only(Statement.lean), which is always
+written with the slot. Fix: render.without_slot (paper_view.statement_lean says what the slot is),
+used by Renderer.shown_lean for a proved statement on the problem page only. The panel's doc comment
+stays, so the sentence is "Shown without the closing sorry, the slot a proof fills."; when a comment
+stands inside the slot the comments go too and the sentence says that. The panel's Record tab and
+the statement's own page show or link the file as it is.
+Tests: site/tests/test_f36_section_c_panel_lean.py
+RED:   AssertionError: ('and-reassoc', 'theorem OpnProp.and_reassoc : ... := by\n sorry')
+       assert '/-- why `x` ...by\n  sorry\n' == '/-- why `x` ...Opn.x : 1 = 1'
+       (and, for a listed hole) assert ('sorry</pre>' in '<pre class="lean split-stmt">...')
+       (the seam without_slot went in first, returning its input)
+GREEN: 4 passed; with the panel, split, reader and golden files 74 passed.
+Restated: test_statement_panel_lean (every panel carries its theorem line, now up to the slot).
+Golden problems/propositional regenerated: two proved panels, nothing else.
+Live: erdos-753 has 21 panels, all proved: Lean blocks ending in sorry 21 -> 0, 21 say so.

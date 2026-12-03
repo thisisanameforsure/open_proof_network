@@ -1990,3 +1990,6 @@ dl.label-key dd { margin: 2px 0 6px; font-family: var(--sans); font-size: 13px; 
   .watch-grid { grid-template-columns: minmax(0, 1fr); }
   .watch-jump { min-height: 44px; padding: 4px 14px; }
 }
+
+/* F36-T9: the line under a proved statement's Lean in its panel, saying the slot was left out */
+.slot-note { margin: var(--s2) 0 var(--s3); font-size: 13px; }
