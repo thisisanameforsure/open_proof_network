@@ -127,7 +127,7 @@
   },
   "rendered_from": "5555555555555555555555555555555555555555",
   "review": null,
-  "schema": "context/v12",
+  "schema": "context/v13",
   "shelved": null,
   "statement": {
     "decl": "OpnProp.and_reassoc",

@@ -1,0 +1,25 @@
+F36-T4: the TeX-to-HTML converter (site/opn_site/tex.py)
+========================================================
+Verification command: uv run --frozen pytest -q site/tests/test_f36_tex.py
+
+RED (task-4.red.txt): the seam (`tex.convert` returning an empty `Paper`) went in first, then the
+tests. 38 failed, 3 passed (the three that only ask for a refusal type or an empty answer).
+
+GREEN: 41 passed in 0.15s. `make lint` and `make types` clean.
+The fixtures are short synthetic TeX, written for these tests; every construct in
+engineering/evidence/F36-design/design-notes.md ("TeX to HTML") has one.
+
+Run on two real papers on the laptop (held privately; no text, rendering or screenshot of either is
+in this repository). Numbers only:
+  Paper A (1992 amsart, 489+ lines): refused nothing; 45 blocks; 402 formulas; 0 backslashes and 0
+    dollars left outside a formula. Computed names: Theorem 1.1, Corollaries 1.2 and 1.3,
+    Propositions 2.1 and 3.1, Lemma 3.2, the numbers the paper prints.
+  Paper B (2025, BibTeX .bbl): refused nothing; 7 blocks; 77 formulas; 0 and 0.
+  A word-stream comparison of source and output found no lost word. What differs is what the
+  converter adds (the title block, the printed statement names, "References") and how the comparison
+  splits accented letters.
+  In the browser (task-5.txt) KaTeX then sets every formula: the count of KaTeX errors is there.
+
+Refused by name, with the line, never dropped: a command or environment not on the list, \footnote,
+figures, lists, \input, \eqref, numbered align, \bibliography without a .bbl, maths commands the
+vendored KaTeX does not know, and \href, \url, \includegraphics, \html* inside maths.

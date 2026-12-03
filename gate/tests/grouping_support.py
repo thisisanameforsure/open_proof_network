@@ -152,12 +152,27 @@ def write_source(
     return [Change("A", rel(root, p)) for p in out]
 
 
+def leads_comparison(group: str) -> dict[str, Any]:
+    """The comparison every record owes: the statement that leads the page, against the paper."""
+    return {
+        "group": group,
+        "member": {"node": NODE},
+        "document_says": "the statement",
+        "lean_says": "the same statement",
+        "relation": "equal",
+        "material": False,
+        "cost": None,
+    }
+
+
 def grouping_doc(**overrides: Any) -> dict[str, Any]:
     """A well-formed grouping over two nodes and the fixture import, anchored to the paper."""
     doc: dict[str, Any] = {
-        "schema": "grouping/v1",
+        "schema": "grouping/v2",
         "target": TARGET,
         "title": "Alon's paper against the Lean",
+        "summary": "The upper bound is proved for r ≤ m; the lower bound is not proved.",
+        "leads": NODE,
         "documents": [
             {
                 "id": "alon",
@@ -172,7 +187,7 @@ def grouping_doc(**overrides: Any) -> dict[str, Any]:
                 "id": "upper-bound",
                 "title": "Proposition 2.1",
                 "summary": "The upper bound on the choice number.",
-                "kind": "paper-item",
+                "kind": "statement",
                 "parent": None,
                 "members": [
                     {"import": IMPORT, "declaration": "Erdos753.alon_prop_2_1"},
@@ -183,17 +198,27 @@ def grouping_doc(**overrides: Any) -> dict[str, Any]:
                     "label": "p21",
                     "quote": "the choice number of a complete $r$-partite graph",
                 },
-                "formalized": True,
+                "coverage": "full",
+                "covered_by": None,
+                "why": None,
+                "route": None,
+                "basis": "read",
+                "short": None,
             },
             {
                 "id": "lower-bound",
                 "title": "Proposition 3.1",
                 "summary": "The matching lower bound, which the Lean does not prove.",
-                "kind": "paper-item",
+                "kind": "statement",
                 "parent": None,
                 "members": [],
                 "anchor": {"document": "alon", "lines": [11, 13], "quote": "matching lower bound"},
-                "formalized": False,
+                "coverage": "none",
+                "covered_by": None,
+                "why": "The Lean does not prove it.",
+                "route": None,
+                "basis": "read",
+                "short": None,
             },
             {
                 "id": "counting",
@@ -201,19 +226,27 @@ def grouping_doc(**overrides: Any) -> dict[str, Any]:
                 "summary": "Finite-sum bookkeeping with no counterpart in the paper.",
                 "kind": "plumbing",
                 "parent": "upper-bound",
-                "members": [{"import": IMPORT, "modules": "ErdosProblems.Erdos753.Counting"}],
+                "members": [{"import": IMPORT, "modules": ["ErdosProblems.Erdos753.Counting"]}],
                 "anchor": None,
-                "formalized": True,
+                "coverage": "full",
+                "covered_by": None,
+                "why": None,
+                "route": None,
+                "basis": "read",
+                "short": None,
             },
         ],
-        "differences": [
+        "comparisons": [
             {
                 "group": "upper-bound",
                 "member": {"import": IMPORT, "declaration": "Erdos753.alon_prop_2_1"},
                 "document_says": "holds for all m and r with an absolute constant",
                 "lean_says": "r ≤ m, constant 6",
                 "relation": "weaker",
-            }
+                "material": True,
+                "cost": "the case r > m is not covered",
+            },
+            leads_comparison("upper-bound"),
         ],
         "author": "fable-1129-map",
         "drafted_with": "claude-fable-5-2",

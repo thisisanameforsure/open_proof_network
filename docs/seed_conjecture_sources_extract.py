@@ -93,5 +93,9 @@ def extract(report: Path = REPORT) -> dict[str, object]:
 
 if __name__ == "__main__":
     doc = extract()
-    OUT.write_text(json.dumps(doc, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"{doc['count']} problems -> {OUT.relative_to(HERE.parent)}; pins {doc['formal_conjectures_commits']}")
+    OUT.write_text(
+        json.dumps(doc, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    print(
+        f"{doc['count']} problems -> {OUT.relative_to(HERE.parent)}; pins {doc['formal_conjectures_commits']}"
+    )

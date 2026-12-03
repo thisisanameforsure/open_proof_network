@@ -1,12 +1,11 @@
-"""F35-T9 (D-37, D-6 v3.53): the site's least for groupings, and the imported mark.
+"""F36-T5 (D-37, D-6 v3.53): the page for a proof beside its paper, its one line on the problem
+page, and the imported mark.
 
-A problem page whose target has a ``groupings.json`` carries one server-rendered section, "How
-the Lean maps to the paper": the *shown* grouping as a nested outline in the record's order, under
-one fixed label that says it is unverified commentary until signed (as an explainer is labelled,
-D-36), with the documents it anchors to, each group's anchor in plain words, the differences, the
-coverage and the other groupings on the record. Nothing interactive and no new page.
+A target with a ``groupings.json`` has ``/problems/<id>/paper/``: the box the network vouches for,
+with no reading in it; the drafter's box; then the paper, complete, with a label beside each
+passage. The problem page carries one line to it.
 
-* A document's url is an outbound link, so it reaches the page only through the allowlist built
+* A document's url is an outbound link, so it reaches a page only through the allowlist built
   from validated records (F11-Q11): the shown grouping's documents, and nothing invented.
 * A target with no ``groupings.json`` renders exactly as before (the golden page, byte for byte).
 * An imported target (``origin: imported``, ``target/v4``) carries a visible "imported" mark where
@@ -19,6 +18,7 @@ import copy
 import json
 import re
 import shutil
+from html import escape, unescape
 from pathlib import Path
 from typing import Any
 
@@ -31,11 +31,11 @@ from grouping_support import (
     IMPORT,
     NODE,
     PAPER_NAME,
-    PAPER_SHA,
     SIGNER,
     STEWARD,
     grouping_doc,
     make_keys,
+    source_record,
     target_dir,
     write_declarations,
     write_grouping,
@@ -45,11 +45,12 @@ from harness import TARGET, take_in
 from test_modes import CURATOR, write_curators
 
 from opn_gate import groupings, products, schemas, steward
-from opn_site import links, model, render
+from opn_site import links, model, paper_view, render
 
 REPO = "https://github.com/example/graph"
 GOLDEN = Path(__file__).resolve().parent / "golden"
-PAGE = f"problems/{TARGET}/index.html"
+PROBLEM = f"problems/{TARGET}/index.html"
+PAGE = f"problems/{TARGET}/paper/index.html"
 PAPER_URL = "https://web.math.princeton.edu/~nalon/PDFS/choice.pdf"
 CITED_URL = "https://example.org/papers/a-cited-result"
 RIVAL_URL = "https://example.org/papers/only-the-rival-names-this"
@@ -59,10 +60,54 @@ PLAIN_TARGET = "plain-resolved-target"
 UNPROVED_IMPORT = "imported-unproved-target"
 
 
+#: A synthetic paper: two numbered results, and a nine-line proof of the one with no Lean.
+PAPER = "\n".join(
+    [
+        "\\documentclass{amsart}",
+        "\\newtheorem{proposition}{Proposition}[section]",
+        "\\title{Choice numbers of graphs}",
+        "\\author{Noga Alon}",
+        "\\begin{document}",
+        "\\maketitle",
+        "\\section{The upper bound}\\label{sec:upper}",
+        "\\begin{proposition}\\label{p21}",
+        "The upper bound holds: the choice number of a complete",
+        "$r$-partite graph is at most $c r \\log m$.",
+        "\\end{proposition}",
+        "\\section{The lower bound}\\label{sec:lower}",
+        "\\begin{proposition}\\label{p31}",
+        "The matching lower bound holds for all large $m$.",
+        "\\end{proposition}",
+        "",
+        *(f"Synthetic line {k} of a proof with no Lean beside it." for k in range(1, 10)),
+        "",
+        "A last remark, $1 < 2$, and nothing more.",
+        "\\end{document}",
+        "",
+    ]
+)
+PAPER_SHA = schemas.content_hash(PAPER.encode("utf-8"))
+
+
+def paper_doc(**over: Any) -> dict[str, Any]:
+    """The support fixture's record, read against this file's paper."""
+    doc = grouping_doc(**over)
+    if doc["documents"]:
+        doc["documents"][0]["source"] = PAPER_SHA
+    groups = {g["id"]: g for g in doc["groups"]}
+    groups["lower-bound"]["anchor"] = {
+        "document": "alon", "label": "p31", "lines": [13, 15], "proof_lines": [17, 25],
+        "quote": "matching lower bound",
+    }  # fmt: skip
+    groups["lower-bound"]["why"] = "Nobody has formalized it."
+    groups["upper-bound"]["short"] = "at most $c r \\log m$"
+    return doc
+
+
 def shown_doc(supersedes: str) -> dict[str, Any]:
-    """The grouping the page shows: the support fixture's, with a cited document, a definitions
-    group anchored by section and page, TeX in a summary and an injection string in another."""
-    doc = grouping_doc(title="Alon's paper against the Lean, corrected", supersedes=supersedes)
+    """The grouping the page shows: with a cited document, a definitions group anchored by section
+    and page, a theorem from outside, TeX in a summary and an injection string in another."""
+    doc = paper_doc(title="Alon's paper against the Lean, corrected", supersedes=supersedes)
     doc["documents"].append(
         {
             "id": "cited",
@@ -72,18 +117,24 @@ def shown_doc(supersedes: str) -> dict[str, Any]:
             "source": None,
         }
     )
-    doc["groups"][0]["summary"] = "The upper bound $ch(K_{m*r}) \\le c r \\log m$."
+    doc["groups"][0]["summary"] = "The upper bound $ch(K_{m*r}) \\le c r \\log m$. Then more."
+    doc["groups"][0]["members"].append({"external": "Finset.sum_comm"})
     doc["groups"][2]["summary"] = f"Finite-sum bookkeeping. {INJECTION}"
     doc["groups"].append(
         {
             "id": "defs",
             "title": "The choice number",
+            "short": None,
             "summary": "What the paper calls the choice number of a graph.",
             "kind": "definitions",
             "parent": None,
             "members": [{"import": IMPORT, "declaration": "Erdos753.choiceNumber"}],
             "anchor": {"document": "cited", "section": "1.2", "page": 4},
-            "formalized": True,
+            "coverage": "full",
+            "covered_by": "upper-bound",
+            "why": None,
+            "route": "by another definition of the same number",
+            "basis": "names-only",
         }
     )
     return doc
@@ -121,7 +172,7 @@ def base(tmp_path: Path, keys: dict[str, Path]) -> Path:
         signer=SIGNER,
     )  # fmt: skip
     write_declarations(root)
-    write_source(root)
+    write_source(root, source_record(sha256=PAPER_SHA), files={PAPER_NAME: PAPER.encode("utf-8")})
     return root
 
 
@@ -141,9 +192,12 @@ class Built:
         return self.files[PAGE]
 
     @property
-    def section(self) -> str:
-        m = re.search(r'<section class="grouping".*?</section>', self.page, re.S)
-        assert m is not None, "the problem page has no grouping section"
+    def problem(self) -> str:
+        return self.files[PROBLEM]
+
+    def box(self, name: str) -> str:
+        m = re.search(rf'<section class="{name}".*?</section>', self.page, re.S)
+        assert m is not None, f"the paper page has no {name} box"
         return m.group(0)
 
 
@@ -165,9 +219,9 @@ def built(
     further targets: imported and proved, proved and not imported, imported and not proved."""
     tmp = tmp_path_factory.mktemp("grouping-outline")
     root = base(tmp, keys)
-    hashes["first"], _ = write_grouping(root, grouping_doc(title="A first reading"))
+    hashes["first"], _ = write_grouping(root, paper_doc(title="A first reading"))
     hashes["shown"], _ = write_grouping(root, shown_doc(hashes["first"]))
-    rival = grouping_doc(title="A rival reading", author="someone-else", drafted_with=None)
+    rival = paper_doc(title="A rival reading", author="someone-else", drafted_with=None)
     rival["documents"][0]["url"] = RIVAL_URL
     hashes["rival"], _ = write_grouping(root, rival)
     groupings.sign(
@@ -187,174 +241,257 @@ def unsigned(tmp_path_factory: pytest.TempPathFactory, keys: dict[str, Path]) ->
     tmp = tmp_path_factory.mktemp("grouping-outline-unsigned")
     root = base(tmp, keys)
     shutil.rmtree(target_dir(root) / "imports")
-    doc = grouping_doc(documents=[], differences=[])
+    doc = paper_doc(documents=[])
     doc["groups"] = [{**doc["groups"][0], "members": [{"node": NODE}], "anchor": None}]
+    doc["comparisons"] = [c for c in doc["comparisons"] if c["member"] == {"node": NODE}]
     write_grouping(root, doc)
     publish(root)
     return Built(root)
+
+
+def esc(text: str) -> str:
+    return escape(text, quote=True)
 
 
 def blob(rel: str) -> str:
     return f'href="{REPO}/blob/{fixture.COMMIT}/{rel}"'
 
 
-# --- the section ----------------------------------------------------------------------------------
+def plain(html: str) -> str:
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html)))
 
 
-def test_the_section_names_the_shown_grouping_and_its_label(
-    built: Built, hashes: dict[str, str]
+def group_of(page: str, gid: str) -> str:
+    m = re.search(rf'<details class="mk" id="group-{gid}">.*?</details>', page, re.S)
+    assert m is not None, gid
+    return m.group(0)
+
+
+# --- the problem page's line ----------------------------------------------------------------------
+
+
+def test_the_problem_page_has_one_line_and_no_outline(built: Built) -> None:
+    m = re.search(r'<p class="grouping" id="grouping">.*?</p>', built.problem)
+    assert m is not None
+    line = plain(m.group(0))
+    assert f'href="/problems/{TARGET}/paper/"' in m.group(0)
+    assert "unverified" in line and f"signed by {STEWARD}" in line
+    assert "0 of 2 results as the paper has them" in line
+    assert 'id="group-' not in built.problem
+
+
+# --- the two boxes --------------------------------------------------------------------------------
+
+
+def test_the_checked_box_holds_the_network_s_lean_and_no_reading(built: Built) -> None:
+    box = built.box("checked")
+    nv = built.site.targets[TARGET].nodes[NODE]
+    said = "\n".join(unescape(x) for x in re.findall(r'<span class="ll i\d+">(.*?)</span>', box))
+    for line in paper_view.statement_lean(nv.statement).splitlines():
+        assert line.strip() in said
+    assert "sorry" not in said and "/-" not in said
+    assert blob(nv.statement_path) in box
+    assert nv.attestation_path is not None and blob(nv.attestation_path) in box
+    # not one word the drafter wrote
+    text = plain(box)
+    shown = built.site.targets[TARGET].groupings
+    assert shown is not None and shown.shown is not None
+    doc = shown.shown
+    theirs = [doc["summary"], doc["title"], *(g["title"] for g in doc["groups"])]
+    theirs += [g["summary"] for g in doc["groups"]] + [c["lean_says"] for c in doc["comparisons"]]
+    for words in theirs:
+        assert str(words) not in text, words
+    assert 'class="st ' not in box
+
+
+def test_the_drafter_s_box_opens_with_the_notice(built: Built, hashes: dict[str, str]) -> None:
+    box = built.box("drafted")
+    text = plain(box)
+    assert paper_view.COMMENTARY in text
+    assert text.index(paper_view.COMMENTARY) < text.index("The upper bound is proved for")
+    assert (
+        "fable-1129-map" in text and "claude-fable-5-2" in text and f"signed by {STEWARD}" in text
+    )
+    assert blob(f"targets/{TARGET}/groupings/signed/{hashes['shown']}-1.yaml") in box
+    results = re.findall(r"<li>.*?</li>", box, re.S)
+    assert [plain(r).split("$")[0].split()[:2] for r in results] == [
+        ["Proposition", "1.1"], ["Proposition", "2.1"],
+    ]  # fmt: skip
+    assert "Weaker than the paper" in results[0] and "Not in the Lean" in results[1]
+    assert "Nobody has formalized it." in results[1]
+    assert "0 of 2 numbered results as the paper has them" in text
+
+
+def test_the_boxes_come_before_the_paper_and_a_line_says_where_checking_ends(built: Built) -> None:
+    order = ['class="checked"', 'class="drafted"', 'class="fence"', 'class="paper-doc"']
+    at = [built.page.index(x) for x in order]
+    assert at == sorted(at)
+
+
+def test_the_leading_statement_s_relation_to_the_root_is_said(built: Built) -> None:
+    root = built.site.targets[TARGET].root
+    assert root != NODE
+    m = re.search(r'<p class="root-line">.*?</p>', built.page)
+    assert m is not None and f'href="/nodes/{TARGET}/{root}/"' in m.group(0)
+
+
+def test_the_paper_is_credited_with_its_licence_and_the_matching_s_state(
+    built: Built, unsigned: Built
 ) -> None:
-    s = built.section
-    assert s.count("<h2") == 1 and "How the Lean maps to the paper" in s
-    assert render.GROUPING_LABEL in s and "unverified" in render.GROUPING_LABEL
-    assert "until" in render.GROUPING_LABEL and "signed" in render.GROUPING_LABEL
-    assert "Alon&#x27;s paper against the Lean, corrected" in s
-    assert "fable-1129-map" in s and "claude-fable-5-2" in s and DATE in s
-    assert f"signed by {STEWARD}" in re.sub(r"<[^>]+>", "", s)
-    # each fact linked to the file it renders, at the rendered commit
-    assert blob(f"targets/{TARGET}/groupings/{hashes['shown']}.yaml") in s
-    assert blob(f"targets/{TARGET}/groupings.json") in s
-    assert blob(f"targets/{TARGET}/groupings/signed/{hashes['shown']}-1.yaml") in s
+    [first, *_] = re.findall(r'<p class="credit">.*?</p>', built.page)
+    assert f'<a href="{PAPER_URL}">' in first and "<strong>Noga Alon</strong>" in first
+    assert "CC-BY-4.0" in first and "https://creativecommons.org/licenses/by/4.0/" in first
+    assert f"granted by Noga Alon on {DATE}" in first
+    assert blob(f"targets/{TARGET}/sources/{PAPER_SHA}/source.yaml") in first
+    assert f"to the paper is signed by {STEWARD}" in plain(built.page)
+    assert "not signed by anyone" in plain(unsigned.box("drafted"))
 
 
-def test_an_unsigned_grouping_wears_the_same_label_and_says_not_signed(unsigned: Built) -> None:
-    s = unsigned.section
-    assert render.GROUPING_LABEL in s
-    assert "not signed" in s and "signed by" not in s
-    assert "Coverage" not in s  # no import, no coverage line
-    assert "Other readings" not in s  # and nothing beside it
+def test_a_result_s_short_line_is_handed_to_the_maths_renderer(built: Built) -> None:
+    line = '<span class="res-short"><span class="math">at most $c r \\log m$</span></span>'
+    assert line in built.box("drafted")
 
 
-def test_the_documents_are_listed_with_authors_and_links(built: Built) -> None:
-    s = built.section
-    assert f'<a href="{PAPER_URL}">Choice numbers of graphs; a probabilistic approach</a>' in s
-    assert "Noga Alon" in s
-    assert f'<a href="{CITED_URL}">A result the paper cites</a>' in s
-    assert "P. Erdős, A. L. Rubin, H. Taylor" in s
-    # the held source is linked as a file of the graph; the cited-only document has none
-    assert blob(f"targets/{TARGET}/sources/{PAPER_SHA}/{PAPER_NAME}") in s
-    assert s.count("/sources/") == s.count(f"/sources/{PAPER_SHA}/")
+def test_the_footer_does_not_say_every_sentence_was_checked(built: Built) -> None:
+    assert "Every result checked by Lean" not in built.page
+    assert esc(paper_view.MOTTO) in built.page
+    assert "Every result checked by Lean" in built.problem
 
 
-def group_items(section: str) -> dict[str, str]:
-    """Each group's own ``<li>`` up to its first nested list or its end."""
-    out: dict[str, str] = {}
-    for m in re.finditer(r'<li class="g-item[^"]*" id="group-([a-z0-9-]+)">', section):
-        rest = section[m.end() :]
-        stop = min(i for i in (rest.find("<ol"), rest.find("</li>")) if i >= 0)
-        out[m.group(1)] = rest[:stop]
-    return out
+# --- the paper ------------------------------------------------------------------------------------
 
 
-def test_the_groups_are_a_nested_outline_in_the_record_s_order(built: Built) -> None:
-    s = built.section
-    order = re.findall(r'id="group-([a-z0-9-]+)"', s)
-    # the record's order, a child under its parent
-    assert order == ["upper-bound", "counting", "lower-bound", "defs"]
-    upper = s[s.index('id="group-upper-bound"') : s.index('id="group-lower-bound"')]
-    assert "<ol" in upper and 'id="group-counting"' in upper
-    items = group_items(s)
-    assert "Proposition 2.1" in items["upper-bound"]
-    assert "item of the paper" in items["upper-bound"]
-    assert "plumbing" in items["counting"] and "no counterpart in the paper" in items["counting"]
-    assert "definitions" in items["defs"]
-    assert "The matching lower bound, which the Lean does not prove." in items["lower-bound"]
+def test_the_paper_is_complete_with_each_label_beside_its_passage(built: Built) -> None:
+    text = plain(built.page)
+    for words in ("Synthetic line 1 of", "Synthetic line 9 of", "A last remark"):
+        assert words in text
+    upper = built.page.index('id="group-upper-bound"')
+    assert (
+        upper
+        < built.page.index("the choice number of a complete")
+        < built.page.index('id="group-lower-bound"')
+    )
+    assert "those breaks are not the authors" in text
 
 
-def test_an_anchor_is_said_in_plain_words(built: Built) -> None:
-    items = group_items(built.section)
-    upper = items["upper-bound"]
-    assert "label <code>p21</code>" in upper
-    assert "the choice number of a complete $r$-partite graph" in upper  # the quoted phrase
-    lower = items["lower-bound"]
-    assert "lines 11\u201313" in lower and "matching lower bound" in lower
+def test_a_long_passage_with_no_lean_is_folded_and_its_statement_is_not(built: Built) -> None:
+    m = re.search(r'<details class="fold">.*?</details>', built.page, re.S)
+    assert m is not None
+    assert "Synthetic line 1 of" in m.group(0) and "Synthetic line 9 of" in m.group(0)
+    assert "Not in the Lean" in m.group(0) and "9 lines" in plain(m.group(0))
+    assert "The matching lower bound holds" not in m.group(0)
+    assert "A last remark" not in m.group(0)
+
+
+def test_every_group_is_on_the_page_once(built: Built) -> None:
+    ids = re.findall(r'id="group-([a-z0-9-]+)"', built.page)
+    assert sorted(ids) == ["counting", "defs", "lower-bound", "upper-bound"]
+    for gid in re.findall(r'href="#group-([a-z0-9-]+)"', built.page):
+        assert gid in ids
+
+
+def test_an_opened_label_holds_the_whole_of_its_group(built: Built) -> None:
+    upper = group_of(built.page, "upper-bound")
+    text = plain(upper)
+    assert f'href="/nodes/{TARGET}/{NODE}/"' in upper and "Finset.sum_comm" in text
+    assert "Erdos753.alon_prop_2_1" in text and "label p21" in text
+    assert "holds for all m and r with an absolute constant" in text and "r ≤ m, constant 6" in text
+    assert "The Lean is weaker , material" in text
+    assert "the case r > m is not covered" in text  # what the change costs
+    assert 'href="#group-counting"' in upper
     main = f"{REPO}/blob/{fixture.COMMIT}/targets/{TARGET}/sources/{PAPER_SHA}/{PAPER_NAME}"
-    assert f'href="{main}#L11-L13"' in lower
-    defs = items["defs"]
-    assert "section 1.2" in defs and "page 4" in defs
-    assert "A result the paper cites" in defs  # which document, when it is not the first
-    assert "anchor" not in items["counting"].lower()  # no anchor, nothing said
+    assert f'href="{main}#L17-L25"' in group_of(built.page, "lower-bound")
+    counting = plain(group_of(built.page, "counting"))
+    assert "ErdosProblems.Erdos753.Counting : 2 declarations" in counting
+    assert "Only in the Lean" in counting
+    defs = plain(group_of(built.page, "defs"))
+    assert "Proved another way" in defs and "by another definition of the same number" in defs
+    assert "guessed from names" in defs and "section 1.2" in defs and "page 4" in defs
+    assert "Carried by" in defs
 
 
-def test_not_formalized_is_marked_on_that_group_alone(built: Built) -> None:
-    items = group_items(built.section)
-    assert "not formalized" in items["lower-bound"]
-    for gid in ("upper-bound", "counting", "defs"):
-        assert "not formalized" not in items[gid], gid
-
-
-def test_members_are_counted_nodes_linked_and_declarations_as_code(built: Built) -> None:
-    items = group_items(built.section)
-    upper = items["upper-bound"]
-    assert f'<a href="/nodes/{TARGET}/{NODE}/">{NODE}</a>' in upper
-    assert "<code>Erdos753.alon_prop_2_1</code>" in upper
-    assert "1 node" in upper and "1 declaration" in upper
-    counting = items["counting"]
-    assert "<code>ErdosProblems.Erdos753.Counting</code>" in counting
-    assert "2 declarations" in counting  # the module prefix, resolved against the index
-    assert "no members" in items["lower-bound"]
-
-
-def test_the_differences_are_a_short_list(built: Built) -> None:
-    s = built.section
-    m = re.search(r'<ul class="g-diffs">.*?</ul>', s, re.S)
+def test_a_document_whose_text_is_not_held_is_a_labelled_empty_slot(built: Built) -> None:
+    m = re.search(r'<section class="paper-doc" id="document-cited">.*?</section>', built.page, re.S)
     assert m is not None
-    diffs = m.group(0)
-    assert diffs.count("<li") == 1
-    assert "holds for all m and r with an absolute constant" in diffs
-    assert "r ≤ m, constant 6" in diffs
-    assert "the Lean is weaker" in diffs
-    assert "<code>Erdos753.alon_prop_2_1</code>" in diffs and "Proposition 2.1" in diffs
+    slot = m.group(0)
+    assert slot.index("paper-empty") < slot.index('id="group-defs"')
+    assert "not held here" in plain(slot) and "P. Erdős, A. L. Rubin, H. Taylor" in slot
 
 
-def test_the_coverage_line_is_the_product_s(built: Built, hashes: dict[str, str]) -> None:
-    doc = json.loads((target_dir(built.root) / "groupings.json").read_text())
-    assert doc["shown"] == hashes["shown"]
-    [cov] = doc["coverage"]["imports"]
-    assert (cov["declarations"], cov["unassigned"]) == (5, ["Erdos753.unused_helper"])
-    text = re.sub(r"<[^>]+>", "", built.section)
-    assert "1 of 5 declarations" in text and "in no group" in text
-    assert "1 group not formalized" in text and "Proposition 3.1" in text
-
-
-def test_the_other_groupings_are_a_plain_list(built: Built, hashes: dict[str, str]) -> None:
-    s = built.section
-    m = re.search(r'<ul class="g-others">.*?</ul>', s, re.S)
+def test_the_rest_of_the_record_stays_reachable(built: Built, hashes: dict[str, str]) -> None:
+    text = plain(built.page)
+    assert "1 of 5 declarations of" in text and "Erdos753.unused_helper" in text
+    assert blob(f"targets/{TARGET}/groupings/{hashes['shown']}.yaml") in built.page
+    assert blob(f"targets/{TARGET}/groupings.json") in built.page
+    m = re.search(r'<ul class="g-others">.*?</ul>', built.page, re.S)
     assert m is not None
-    others = m.group(0)
-    rows = re.findall(r"<li>.*?</li>", others, re.S)
+    rows = re.findall(r"<li>.*?</li>", m.group(0), re.S)
     assert len(rows) == 2  # the shown one is not listed beside itself
     first = next(r for r in rows if "A first reading" in r)
     rival = next(r for r in rows if "A rival reading" in r)
     assert blob(f"targets/{TARGET}/groupings/{hashes['first']}.yaml") in first
     assert "superseded" in first and "not signed" in first
-    assert blob(f"targets/{TARGET}/groupings/{hashes['rival']}.yaml") in rival
     assert "someone-else" in rival and "not signed" in rival and "superseded" not in rival
 
 
+def test_a_record_that_names_no_paper_wears_no_label(unsigned: Built) -> None:
+    page = unsigned.page
+    assert 'class="paper-doc"' not in page and "The Lean, in groups" in page
+    assert 'class="st ' not in page
+    assert "in no group" not in page and "Other readings" not in page
+    assert "imported" not in plain(page).lower()  # no import, nothing said of one
+
+
 def test_prose_is_escaped_and_math_is_marked(built: Built) -> None:
-    s = built.section
-    assert INJECTION not in built.page
-    assert "&lt;script&gt;alert(&#x27;grouping&#x27;)&lt;/script&gt;" in s
+    assert INJECTION not in built.page and INJECTION not in built.problem
+    assert "&lt;script&gt;alert(&#x27;grouping&#x27;)&lt;/script&gt;" in built.page
     # TeX is left for the same-origin renderer, inside an element marked .math and nowhere else
-    assert re.search(r'<[a-z]+ class="[^"]*\bmath\b[^"]*">[^<]*\$ch\(K_\{m\*r\}\)', s)
+    assert re.search(r'<[a-z]+ class="[^"]*\bmath\b[^"]*">[^<]*\$ch\(K_\{m\*r\}\)', built.page)
 
 
-def test_the_section_is_static(built: Built, unsigned: Built) -> None:
-    """Nothing interactive and no new script: the page loads what it loaded before."""
+def test_the_page_is_static(built: Built, unsigned: Built) -> None:
+    """Nothing interactive of its own: only the frame's scripts and the formula renderer."""
     for b in (built, unsigned):
-        s = b.section
-        for tag in ("<script", "<button", "<form", "<input", "<select", "onclick"):
-            assert tag not in s, tag
+        main = b.page[b.page.index("<main>") : b.page.index("</main>")]
+        for tag in ("<script", "<button", "<form", "<input", "<select", "onclick", " style="):
+            assert tag not in main, tag
+    allowed = set(re.findall(r'<script src="([^"]+)"', render.MATH_SCRIPTS))
+    assert set(re.findall(r'<script src="([^"]+)"', built.page)) <= allowed
 
-    def scripts(page: str) -> list[str]:
-        return re.findall(r'<script src="([^"]+)"', page)
 
-    plain = render.render_site(
-        model.load_site(built.root, fixture.COMMIT), repo_url=REPO
-    )[f"problems/{PLAIN_TARGET}/index.html"]  # fmt: skip
-    assert scripts(built.page) == scripts(plain)
-    assert not any("grouping" in name for name in built.files)  # and no new page or file
+def test_a_construct_the_converter_does_not_know_is_named_and_the_record_still_shown(
+    keys: dict[str, Path], tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    root = base(tmp_path_factory.mktemp("grouping-outline-refused"), keys)
+    text = PAPER.replace("A last remark", "A \\zzz{last} remark").encode("utf-8")
+    sha = schemas.content_hash(text)
+    write_source(root, source_record(sha256=sha), files={PAPER_NAME: text})
+    doc = paper_doc()
+    doc["documents"][0]["source"] = sha
+    write_grouping(root, doc)
+    publish(root)
+    page = Built(root).page
+    m = re.search(r'<div class="paper-empty">.*?</div>', page, re.S)
+    assert m is not None and "zzz" in m.group(0) and "line 27" in m.group(0)
+    assert "Synthetic line 1" not in page  # never part of a text
+    for gid in ("upper-bound", "lower-bound", "counting"):
+        assert f'id="group-{gid}"' in page
+    assert blob(f"targets/{TARGET}/sources/{sha}/{PAPER_NAME}") in page
+
+
+def test_a_source_that_may_not_be_shown_is_not(
+    keys: dict[str, Path], tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """No listed licence and no permission: the record is read and the text is not (R11)."""
+    root = base(tmp_path_factory.mktemp("grouping-outline-no-licence"), keys)
+    write_source(
+        root,
+        source_record(sha256=PAPER_SHA, licence=None, permission=None),
+        files={PAPER_NAME: PAPER.encode("utf-8")},
+    )
+    write_grouping(root, paper_doc())
+    publish(root)
+    assert "Synthetic line" not in Built(root).page
 
 
 # --- the outbound links ---------------------------------------------------------------------------
@@ -396,13 +533,15 @@ def test_a_target_with_no_groupings_renders_exactly_as_before(
     assert site.targets[TARGET].groupings is None
     files = render.render_site(site, repo_url=REPO)
     golden = (GOLDEN / "problems" / TARGET / "index.html").read_text(encoding="utf-8")
-    assert files[PAGE] == golden
-    assert 'class="grouping"' not in files[PAGE] and "imported-mark" not in files[PAGE]
+    assert files[PROBLEM] == golden
+    assert 'class="grouping"' not in golden and "imported-mark" not in golden
+    assert PAGE not in files
 
 
 def test_the_other_targets_of_a_grouped_graph_have_no_section(built: Built) -> None:
     for tid in (IMPORTED_TARGET, PLAIN_TARGET):
         assert 'class="grouping"' not in built.files[f"problems/{tid}/index.html"]
+        assert f"problems/{tid}/paper/index.html" not in built.files
 
 
 def test_a_product_of_an_unknown_version_shows_no_section(
@@ -418,7 +557,8 @@ def test_a_product_of_an_unknown_version_shows_no_section(
     site = model.load_site(root, fixture.COMMIT)
     assert site.targets[TARGET].groupings is None
     assert CITED_URL not in render.cited_urls(site)
-    assert 'class="grouping"' not in render.render_site(site, repo_url=REPO)[PAGE]
+    files = render.render_site(site, repo_url=REPO)
+    assert 'class="grouping"' not in files[PROBLEM] and PAGE not in files
 
 
 def test_a_shown_grouping_that_is_not_its_hash_is_not_rendered(

@@ -3114,13 +3114,13 @@ registration-not-curator gate
 ## Groupings and imported proofs (D-37, D-38 v3.53)
 
 A **grouping** is one reading of a target's Lean against a paper: an ordered list of groups, each
-with a title, a one- or two-sentence summary, a `kind` (`paper-item`, `cited-result`,
-`definitions`, `plumbing`, `agent-proposed`), its members, and optionally an anchor into a
+with a title, a one- or two-sentence summary, a `kind` (`statement`, `proof-step`,
+`cited-result`, `definitions`, `plumbing`, `agent-proposed`), its members, and optionally an anchor into a
 document. It exists because a paper and its Lean were not written to correspond: a paper with six
 numbered results may have a Lean development that proves two of them through sixty lemmas the
 paper never states. A grouping says which Lean belongs to which result, what the paper states
-that the Lean does not prove (`formalized: false`, no members), and where the Lean says something
-other than the paper (`differences`, each with a `relation`: `equal`, `stronger`, `weaker`,
+how much of each passage the Lean has (`coverage`: `full`, `part` or `none`, with a `why` unless it
+is `full`), and how the two statements compare (`comparisons`, each with a `relation`: `equal`, `stronger`, `weaker`,
 `more-general`, `different-definition`, `partial`). On a target with no paper it simply names
 related nodes as one thing.
 
@@ -3132,7 +3132,7 @@ unsuperseded, else the newest unsuperseded. The gate checks its form and nothing
 
 **What to read first.** `get_node` on any node of the target (or its `CONTEXT.json`) carries, when
 the target has them, `grouping` (the shown one: its hash, `path`, title, author, whether `signed`,
-its documents, and each group's id, title, kind, parent, `formalized`, anchor and member count)
+its documents, and each group's id, title, kind, parent, `coverage`, anchor and member count)
 and `imports` (each imported development the node declares or the shown grouping covers: its
 name, title, entry theorems, formal and informal authors, whether `attested`, and the path of its
 `declarations.json`). Both keys are absent on a target that has neither. The full record, with
@@ -3149,10 +3149,11 @@ term rests on. That file is the index a member is resolved against, so take name
 never from memory. `uses` gives the dependency order: a paper's theorem is usually the
 declaration nothing else uses, and the lemmas it rests on are its `uses`, transitively.
 
-**A member** is one of three things: `{node: <node id>}`, a node of the target;
+**A member** is one of four things: `{node: <node id>}`, a node of the target;
 `{import: <name>, declaration: <Lean name>}`, one declaration of an import; or
-`{import: <name>, modules: <module prefix>}`, every declaration of that module and of the modules
-beneath it. A node or declaration may sit in two groups only when one is the other's ancestor by
+`{import: <name>, modules: [<module prefix>]}`, every declaration of those modules and of the
+modules beneath them; or `{external: <Lean name>}`, a theorem outside the target (Mathlib's, say),
+which is named and not resolved. A node or declaration may sit in two groups only when one is the other's ancestor by
 `parent`.
 
 **An anchor** names a document the record lists and at least one of a LaTeX `label`, a `lines`
@@ -3170,17 +3171,24 @@ pseudonym):
 {
   "target_id": "erdos-753",
   "title": "Alon 1992 against the Lean",
+  "summary": "The upper bound is proved as the paper states it.",
+  "leads": "erdos-753--h1--h1",
   "documents": [
     {"id": "alon", "title": "Choice numbers of graphs; a probabilistic approach",
      "authors": ["Noga Alon"], "url": "https://example.org/choice.pdf", "source": null}
   ],
   "groups": [
-    {"id": "prop-2-1", "title": "Proposition 2.1", "summary": "The upper bound.",
-     "kind": "paper-item", "parent": null,
-     "members": [{"import": "alon-choice", "declaration": "Erdos753.alon_prop_2_1"}],
-     "anchor": {"document": "alon", "section": "2"}, "formalized": true}
+    {"id": "prop-2-1", "title": "Proposition 2.1", "short": null,
+     "summary": "The upper bound.", "kind": "statement", "parent": null,
+     "members": [{"node": "erdos-753--h1--h1"}],
+     "anchor": {"document": "alon", "section": "2"},
+     "coverage": "full", "covered_by": null, "why": null, "route": null, "basis": "read"}
   ],
-  "differences": [],
+  "comparisons": [
+    {"group": "prop-2-1", "member": {"node": "erdos-753--h1--h1"},
+     "document_says": "ch is at most c r log m", "lean_says": "k-choosable for some k at most c r log m",
+     "relation": "equal", "material": false, "cost": null}
+  ],
   "drafted_with": "the model you used, or null",
   "supersedes": null
 }
@@ -3190,8 +3198,9 @@ The answer is the pull request, the file's `path` and its `hash`. It is refused 
 request opens, by the gate's own code, when a member does not resolve
 (`grouping-member-unknown`), a node or declaration sits in two unrelated groups
 (`grouping-member-twice`), a parent is missing or loops (`grouping-parent-unknown`,
-`grouping-parent-cycle`), a group has no members and is not `formalized: false`
-(`grouping-group-empty`), an anchor or a difference names something the record does not list
+`grouping-parent-cycle`), a group has no members and is no heading, names no `covered_by` and is not `coverage: none`
+(`grouping-group-empty`), no comparison has the `leads` node as its member
+(`grouping-leads-uncompared`), an anchor or a difference names something the record does not list
 (`grouping-reference-unknown`), a document names a source the target does not hold
 (`grouping-source-unknown`), a label, line range or quote is not in the held source
 (`grouping-anchor-unresolved`, `grouping-quote-unresolved`), a document that may not be quoted is
@@ -3329,7 +3338,7 @@ field an argument becomes.
 | `submit_gloss(subject, text, licence, supersedes?, drafted_with?, amends?, dry_run?, label?)`, `withdraw_gloss(record, reason)` | `POST /glosses`, `/glosses/withdrawals` | |
 | `submit_explanation(target_id, record)` | `POST /explanations` (needs your token; `author` must be your own pseudonym) | |
 | `withdraw_submission(submission_id)` | `DELETE /submissions/<id>` | |
-| `submit_grouping(target_id, title, groups, documents?, differences?, drafted_with?, supersedes?)` | `POST /groupings` | |
+| `submit_grouping(target_id, title, summary, leads, groups, comparisons, documents?, drafted_with?, supersedes?)` | `POST /groupings` | |
 | `sign_grouping(target_id, grouping)` | `POST /groupings/signatures` (a steward of the target or a curator, by GitHub login) | |
 
 Contributor prose (postmortem details, annexes, explainers, glosses) reaches you through these tools

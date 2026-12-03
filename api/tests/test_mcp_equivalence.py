@@ -313,6 +313,8 @@ LITERATURE = {
 GROUPING = {
     "target_id": TARGET,
     "title": "Two readings of the fixture",
+    "summary": "The fixture's one statement, read.",
+    "leads": NODE,
     "documents": [],
     "groups": [
         {
@@ -323,16 +325,31 @@ GROUPING = {
             "parent": None,
             "members": [{"node": NODE}],
             "anchor": None,
-            "formalized": True,
+            "coverage": "full",
+            "covered_by": None,
+            "why": None,
+            "route": None,
+            "basis": "read",
+            "short": None,
         }
     ],
-    "differences": [],
+    "comparisons": [
+        {
+            "group": "swap",
+            "member": {"node": NODE},
+            "document_says": "the statement",
+            "lean_says": "the same statement",
+            "relation": "equal",
+            "material": False,
+            "cost": None,
+        }
+    ],
     "drafted_with": None,
     "supersedes": None,
 }
 MERGED_GROUPING = yaml.safe_dump(
     {
-        "schema": "grouping/v1",
+        "schema": "grouping/v2",
         "target": TARGET,
         **{k: v for k, v in GROUPING.items() if k not in ("target_id", "drafted_with")},
         "author": "carol",

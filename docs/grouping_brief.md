@@ -27,24 +27,27 @@ by section and page, and you may not quote it.
 
 1. **Start from the paper, not the Lean.** List the paper's numbered items in order: theorems,
    propositions, lemmas, corollaries, and the definitions they rest on. Each is a candidate group
-   of kind `paper-item`, anchored by its `\label` (add the line range when you can).
+   of kind `statement` (a step of a proof is `proof-step`), anchored by its `\label` (add the line range when you can).
 2. **Find the declaration that proves each item.** Begin at the import's entry theorems and follow
    `uses` downward. Search the index by statement, not by name: names rarely match the paper's
    numbering.
 3. **Compare the statements, and record every difference.** Read the declaration's printed
-   statement against the paper's sentence. For each place they differ, add a `differences` entry:
+   statement against the paper's sentence. Add a `comparisons` entry for each, equal ones too:
    what the paper says, what the Lean says, and the relation of the Lean to the paper: `equal`,
-   `stronger`, `weaker`, `more-general`, `different-definition` or `partial`. Look hardest at
+   `stronger`, `weaker`, `more-general`, `different-definition` or `partial`; `material`, whether a reader of the paper would want to
+   know; and `cost`, what it changes for them. The statement named in `leads`, which opens the page,
+   must be compared. Look hardest at
    quantifier ranges, explicit constants, "for all large n", and definitions the Lean restates in
    its own terms. Do not smooth a difference over; it is the most useful line in the record.
 4. **Mark what the Lean does not prove.** A paper item with no declaration behind it is still a
-   group: give it `formalized: false` and no members. Never leave it out.
+   group: give it `coverage: none`, no members and the reason in `why`. When the Lean has part of it,
+   `coverage: part` and the reason. When another group carries it, `covered_by`. Never leave it out.
 5. **Place the rest of the Lean.**
    - What the paper cites and the Lean proves from scratch goes in `cited-result` groups, one per
      cited result, anchored to where the paper cites it.
    - Definitions go in `definitions` groups.
-   - Everything else is `plumbing`: group it by module prefix (a member `{import, modules}` holds
-     every declaration under that prefix), with a summary of what the modules do.
+   - Everything else is `plumbing`: group it by module prefix (a member `{import, modules: [...]}` holds
+     every declaration under those prefixes), with a summary of what the modules do.
    - Use `parent` to nest: the lemmas that serve one proposition sit under it.
 6. **Aim for full coverage.** Every declaration of the index should end up in exactly one leaf
    group. The products publish what you left out (declarations in no group), so a reader will
@@ -54,12 +57,13 @@ by section and page, and you may not quote it.
    (at most 240 characters, copied exactly) helps the reader find the place.
 
 Do not guess. If you cannot tell which declaration proves an item, say so in the summary and mark
-the group `formalized: false` rather than attaching a near match.
+the group `coverage: none` rather than attaching a near match.
 
 ## Output
 
-One `grouping/v1` record (`get_schema` gives the schema): `title`, `documents`, `groups` in the
-paper's order, `differences`, `author`, `drafted_with` (the model that drafted it), `date`, and
+One `grouping/v2` record (`get_schema` gives the schema): `title`, `summary` (the verdict),
+`leads`, `documents`, `groups` in the paper's order (each with `basis`, how closely you read its Lean,
+and `route` when the Lean proves it another way), `comparisons`, `author`, `drafted_with` (the model that drafted it), `date`, and
 `supersedes` (`null`, or the hash of the merged grouping this one corrects). Submit it through the
 service like any contribution. It is refused before a pull request opens if it fails a check below.
 Groupings never edit one another: a correction is a new record that supersedes the old one, and
@@ -74,11 +78,12 @@ The gate checks form, never meaning. Each refusal names its code:
 
 | Code | What was wrong |
 |---|---|
-| `grouping-invalid` | Not a readable `grouping/v1` record of this target, or two groups or documents share an id. |
+| `grouping-invalid` | Not a readable `grouping/v2` record of this target, or two groups or documents share an id. |
 | `grouping-too-large` | Over 256 KiB (and at most 500 groups). |
 | `grouping-member-unknown` | A member names a node the target lacks, a declaration the index does not list, or a module prefix matching nothing. |
 | `grouping-member-twice` | A node or declaration sits in two groups, neither an ancestor of the other. A module prefix counts as every declaration under it. |
-| `grouping-group-empty` | A group has no members and is not `formalized: false`. |
+| `grouping-group-empty` | A group has no members, is no heading, has no `covered_by` and is not `coverage: none`. |
+| `grouping-leads-uncompared` | No comparison has the `leads` node as its member. |
 | `grouping-parent-unknown` | A `parent` is not a group of the same record. |
 | `grouping-parent-cycle` | Following `parent` leads back to the group. |
 | `grouping-reference-unknown` | An anchor names a document, or a difference names a group, that the record does not list. |

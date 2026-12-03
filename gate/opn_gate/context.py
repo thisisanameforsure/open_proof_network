@@ -46,7 +46,7 @@ log = logging.getLogger(__name__)
 #: and carries ``disputes``; v8 (F08-T42): no circularity; v7 (F26-R17): the review for the root.
 #: F35-T8 (D-28, D-37 v3.53; F35-R12): ``context/v12`` adds two optional keys, absent on a target
 #: that has neither: ``grouping`` (the shown one) and ``imports``; v11 (F31-T1): shelved.
-SCHEMA = "context/v12"
+SCHEMA = "context/v13"
 ACCEPTED: tuple[str, ...] = (
     "context/v1",
     "context/v2",
@@ -60,6 +60,7 @@ ACCEPTED: tuple[str, ...] = (
     "context/v10",
     "context/v11",
     "context/v12",
+    "context/v13",
 )
 FILE = layout.CONTEXT_FILE
 CLAIMS_FILE = "claims.json"
@@ -88,7 +89,7 @@ IMPORT_SCHEMAS: tuple[str, ...] = ("import/v1",)
 IMPORT_ATTESTATION_SCHEMAS: tuple[str, ...] = ("import-attestation/v1",)
 IMPORT_ATTESTATION_FILE, IMPORT_DECLARATIONS_FILE = paths.IMPORT_JOB_FILES
 #: What an anchor keeps in a bundle: where it points. The quoted phrase stays in the record.
-ANCHOR_KEYS: tuple[str, ...] = ("document", "label", "lines", "section", "page")
+ANCHOR_KEYS: tuple[str, ...] = ("document", "label", "lines", "section", "page", "proof_lines")
 _IDENTIFIER_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 ELLIPSIS = "…"
 KEEP_FILE = ".gitkeep"
@@ -843,7 +844,7 @@ def _grouping(
                 "title": demarcate.wrap(str(g["title"]), path),
                 "kind": g["kind"],
                 "parent": g["parent"],
-                "formalized": g["formalized"],
+                "coverage": g["coverage"],
                 "anchor": None
                 if g["anchor"] is None
                 else {k: g["anchor"][k] for k in ANCHOR_KEYS if k in g["anchor"]},

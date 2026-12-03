@@ -1,6 +1,6 @@
 """Groupings: one reading of a target's Lean against a paper (F35-R8 to R10; D-37 v3.53).
 
-A grouping is a record at ``targets/<id>/groupings/<sha256>.yaml`` (``grouping/v1``), named for
+A grouping is a record at ``targets/<id>/groupings/<sha256>.yaml`` (``grouping/v2``), named for
 its own bytes: an ordered list of groups, nestable by ``parent``, each holding nodes of the
 target, declarations of one of its imports or whole module prefixes of one, and optionally
 anchored to a place in a document. It is commentary on structure — never evidence, unverified
@@ -35,7 +35,7 @@ from opn_gate.signer import Signer
 
 log = logging.getLogger(__name__)
 
-SCHEMA = "grouping/v1"
+SCHEMA = "grouping/v2"
 SIGNATURE_SCHEMA = "grouping-signature/v1"
 PRODUCT_SCHEMA = "groupings/v1"
 PRODUCT_FILE = "groupings.json"
@@ -131,11 +131,13 @@ def load_index(target_dir: Path, name: str) -> Index | None:
 
 
 def _member_text(member: dict[str, Any]) -> str:
+    if "external" in member:
+        return f"external {member['external']}"
     if "node" in member:
         return f"node {member['node']}"
     if "declaration" in member:
         return f"{member['import']}: {member['declaration']}"
-    return f"{member['import']}: modules {member['modules']}"
+    return f"{member['import']}: modules {', '.join(member['modules'])}"
 
 
 class _Resolver:
@@ -151,7 +153,10 @@ class _Resolver:
         return self._indexes[name]
 
     def atoms(self, member: dict[str, Any]) -> list[Atom] | str:  # noqa: PLR0911 — per kind
-        """What the member holds, or why it does not resolve."""
+        """What the member holds, or why it does not resolve. A theorem outside the target
+        (Mathlib's, say) is named only: it holds nothing of the target's."""
+        if "external" in member:
+            return []
         if "node" in member:
             node = str(member["node"])
             if not (self.target_dir / NODES_DIR / node).is_dir():
@@ -169,10 +174,12 @@ class _Resolver:
             if decl not in index.names:
                 return f"import {name} declares no {decl}"
             return [("declaration", name, decl)]
-        prefix = str(member["modules"])
-        found = index.under(prefix)
-        if not found:
-            return f"import {name} has no module {prefix} or beneath it"
+        found: dict[str, None] = {}
+        for prefix in member["modules"]:
+            under = index.under(str(prefix))
+            if not under:
+                return f"import {name} has no module {prefix} or beneath it"
+            found.update(dict.fromkeys(under))
         return [("declaration", name, decl) for decl in found]
 
 
@@ -267,19 +274,25 @@ def _structure_problems(path: str, doc: dict[str, Any]) -> list[Diagnostic]:
     found: list[Diagnostic] = []
     parent = {str(g["id"]): g["parent"] for g in doc["groups"]}
     documents = {str(d["id"]) for d in doc["documents"]}
+    headings = {g["parent"] for g in doc["groups"]}
     for group in doc["groups"]:
         gid, up = str(group["id"]), group["parent"]
         if up is not None and up not in parent:
             why = f"group {gid} names the parent {up}, which is not a group of the record"
             found.append(refuse("grouping-parent-unknown", path, why, group=gid, parent=up))
-        if not group["members"] and group["formalized"]:
+        carrier = group["covered_by"]
+        if carrier is not None and (carrier == gid or carrier not in parent):
+            why = f"group {gid} is covered by {carrier}, which is not another group of the record"
+            found.append(refuse("grouping-reference-unknown", path, why, group=gid))
+        bare = not group["members"] and group["coverage"] != "none"
+        if bare and carrier is None and gid not in headings:
             found.append(
                 refuse(
                     "grouping-group-empty",
                     path,
-                    f"group {gid} has no members and is not marked formalized: false; a group "
-                    "holds some Lean, or says the document states this and the Lean does not "
-                    "prove it",
+                    f"group {gid} has no members; a group holds some Lean, is a heading over other "
+                    "groups, names the group that carries it (covered_by), or says the Lean does "
+                    "not prove this (coverage: none)",
                     group=gid,
                 )
             )
@@ -297,10 +310,21 @@ def _structure_problems(path: str, doc: dict[str, Any]) -> list[Diagnostic]:
             why = f"the parents of group {gid} lead back to it ({' -> '.join([*seen, gid])})"
             found.append(refuse("grouping-parent-cycle", path, why, group=gid))
             break  # one cycle named is enough: every group on it would say the same
-    for n, difference in enumerate(doc["differences"]):
+    leads = {"node": doc["leads"]}
+    if all(c["member"] != leads for c in doc["comparisons"]):
+        found.append(
+            refuse(
+                "grouping-leads-uncompared",
+                path,
+                f"no comparison has the member node {doc['leads']}, the statement that leads the "
+                "page; the first statement a reader meets is compared with the document",
+                leads=doc["leads"],
+            )
+        )
+    for n, difference in enumerate(doc["comparisons"]):
         if difference["group"] not in parent:
             named = difference["group"]
-            why = f"difference {n + 1} names group {named}, which the record does not list"
+            why = f"comparison {n + 1} names group {named}, which the record does not list"
             found.append(refuse("grouping-reference-unknown", path, why, group=named))
     return found
 
@@ -324,12 +348,15 @@ def _member_problems(  # noqa: PLR0912 — one branch per way a member fails
                 groups = held.setdefault(atom, [])
                 if group["id"] not in groups:
                     groups.append(str(group["id"]))
-    for n, difference in enumerate(doc["differences"]):
+    lead = resolver.atoms({"node": doc["leads"]})
+    if isinstance(lead, str):
+        unknown.append(f"node {doc['leads']} as the leading statement ({lead})")
+    for n, difference in enumerate(doc["comparisons"]):
         member = difference["member"]
         if member is not None:
             atoms = resolver.atoms(member)
             if isinstance(atoms, str):
-                unknown.append(f"{_member_text(member)} in difference {n + 1} ({atoms})")
+                unknown.append(f"{_member_text(member)} in comparison {n + 1} ({atoms})")
     if unknown:
         why = "a member does not resolve: " + "; ".join(unknown[:5])
         found.append(refuse("grouping-member-unknown", path, why, members=unknown))
@@ -393,7 +420,7 @@ def _anchor_problems(path: str, doc: dict[str, Any], target_dir: Path) -> list[D
         gid, did = str(group["id"]), str(anchor["document"])
         lines = texts[did]
         if lines is None:
-            if "label" in anchor or "lines" in anchor:
+            if any(k in anchor for k in ("label", "lines", "proof_lines")):
                 why = (
                     f"group {gid} anchors by label or lines to document {did}, whose text is not "
                     "held; a document cited only is anchored by section and page"
@@ -423,6 +450,16 @@ def _held_anchor_problems(
         if re.search(r"\\label\s*\{\s*" + re.escape(label) + r"\s*\}", whole) is None:
             why = f"group {gid}: the main file of document {did} has no \\label{{{label}}}"
             found.append(refuse("grouping-anchor-unresolved", path, why, group=gid, label=label))
+    if "proof_lines" in anchor:
+        first, last = anchor["proof_lines"]
+        if not 1 <= first <= last <= len(lines):
+            why = (
+                f"group {gid}: proof lines {first}-{last} are not a range of the main file of "
+                f"document {did}, which has {len(lines)} lines"
+            )
+            found.append(
+                refuse("grouping-anchor-unresolved", path, why, group=gid, lines=[first, last])
+            )
     if "lines" in anchor:
         first, last = anchor["lines"]
         if not 1 <= first <= last <= len(lines):
@@ -720,7 +757,9 @@ def coverage(target_dir: Path, shown: Grouping) -> dict[str, Any] | None:
         "grouping": shown.hash,
         "imports": imports,
         "not_formalized": [
-            {"id": g["id"], "title": g["title"]} for g in shown.doc["groups"] if not g["formalized"]
+            {"id": g["id"], "title": g["title"]}
+            for g in shown.doc["groups"]
+            if g["coverage"] == "none"
         ],
     }
 

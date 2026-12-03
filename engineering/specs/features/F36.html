@@ -15,11 +15,7 @@ vouches for, then the paper, complete, with the Lean beside each passage. It gro
 record and its minimal outline (F35-T9), and it is the rehearsal for a proof the network finds, where the
 Lean exists first and the write-up comes later.</p>
 
-<div class="rule"><strong>status:</strong> draft, not approved. No requirement here binds anything until the
-owner has ruled on &sect;5. The mockups are at <code>~/Desktop/repos/opn-f36-design/index.html</code> (a plain
-folder, not a repository: it holds Alon&rsquo;s paper in full, which his permission covers on the network and
-not in this public repository). The design notes, the four critiques and the first-screen screenshots are in
-<code>engineering/evidence/F36-design/</code>.</div>
+<div class="rule"><strong>status:</strong> in build. The owner ruled on 2026-12-03: &sect;9 binds. &sect;1 to &sect;8 are the design it was drawn from.</div>
 
 <h2>1. What was done</h2>
 <table>
@@ -200,6 +196,64 @@ every label is the pilot drafter&rsquo;s unverified reading. Not tested: dark sc
 any browser but Chromium. Three statements of 964 live in a file the pilot did not hold and are not
 shown.</p>
 
-<footer>Open Proof Network · F36 (draft) · specs are authored in HTML</footer>
+<h2 id="build">9. Rulings and requirements (2026-12-03)</h2>
+<p>The owner ruled on this draft on 2026-12-03, for Erd&#337;s 753 on the network&rsquo;s own statements
+(one node per numbered result, no import): merge F35; show the paper&rsquo;s full text; <code>grouping/v2</code>
+first; the checked statement first and then the paper, led by the paper&rsquo;s own theorem; Alon sees the
+page before it is public (changed the same day, Q4). The other choices of &sect;5 are taken as recommended.</p>
+<table>
+<tr><th>ID</th><th>Requirement</th></tr>
+<tr><td>F36-R1</td><td>The gate shall read <code>grouping/v2</code>: coverage (full, part, none) with a reason,
+<code>covered_by</code>, <code>route</code>, <code>basis</code>, headings, external members, proof lines and
+comparisons, equal ones included.</td></tr>
+<tr><td>F36-R2</td><td>If no comparison has the <code>leads</code> node as its member, the gate shall refuse the
+record (<code>grouping-leads-uncompared</code>).</td></tr>
+<tr><td>F36-R3</td><td><code>context/v13</code> shall carry each group&rsquo;s <code>coverage</code>.</td></tr>
+<tr><td>F36-R4</td><td>The site shall convert a held source to HTML without running TeX, and refuse an unknown
+construct by name.</td></tr>
+<tr><td>F36-R5</td><td>The site shall render <code>/problems/&lt;id&gt;/paper/</code> for a target with a shown
+grouping: what the network checked, then the drafter&rsquo;s reading marked as not checked, then the paper
+complete with its Lean beside each passage; every label and count derived from the record in one place.</td></tr>
+<tr><td>F36-R6</td><td>A reading of a paper shall be filed on the graph only when the owner has ruled, for that paper, whether
+its author sees it first (Q4).</td></tr>
+</table>
+<h2>10. Status and tasks</h2>
+<p><strong>Tasks:</strong> T1 decisions v3.55, <code>grouping/v2</code>, <code>context/v13</code>, the gate&rsquo;s
+rules, the service, the guide and the brief &#10003; (<code>engineering/evidence/F36/task-1.txt</code>) &middot;
+T2 the Erd&#337;s 753 record drafted, kept outside this repository &middot; T4 the TeX
+converter, which refuses an unknown construct by name &#10003; (<code>engineering/evidence/F36/task-4.txt</code>) &middot; T5 the page
+&#10003; (<code>engineering/evidence/F36/task-5.txt</code>) &middot; T6 re-pin, the source and the grouping live (Q1, Q4).</p>
+<h2>11. Judgment calls</h2>
+<p><strong>F36-Q1 &mdash; The permission record is the owner&rsquo;s to fill (answered in part 2026-12-03: CC-BY-4.0, granted 29
+November 2026; where the message is kept is still open).</strong> <code>source/v1</code>
+wants who granted, on what date, under which listed licence, for what scope, and where the message is kept. The
+owner said to assume the full text may be shown. That settles the scope; the licence Alon agreed to, the date
+and where it is kept are facts of a message this session has not seen, and they are not guessed.</p>
+<p><strong>F36-Q2 &mdash; The statement that must be compared is the one that leads, not the root.</strong> &sect;4
+proposed the root. The service checks a record over a scratch tree that cannot infer a root, and the claim a
+reader meets first is the one in <code>leads</code>.</p>
+<p><strong>F36-Q3 &mdash; <code>grouping/v1</code> is not read.</strong> No graph ever held one, so there is one
+reader and no translation. The 964 pilot is v1 and is redrafted before its import; its rehearsal runs without a
+grouping meanwhile.</p>
+<p><strong>F36-Q4 &mdash; The author is shown the live page (the owner, 2026-12-03).</strong> &ldquo;Put the paper on
+the site. I want to show him live version.&rdquo; This replaces the ruling of that morning that Alon sees the page
+first, for this paper; the decisions document now leaves the order to the owner, paper by paper. The page credits
+the author, names the licence and says the reading is unsigned.</p>
+<p><strong>F36-Q5 &mdash; The converter refuses, and what it leaves out it leaves out on purpose.</strong> KaTeX&rsquo;s
+own command list decides which maths is refused. Citations are numbered in the order of the bibliography; review,
+ISSN, ISBN, url, doi and label fields are not shown; a reference to a label the paper never sets prints
+<code>??</code>. A refused construct shows by name instead of disappearing.</p>
+<p><strong>F36-Q6 &mdash; One label a group.</strong> A route outranks &ldquo;the Lean says more&rdquo; and &ldquo;different
+definition&rdquo;; a weaker relation outranks a route; a bare heading has no label and is not counted;
+<code>covered_by</code> changes no label, and the covering group&rsquo;s is shown beside it. A record that names no
+paper gets no labels.</p>
+<p><strong>F36-Q7 &mdash; The headline is the drafter&rsquo;s sentence, marked as unchecked.</strong> It is the first
+sentence of the leading group&rsquo;s summary; the node&rsquo;s gloss may open with nothing but the result&rsquo;s number.
+The Lean shown drops comments and the closing <code>sorry</code>, says so, and links the file.</p>
+<p><strong>F36-Q8 &mdash; What <code>grouping/v2</code> cannot say (open).</strong> Two incomparable statements, a
+target&rsquo;s <code>defs/</code> as members, and a remark or open question as a kind. Erd&#337;s 753 was written around
+all three; a v3 waits for a second paper that needs them.</p>
+
+<footer>Open Proof Network · F36 · specs are authored in HTML</footer>
 </body>
 </html>

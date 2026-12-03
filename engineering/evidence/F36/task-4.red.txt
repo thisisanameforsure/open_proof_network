@@ -1,0 +1,50 @@
+                tex.Place("split quote", label="t11", quote="For every $m \\geq 2$ $$ c_1"),
+                tex.Place("nowhere"),
+                tex.Place("gone", label="nolabel"),
+            ],
+        )
+>       theorem, lemma = find(p, "statement")
+        ^^^^^^^^^^^^^^
+E       ValueError: not enough values to unpack (expected 2, got 0)
+
+site/tests/test_f36_tex.py:439: ValueError
+=========================== short test summary info ============================
+FAILED site/tests/test_f36_tex.py::test_the_title_block_is_the_source_s_own
+FAILED site/tests/test_f36_tex.py::test_the_blocks_in_order_with_their_source_lines
+FAILED site/tests/test_f36_tex.py::test_statements_take_the_numbers_tex_prints
+FAILED site/tests/test_f36_tex.py::test_unnumbered_statements_and_one_shared_counter
+FAILED site/tests/test_f36_tex.py::test_equations_number_by_section_when_the_preamble_says_so
+FAILED site/tests/test_f36_tex.py::test_comments_are_not_text_and_do_not_move_lines_or_end_paragraphs
+FAILED site/tests/test_f36_tex.py::test_nothing_after_the_document_s_end - As...
+FAILED site/tests/test_f36_tex.py::test_inline_text - assert 'Erdős, Häggkvis...
+FAILED site/tests/test_f36_tex.py::test_symbols[a\\&b \\# \\_ \\{c\\} \\$5-a&b # _ {c} $5]
+FAILED site/tests/test_f36_tex.py::test_symbols[1--2 --- `x'-1\u20132 \u2014 \u2018x\u2019]
+FAILED site/tests/test_f36_tex.py::test_symbols[\\emph{x} \\textbf{y} \\mbox{z z}-x y z z]
+FAILED site/tests/test_f36_tex.py::test_symbols[caf\\'{e} \\v{c}ech \\c{c}a \\'\\i-caf\xe9 \u010dech \xe7a \xed]
+FAILED site/tests/test_f36_tex.py::test_symbols[a\\ldots b\\ c-a\u2026b c] - ...
+FAILED site/tests/test_f36_tex.py::test_a_literal_dollar_is_never_read_as_mathematics
+FAILED site/tests/test_f36_tex.py::test_citations_are_numbered_and_link_the_bibliography
+FAILED site/tests/test_f36_tex.py::test_a_bbl_of_amsrefs_is_the_bibliography
+FAILED site/tests/test_f36_tex.py::test_a_bbl_of_bibtex_is_the_bibliography
+FAILED site/tests/test_f36_tex.py::test_each_formula_is_its_own_math_element
+FAILED site/tests/test_f36_tex.py::test_preamble_macros_are_expanded_in_formulas_and_in_words
+FAILED site/tests/test_f36_tex.py::test_an_endless_macro_is_refused - Failed:...
+FAILED site/tests/test_f36_tex.py::test_dollars_inside_a_formula_s_words - as...
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n\\begin{figure}x\\end{figure}-\\begin{figure}]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n\\begin{itemize}\\item x\\end{itemize}-\\begin{itemize}]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\nb\\footnote{c}-\\footnote]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n\\input{other}-\\input]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n\\wibble{x}-\\wibble]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n$\\wibble{x}$-\\wibble]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n$\\href{https://example.org}{x}$-\\href]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n\\setcounter{theo}{4}-\\setcounter{theo}]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n\\bibliography{refs}-\\bibliography]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n\\bf loud-\\bf]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n{open-{]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n$open-$]
+FAILED site/tests/test_f36_tex.py::test_an_unknown_construct_is_refused_by_name[a\n\n\\begin{theo}x-\\begin{theo}]
+FAILED site/tests/test_f36_tex.py::test_a_source_that_is_no_document_is_refused
+FAILED site/tests/test_f36_tex.py::test_a_paragraph_breaks_at_the_sentence_where_a_step_starts
+FAILED site/tests/test_f36_tex.py::test_a_break_never_strands_a_few_words_or_cuts_a_display_from_its_clause
+FAILED site/tests/test_f36_tex.py::test_a_place_by_label_or_lines_alone_and_one_that_is_neither
+38 failed, 3 passed in 0.34s

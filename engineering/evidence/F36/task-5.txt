@@ -1,0 +1,47 @@
+F36-T5: the page for a settled proof beside its paper (/problems/<id>/paper/)
+=============================================================================
+Verification commands:
+  uv run --frozen pytest -q site/tests/test_f36_paper_view.py site/tests/test_grouping_outline.py
+  uv run --with 'playwright==1.58.0' python -m pytest -q site/tests/test_f36_paper_browser.py
+
+RED (task-5.red.txt): the names first, at the base's answers (a `paper_view` of stubs, the F35 outline
+still rendered): 51 failed, 5 passed.
+
+GREEN: 59 passed; browser 4 passed. Whole site tier: 1257 passed, 93 skipped (browser tests, which need
+Playwright). `ruff check`, `ruff format --check`, `mypy site` clean.
+
+What the browser and the first render found after the string tests were green, each fixed test first
+or with a test beside it:
+  - `--` inside a quoted Lean name (`Nodes.«erdos-753--h1».Context`) was read as a comment, so the box
+    "Checked by the network" showed a cut import line. test_a_quoted_name_is_no_comment.
+  - At 390 px the page was 418 px wide: the licence's address, unbroken, in the document's line.
+  - A record formula KaTeX cannot break (\left...\right) made the page 499 px wide at 390 (the browser
+    test's own case). Text blocks now scroll on their own line; their vertical overflow was then
+    measured (up to 5 px cut) and padded to 0.
+  - A quoted phrase cut inside a formula showed raw TeX in serif; it is shown as source code now.
+  - For a node proved by closure the box linked an attestation; it links the closure record.
+  - A result's short line had no test for its maths; added, and seen to fail with the marker taken out.
+
+Measured on a local render with the real paper and the drafted record for erdos-753, on a detached
+worktree of the graph's main, with the source record drafted for it (`licence: null`, the permission's
+CC-BY-4.0 is what the page prints) (chromium, device widths 1440 and 390; every <details> shut, then every one
+open). No text, rendering or screenshot of the paper is in this repository.
+                                 1440 shut  1440 open   390 shut   390 open
+  scrollWidth / innerWidth       1440/1440  1440/1440    390/390    390/390
+  Lean lines past their box           0          0          0          0   (25 Lean blocks when open)
+  formulas past their box             0          0          0          0   (812 set)
+  formulas scrolling in own box       0          0          5          5
+  boxes cutting a line vertically     -          0          -          0
+  KaTeX errors                        0          0          0          0
+  the paper starts at (px)         1151       1626       2265       2959
+  console errors                      0          0          0          0
+The round 5 mockup's paper started about 2,100 px down at 1440.
+Counts on that record: 5 of 6 numbered results as the paper has them, 1 weaker than the paper; 32 labelled
+groups: 17 as the paper has it, 1 where the Lean says more, 4 proved another way, 1 weaker, 4 in part,
+5 not in the Lean. All from `paper_view.tally`.
+Also rendered and measured the same way: the same record with `source: null` (a labelled empty slot, groups
+below; 399 formulas set) and with a hand-made import, an unplaced group and a folded passage (801 set). Both:
+no sideways scroll, no Lean or formula past its box, 0 KaTeX errors; at 390 the import page has the same 5
+formulas scrolling in their own box.
+
+Not tested: a screen reader, print, any browser but Chromium, the dark scheme by eye.

@@ -132,8 +132,8 @@ def test_a_grouping_opens_an_append_pr_with_its_hashed_file(
     assert out["hash"] == digest and out["path"] == path
     assert out["pr_url"].endswith("/pull/1") and out["pr_number"] == 1
     doc = yaml.safe_load(content)
-    assert schemas.violations(doc, "grouping/v1") == []
-    assert (doc["schema"], doc["target"]) == ("grouping/v1", TARGET)
+    assert schemas.violations(doc, "grouping/v2") == []
+    assert (doc["schema"], doc["target"]) == ("grouping/v2", TARGET)
     assert doc["author"] == "bob" and doc["date"] == "2026-09-09"
     sent = grouping_doc()
     assert {k: doc[k] for k in doc if k not in SERVICE_FIELDS} == {
@@ -144,7 +144,7 @@ def test_a_grouping_opens_an_append_pr_with_its_hashed_file(
 
 def test_the_author_is_the_tokens_and_no_field_can_say_otherwise(h: Harness) -> None:
     token = h.token_for("code_bob", "bob")
-    for field, value in (("author", "alice"), ("date", "2020-01-01"), ("schema", "grouping/v1")):
+    for field, value in (("author", "alice"), ("date", "2020-01-01"), ("schema", "grouping/v2")):
         r = post(h, token, request_of() | {field: value})
         assert r.status_code == 400, (field, r.text)
     nothing_opened(h)
@@ -204,12 +204,13 @@ REFUSED: list[tuple[str, dict[str, Any]]] = [
     ("grouping-member-twice", edited(BASE, [{"node": NODE}], "groups", 1, "members")),
     ("grouping-parent-unknown", edited(BASE, "nope", "groups", 2, "parent")),
     ("grouping-parent-cycle", edited(BASE, "counting", "groups", 0, "parent")),
-    ("grouping-group-empty", edited(BASE, True, "groups", 1, "formalized")),
+    ("grouping-group-empty", edited(BASE, "part", "groups", 1, "coverage")),
     ("grouping-reference-unknown", edited(BASE, "other", "groups", 0, "anchor", "document")),
     ("grouping-source-unknown", edited(BASE, "e" * 64, "documents", 0, "source")),
     ("grouping-anchor-unresolved", edited(BASE, "no-such-label", "groups", 0, "anchor", "label")),
     ("grouping-quote-unresolved", edited(BASE, "not in the paper", "groups", 0, "anchor", "quote")),
     ("grouping-quote-forbidden", CITED_ONLY),
+    ("grouping-leads-uncompared", edited(BASE, BASE["comparisons"][:1], "comparisons")),
     ("grouping-supersedes-unknown", edited(BASE, "f" * 64, "supersedes")),
     ("grouping-too-large", HUGE),
 ]

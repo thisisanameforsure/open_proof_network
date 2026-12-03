@@ -27,6 +27,7 @@ from grouping_support import (
     STRANGER,
     edited,
     grouping_doc,
+    leads_comparison,
     make_keys,
     prepared,
     source_record,
@@ -98,7 +99,7 @@ def test_a_well_formed_grouping_passes_and_builds_nothing(root: Path) -> None:
 
 
 def test_a_grouping_over_nodes_alone_needs_no_import_and_no_document(root: Path) -> None:
-    doc = grouping_doc(documents=[], differences=[])
+    doc = grouping_doc(documents=[], comparisons=[leads_comparison("upper-bound")])
     doc["groups"] = [
         {**doc["groups"][0], "members": [{"node": NODE}], "anchor": None},
         {**doc["groups"][2], "members": [{"node": OTHER_NODE}]},
@@ -149,8 +150,11 @@ def test_a_grouping_over_the_size_limit_is_refused(root: Path) -> None:
     [
         ({"node": "no-such-node"}, "a node the target does not have"),
         ({"import": IMPORT, "declaration": "Erdos753.no_such_theorem"}, "not in the index"),
-        ({"import": IMPORT, "modules": "ErdosProblems.Nowhere"}, "a prefix matching no module"),
-        ({"import": IMPORT, "modules": "ErdosProblems.Erdos75"}, "a prefix of a name, not a path"),
+        ({"import": IMPORT, "modules": ["ErdosProblems.Nowhere"]}, "a prefix matching no module"),
+        (
+            {"import": IMPORT, "modules": ["ErdosProblems.Erdos75"]},
+            "a prefix of a name, not a path",
+        ),
         ({"import": "no-such-import", "declaration": "Erdos753.alon_prop_2_1"}, "no such import"),
     ],
 )
@@ -163,7 +167,7 @@ def test_a_member_that_does_not_resolve_is_refused(
 
 
 def test_a_difference_names_a_member_that_resolves(root: Path) -> None:
-    doc = edited(grouping_doc(), {"node": "no-such-node"}, "differences", 0, "member")
+    doc = edited(grouping_doc(), {"node": "no-such-node"}, "comparisons", 0, "member")
     assert refused(root, doc) == ["grouping-member-unknown"]
 
 
@@ -195,8 +199,8 @@ def test_a_member_in_two_unrelated_groups_is_refused(root: Path) -> None:
 def test_a_member_in_a_group_and_its_ancestor_is_accepted(root: Path) -> None:
     doc = grouping_doc()
     # the parent holds the whole module tree, its child a part of it, a grandchild one theorem
-    doc["groups"][0]["members"] = [{"import": IMPORT, "modules": "ErdosProblems.Erdos753"}]
-    doc["differences"] = []
+    doc["groups"][0]["members"] = [{"import": IMPORT, "modules": ["ErdosProblems.Erdos753"]}]
+    doc["comparisons"] = [leads_comparison("upper-bound")]
     doc["groups"].append(
         {
             **doc["groups"][2],
@@ -219,7 +223,7 @@ def test_a_parent_is_a_group_of_the_record_and_never_a_cycle(root: Path) -> None
 
 
 def test_a_group_with_no_members_says_the_lean_does_not_prove_it(root: Path) -> None:
-    assert refused(root, edited(grouping_doc(), True, "groups", 1, "formalized")) == [
+    assert refused(root, edited(grouping_doc(), "part", "groups", 1, "coverage")) == [
         "grouping-group-empty"
     ]
 
@@ -227,7 +231,7 @@ def test_a_group_with_no_members_says_the_lean_does_not_prove_it(root: Path) -> 
 def test_an_anchor_or_difference_names_what_the_record_lists(root: Path) -> None:
     anchor = edited(grouping_doc(), "eberhard", "groups", 0, "anchor", "document")
     assert refused(root, anchor) == ["grouping-reference-unknown"]
-    difference = edited(grouping_doc(), "no-such-group", "differences", 0, "group")
+    difference = edited(grouping_doc(), "no-such-group", "comparisons", 0, "group")
     assert refused(root, difference) == ["grouping-reference-unknown"]
 
 
