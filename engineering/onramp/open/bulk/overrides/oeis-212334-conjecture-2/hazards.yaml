@@ -1,0 +1,15 @@
+- checker: div-zero
+  location: OeisA212334.a (p ^ (r - 1)) % p ^ (3 * r + 3)
+  justification: 'the modulus is p^(3r+3) with p prime (hp), so p ≥ 2 and the modulus is never 0.'
+- checker: div-zero
+  location: OeisA212334.a (p ^ r) % p ^ (3 * r + 3)
+  justification: 'the modulus is p^(3r+3) with p prime (hp), so p ≥ 2 and the modulus is never 0.'
+- checker: nat-sub
+  location: r - 1
+  justification: 'r - 1 cannot truncate: hr2 gives r ≥ 2, so r - 1 ≥ 1, matching a(p^{r-1}) in the source.'
+- checker: off-by-one-range
+  location: 2 ≤ r
+  justification: 'verbatim from the docstring: ''Conjecture: for r ≥ 2, and all primes p ≥ 5, a(p^r) ≡ a(p^{r-1}) (mod p^{3r+3})''.'
+- checker: off-by-one-range
+  location: 5 ≤ p
+  justification: 'verbatim from the docstring: ''for r ≥ 2, and all primes p ≥ 5'' (inclusive).'

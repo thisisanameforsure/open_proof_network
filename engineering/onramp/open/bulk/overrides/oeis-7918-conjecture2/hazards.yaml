@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: 1 / ↑n
+  justification: 'The divisor is ↑n and the hypothesis 1 < n gives n ≥ 2, so 1/n is the genuine real reciprocal in n^{n^{1/n}}.'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is verbatim from the source docstring: ''If n > 1, then a(n) < n^{n^{1/n}}. - Thomas Ordowski'' (strict, as written).'

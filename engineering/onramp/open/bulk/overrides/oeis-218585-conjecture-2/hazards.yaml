@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - x
+  justification: 'n - x cannot truncate: the conjunct 3 * x < n gives x < n, so n - x ≥ 1 is the true value in nx + (n − x)^2.'
+- checker: off-by-one-range
+  location: 12 < n
+  justification: '12 < n is exclusive as the source says: ''The number of primes of the form nx + (n − x)^2 with 0 < x < n/3 is positive for n > 12.'''

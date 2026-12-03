@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 4 < n
+  justification: '4 < n is exclusive as the source says: ''Zhi-Wei Sun conjectured that a(n) is positive for each n > 4'' (a(4) = 0, per the registry''s a_4).'

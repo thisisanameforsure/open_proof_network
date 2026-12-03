@@ -1,3 +1,6 @@
 - checker: div-zero
-  location: "(!n) % n"
-  justification: "(!n) % n has a positive modulus because the statement assumes 2 < n, so n ≠ 0; this is the registry's own hypothesis (the conjecture !n ≢ 0 mod n is stated for n > 2, since !2 = 0! + 1! = 2 ≡ 0 mod 2, and the registry's prime-reduction lemma in the same file uses the same 2 < n), so the modulus is the ordinary one."
+  location: (!n) % n
+  justification: (!n) % n has a positive modulus because the statement assumes 2 < n, so n ≠ 0; this is the registry's own hypothesis (the conjecture !n ≢ 0 mod n is stated for n > 2, since !2 = 0! + 1! = 2 ≡ 0 mod 2, and the registry's prime-reduction lemma in the same file uses the same 2 < n), so the modulus is the ordinary one.
+- checker: off-by-one-range
+  location: 2 < n
+  justification: '''2 < n'' is required, not a choice: !1 = 1 and !2 = 2 are divisible by 1 and 2, so the conjecture is only meaningful for n > 2, which is also the range of the file''s own prime_reduction (''Kurepa''''s conjecture for all integers greater than 2'').'

@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: '2 * n + 1 - x'
+  justification: '2 * n + 1 - x cannot truncate: the statement requires x ≤ n, so y = 2n+1-x ≥ n+1 > x, which is the source''s y in ''2n + 1 = x + y with 0 < x < y''.'
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: '''1 ≤ n'' is the source''s ''positive for all n ≥ 1'' (inclusive).'
+- checker: off-by-one-range
+  location: 1 ≤ x
+  justification: '''1 ≤ x'' is the source''s ''0 < x'' (equivalent on ℕ); with x ≤ n it encodes 0 < x < y for x + y = 2n + 1.'

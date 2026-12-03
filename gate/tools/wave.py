@@ -172,7 +172,10 @@ MATHLIB_NAMESPACES: frozenset[str] = frozenset(
 )  # fmt: skip
 _DEFINITION_RE = re.compile(
     r"^\s*(?:@\[[^\]]*\]\s*)?(?:noncomputable\s+|protected\s+|private\s+|public\s+)*"
-    r"(?:def|abbrev|structure|class|inductive)\s+(?P<name>[A-Za-z_][A-Za-z0-9_.']*)"
+    # A dot in a name is followed by more name: `chromaticCardinal.{u}` declares `chromaticCardinal`
+    # (F14-T45); a name may be spelled in Unicode, `𝔽₂`, `ω`, as `_TOKEN_RE` reads one (F14-T46).
+    r"(?:def|abbrev|structure|class|inductive)\s+"
+    r"(?P<name>[^\W\d][\w']*(?:\.[^\W\d][\w']*)*)"
 )
 #: A namespace name may carry guillemets (`Arxiv.«1601.03081»`, the registry's arXiv papers).
 _NAMESPACE_RE = re.compile(r"^\s*(?P<kind>namespace|section|end)\b\s*(?P<name>[A-Za-z0-9_.'«»]*)")
@@ -184,14 +187,62 @@ _THEOREM_RE = re.compile(
 
 _LIBRARY_NOTATION_RE = re.compile(
     r"^\s*(?:scoped(?:\[[^\]]*\])?\s+|local\s+)?(?:notation3?|infixl?|infixr|prefix|postfix)"
-    r'(?::\d+)?\s*(?:\(.*?\)\s*)?"([^"]+)"'
+    r'(?::\d+)?\s*(?:\(.*?\)\s*)?(?:[^\W\d][\w\']*(?::\d+)?\s+)*"([^"]+)"'
 )
+# A pattern may open with a variable before its first literal: Analysis/Asymptotics/Basic.lean's
+# `notation g " ≪ " f => …` is the registry's Vinogradov notation (F14-T49).
 
 
 @functools.lru_cache(maxsize=4)
+def strip_comments(text: str) -> str:
+    """Lean source with every comment blanked (`--` to the line's end, `/- … -/` nested, doc
+    comments included), newlines kept so lines stay lines, string literals untouched (F14-T41).
+    A scanner that reads prose as code finds declarations and uses that are not there:
+    RationalClasses' docstring line "class of `g` to …" declared `of`, and "the number of points
+    of `P`" in a local docstring used it, so 331 drafts ported three unrelated modules."""
+    out: list[str] = []
+    i, depth, n = 0, 0, len(text)
+    while i < n:
+        two = text[i : i + 2]
+        if depth:
+            if two == "/-":
+                depth, i = depth + 1, i + 2
+                out.append("  ")
+            elif two == "-/":
+                depth, i = depth - 1, i + 2
+                out.append("  ")
+            else:
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+        elif two == "/-":
+            depth, i = 1, i + 2
+            out.append("  ")
+        elif two == "--":
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            out.append(" " * (end - i))
+            i = end
+        elif text[i] == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i : j + 1])
+            i = j + 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
 def _scan_library(
     fc: Path,
-) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, set[str]], dict[str, set[str]]]:
+) -> tuple[
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[tuple[str, str], set[str]],
+]:
     """Every definition the registry's helper library declares, by short name: the namespaces it
     lives in, and the library modules that declare it (F14-T19, for the port); and every notation
     literal the library declares, by the modules declaring it (a notation is not a name the token
@@ -200,10 +251,11 @@ def _scan_library(
     modules: dict[str, set[str]] = {}
     notations: dict[str, set[str]] = {}
     lemmas: dict[str, set[str]] = {}  # a definition's body may cite the library's lemmas (T25)
+    scopes: dict[tuple[str, str], set[str]] = {}  # (literal, module) → its scopes, "" for none
     for path in sorted((fc / HELPER_LIBRARY).rglob("*.lean")):
         module = ".".join(path.relative_to(fc).with_suffix("").parts)
         stack: list[tuple[str, str]] = []
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in strip_comments(path.read_text(encoding="utf-8")).splitlines():
             scope = _NAMESPACE_RE.match(line)
             if scope is not None:
                 kind, name = scope.group("kind"), scope.group("name")
@@ -215,8 +267,20 @@ def _scan_library(
             n = _LIBRARY_NOTATION_RE.match(line)
             if n is not None:
                 literal = n.group(1).strip()
-                if literal and literal not in names:
+                # A `local notation` reaches no other file, so it is no statement's vocabulary:
+                # ProjectiveSpace's local integers-bracket notation captured Mathlib's polynomial
+                # ring over the integers (F14-T48).
+                if literal and literal not in names and not line.lstrip().startswith("local"):
                     notations.setdefault(literal, set()).add(module)
+                    # A scoped notation reaches only a file that opens its scope (F14-T53):
+                    # `scoped[NS]` names it, a bare `scoped` takes the enclosing namespace.
+                    scoped = re.match(r"\s*scoped(?:\[(?P<ns>[^\]]*)\])?\s", line)
+                    in_scope = ""
+                    if scoped is not None:
+                        in_scope = scoped.group("ns") or ".".join(
+                            n for k, n in stack if k == "namespace" and n
+                        )
+                    scopes.setdefault((literal, module), set()).add(in_scope)
                 continue
             t = _THEOREM_RE.match(line)
             if t is not None:
@@ -230,7 +294,19 @@ def _scan_library(
             parts = [n for k, n in stack if k == "namespace" and n] + m.group("name").split(".")
             names.setdefault(parts[-1], set()).add(".".join(parts[:-1]))
             modules.setdefault(parts[-1], set()).add(module)
-    return names, modules, notations, lemmas
+    return names, modules, notations, lemmas, scopes
+
+
+#: A library or file instance (`local instance` reaches no other file).
+_INSTANCE_RE = re.compile(
+    r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:noncomputable|private|protected|scoped)\s+)*instance\b"
+)
+
+
+def declares_instance(text: str) -> bool:
+    """Whether a problem file declares an instance of its own outside its theorems: its port is
+    then the statement's, used or not by name (F14-T55, banach-mazur's sphere action)."""
+    return any(_INSTANCE_RE.match(line) for line in strip_comments(text).splitlines())
 
 
 def helper_names(fc: Path) -> dict[str, set[str]]:
@@ -244,9 +320,19 @@ def helper_modules(fc: Path) -> dict[str, set[str]]:
     return _scan_library(fc)[1]
 
 
-def helper_notations(fc: Path) -> dict[str, set[str]]:
-    """The library modules declaring each notation literal (F14-T19)."""
-    return _scan_library(fc)[2]
+def helper_notations(fc: Path, opened: set[str] | None = None) -> dict[str, set[str]]:
+    """The library modules declaring each notation literal (F14-T19). Given the namespaces a file
+    opens, or sits in, a scoped notation counts only where its scope is one of them (F14-T53)."""
+    scan = _scan_library(fc)
+    notations, scopes = scan[2], scan[4]
+    if opened is None:
+        return notations
+    out: dict[str, set[str]] = {}
+    for literal, modules in notations.items():
+        reach = {m for m in modules if scopes[(literal, m)] & ({""} | opened)}
+        if reach:
+            out[literal] = reach
+    return out
 
 
 def helper_lemmas(fc: Path) -> dict[str, set[str]]:
@@ -256,13 +342,22 @@ def helper_lemmas(fc: Path) -> dict[str, set[str]]:
 
 
 def notations_used(text: str, notations: dict[str, set[str]]) -> list[str]:
-    """The library notation literals that occur in ``text``."""
-    return sorted(lit for lit in notations if lit in text)
+    """The library notation literals that occur in ``text``. A literal spelled as an identifier
+    (`notation "e" => additiveChar`) occurs only where it stands as a token of its own: as a
+    substring, every `e` in `Prime` or `le` ported the module (F14-T41)."""
+
+    def occurs(lit: str) -> bool:
+        if _TOKEN_RE.fullmatch(lit):
+            return re.search(rf"(?<![\w.']){re.escape(lit)}(?![\w'])", text) is not None
+        return lit in text
+
+    return sorted(lit for lit in notations if occurs(lit))
 
 
 # --- F14-T19: the mechanical port of a registry file into defs/ --------------------------------
 
-_IMPORT_RE = re.compile(r"^(?:public\s+)?import\s+(?P<module>[A-Za-z0-9_.']+)\s*$")
+#: A module name's segments may be guillemet-quoted (`FormalConjectures.OEIS.«3625»`, F14-T43).
+_IMPORT_RE = re.compile(r"^(?:public\s+)?import\s+(?P<module>(?:[A-Za-z0-9_.']|«[^»\n]*»)+)\s*$")
 #: The exposed public section becomes a plain (or `noncomputable`) section: its `end`, if any,
 #: still closes it, and a `noncomputable` on it still covers every definition under it.
 _PUBLIC_SECTION_RE = re.compile(
@@ -326,6 +421,61 @@ def _is_conjecture(prefix: list[str], block: list[str]) -> bool:
     )
 
 
+_HELD = "\x00held {}\x00"
+_HELD_RE = re.compile("\x00held (\\d+)\x00")
+_DECLARED_NAME_RE = re.compile(
+    r"^(?P<head>(?:\S+\s+)*?(?:def|abbrev|theorem|lemma|structure|class|inductive|instance|opaque"
+    r"|namespace|section|end)\s+)[^\s({\[:]+",  # `namespace erdos_70.variants` cites nothing
+    re.M,
+)
+_THEOREM_NAME_RE = re.compile(r"^(?:\S+\s+)*?(?:theorem|lemma)\s+(?P<name>[^\s({\[:]+)", re.M)
+
+
+def _restore_cited(out: list[str], held: list[list[str]]) -> list[str]:
+    """Put back each dropped theorem the kept code cites (F14-T47): the registry's definitions may
+    rest on a proved lemma of their own file (`fractScalarInv_memLp2`, `primeCandidates_nonempty`),
+    which carries a `category` attribute like the conjectures do. A theorem is cited when the kept
+    code, comments and declared or scope names blanked, writes its name as a token; this repeats
+    until nothing more is cited, since a restored lemma may cite another. A cited one resting on
+    `sorry` cannot be ported and refuses the file by name."""
+    names: dict[int, str] = {}
+    for k, block in enumerate(held):
+        m = _THEOREM_NAME_RE.search("\n".join(block))
+        if m is not None:
+            names[k] = m.group("name")
+
+    def render(keep: set[int]) -> list[str]:
+        lines: list[str] = []
+        for entry in out:
+            m = _HELD_RE.fullmatch(entry)
+            if m is None:
+                lines.append(entry)
+            elif int(m.group(1)) in keep:
+                lines.extend(held[int(m.group(1))])
+        return lines
+
+    kept: set[int] = set()
+    while True:
+        # A name being declared is not a citation: `def erdos_7027.answer` names the conjecture's
+        # namespace, not the conjecture.
+        text = _DECLARED_NAME_RE.sub(r"\g<head>", strip_comments("\n".join(render(kept))))
+        cited = {
+            k
+            for k, name in names.items()
+            if k not in kept
+            # As declared, perhaps qualified: `erdos_367.parts.i` is not cited by a variable `i`.
+            and re.search(rf"(?<![\w']){re.escape(name)}(?![\w'])", text)
+        }
+        if not cited:
+            break
+        kept |= cited
+    for k in sorted(kept):
+        if re.search(r"\bsorry\b", strip_comments("\n".join(held[k]))):
+            msg = f"its definitions cite `{names[k]}`, which the registry leaves unproved (`sorry`)"
+            raise PortError(msg)
+    return render(kept)
+
+
 def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
     text: str, *, keep_theorems: bool = False
 ) -> tuple[str, list[str]]:
@@ -341,6 +491,7 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
         text = text[len(header) :]
     imports: list[str] = []
     out: list[str] = []
+    held: list[list[str]] = []  # dropped theorems, back in place if the kept code cites one (T47)
     pending: list[str] = []  # docstring, attribute, `open ... in` and blank lines awaiting a decl
     raw_pending: list[str] = []  # the same lines as the registry wrote them (`@[category …]`)
     lines = text.splitlines()
@@ -398,6 +549,15 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
             if _PROOF_DECL_RE.match(inline) and not keep_theorems:
                 end = block_end(j)
                 if _is_conjecture([*raw_pending, *lines[i:j]], lines[j:end]):
+                    held.append(
+                        [
+                            *pending,
+                            *(_strip_module_syntax(ln) for ln in lines[i:j]),
+                            tail,
+                            *(_strip_module_syntax(ln) for ln in lines[j + 1 : end]),
+                        ]
+                    )
+                    out.append(_HELD.format(len(held) - 1))
                     pending.clear()
                     raw_pending.clear()
                     i = end
@@ -426,6 +586,8 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
             # lemma of its own that a definition cites (`exists_p`, erdos-1055) stays (T25).
             end = block_end(i)
             if _is_conjecture(raw_pending, lines[i:end]):
+                held.append([*pending, *(_strip_module_syntax(ln) for ln in lines[i:end])])
+                out.append(_HELD.format(len(held) - 1))
                 pending.clear()
                 raw_pending.clear()
                 i = end
@@ -459,14 +621,20 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
         out.extend(pending)
         pending.clear()
         raw_pending.clear()
-        # A `local notation` is the file's; in its own module it would reach nothing, so the port
-        # makes it plain (the statement and its proofs import the module).
-        out.append(
-            re.sub(r"^local\s+(notation|infix|prefix|postfix)", r"\1", _strip_module_syntax(line))
-        )
+        # A problem file's `local notation` is the file's; in its own module it would reach
+        # nothing, so the port makes it plain (the statement and its proofs import the module). A
+        # library module's stays local: made plain it reaches every importer (F14-T48).
+        line = _strip_module_syntax(line)
+        if not keep_theorems:
+            # A `local macro` (green-55's `𝔽ₚⁿ`) and its `syntax`/`macro_rules` likewise (T51).
+            line = re.sub(
+                r"^local\s+(notation|infix|prefix|postfix|macro|syntax|elab)", r"\1", line
+            )
+        out.append(line)
         i += 1
     out.extend(p for p in pending if not p.strip())  # trailing blanks only: a docstring with no
     # declaration left to document is dropped
+    out = _restore_cited(out, held)
     body = "\n".join(out).strip("\n") + "\n"
     body = re.sub(r"\n{3,}", "\n\n", body)
     return body, imports
@@ -492,12 +660,85 @@ def _port_imports(
         if module.startswith(HELPER_LIBRARY + "."):
             stems.append(port_library_module(fc, module, out_defs, catalog))
             continue
+        if module.startswith("FormalConjectures."):
+            stems.append(port_problem_module(fc, module, out_defs, catalog))
+            continue
         if layout.module_origin(module)[0] == "library":
             kept.append(module)
             continue
         msg = f"imports {module}, which the port cannot supply"
         raise PortError(msg)
     return stems, kept
+
+
+def _problem_parts(module: str) -> list[str]:
+    """`FormalConjectures.Arxiv.«1609.08688».Tuples` → `["Arxiv", "1609.08688", "Tuples"]`."""
+    return [p.strip("«»") for p in re.findall(r"«[^»]*»|[^.]+", module)][1:]
+
+
+def problem_stem(module: str) -> str:
+    """`FormalConjectures.OEIS.«3625»` becomes `ProblemOEIS3625` (F14-T40): a `Defs.*` name no
+    library stem can take, with the guillemets and the dots inside them gone."""
+    return "Problem" + "".join(re.sub(r"[^\w]", "", p) for p in _problem_parts(module))
+
+
+def problem_path(fc: Path, module: str) -> Path:
+    *dirs, name = _problem_parts(module)
+    return fc.joinpath("FormalConjectures", *dirs, f"{name}.lean")
+
+
+def port_problem_module(
+    fc: Path, module: str, out_defs: dict[str, str], catalog: dict[str, Any]
+) -> str:
+    """Port a problem file another file imports (F14-T40): its definitions as the file's own are
+    ported, without the conjectures it states; a definition resting on `sorry` is refused, as it
+    is for the file's own (an answer the registry leaves open). Returns its stem."""
+    stem = problem_stem(module)
+    if stem in out_defs:
+        return stem
+    path = problem_path(fc, module)
+    if not path.is_file():
+        msg = f"imports {module}, which is not in the checkout"
+        raise PortError(msg)
+    out_defs[stem] = ""
+    text, _stems = _port_file(
+        str(path.relative_to(fc)),
+        path.read_text(encoding="utf-8"),
+        fc,
+        out_defs,
+        catalog,
+        f"the definitions of the problem file `{module}`, without the conjectures it states",
+        keep_theorems=False,
+    )
+    if re.search(r"\bsorry\b", text):
+        msg = f"imports {module}, whose definitions rest on `sorry`"
+        raise PortError(msg)
+    # The registry's problem files reach the helper library through the util hub, which the port
+    # collapses into Mathlib: the library names and notations the definitions use are ported and
+    # imported here, as they are for the file being drafted (F14-T50: 90.lean's `Finset ℝ²`).
+    source = path.read_text(encoding="utf-8")
+    stems = [
+        port_library_module(fc, m, out_defs, catalog)
+        for m in library_modules_used(fc, text, source)
+    ]
+    missing = [s for s in dict.fromkeys(stems) if f"import Defs.{s}\n" not in text and s != stem]
+    if missing:
+        head, sep, tail = text.partition("\n/-! Ported mechanically")
+        text = head + "".join(f"import Defs.{s}\n" for s in missing) + sep + tail
+    out_defs[stem] = text
+    return stem
+
+
+def library_modules_used(fc: Path, body: str, source: str) -> list[str]:
+    """The helper-library modules a ported body uses, by its names (read as a body of definitions,
+    under the namespaces ``source`` opens) and by the library notations it writes."""
+    modules = helper_modules(fc)
+    opened = opened_namespaces(source)
+    names = helpers_used_in_body(body, helper_names(fc), opened, helper_lemmas(fc))
+    notations = helper_notations(fc, opened | file_namespaces(source))
+    wanted = [m for name in names for m in sorted(modules.get(name, ()))]
+    wanted += [m for lit in notations_used(body, notations) for m in sorted(notations[lit])]
+    return list(dict.fromkeys(wanted))
 
 
 def library_stem(module: str) -> str:
@@ -591,7 +832,27 @@ LOCAL_STEM = "Local"
 
 
 _VARIABLE_RE = re.compile(r"^variable\s+(?P<groups>.+?)\s*$")
-_GROUP_SPLIT_RE = re.compile(r"[({\[⦃][^(){}\[\]⦃⦄]*[)}\]⦄]")
+_OPENERS = {"(": ")", "{": "}", "[": "]", "⦃": "⦄"}
+
+
+def binder_groups(text: str) -> list[str]:
+    """The top-level bracket groups of a binder run, each whole: `{A : Finset (Finset n)}` is one
+    group and `(Fin n)` inside `(I : Ideal (MvPolynomial (Fin n) k))` is none (F14-T54; a pattern
+    that matched only bracket-free groups split the first and read the second as binding `n`)."""
+    groups: list[str] = []
+    depth, start, stack = 0, 0, []
+    for i, ch in enumerate(text):
+        if ch in _OPENERS:
+            if depth == 0:
+                start = i
+            stack.append(_OPENERS[ch])
+            depth += 1
+        elif stack and ch == stack[-1]:
+            stack.pop()
+            depth -= 1
+            if depth == 0:
+                groups.append(text[start : i + 1])
+    return groups
 
 
 def _theorem_line(text: str, decl: str) -> int:
@@ -620,7 +881,7 @@ def section_variables(text: str, decl: str) -> list[str]:
             continue
         m = _VARIABLE_RE.match(line)
         if m is not None:
-            stack[-1].extend(g.strip() for g in _GROUP_SPLIT_RE.findall(m.group("groups")))
+            stack[-1].extend(g.strip() for g in binder_groups(m.group("groups")))
     return [g for frame in stack for g in frame]
 
 
@@ -635,12 +896,35 @@ def used_variables(
     (F14-T36: burning-number's `{V : Type}` beside `variable {V : Type*}`, erdos-1088's `fun d`
     beside `variable {d : Nat}`, each drafted with both and refused at step 7)."""
     tokens = set(_TOKEN_RE.findall(statement_text)) - set(own)
+    # A chosen variable's type may name an earlier one the statement never writes:
+    # `(A : Finset (Finset (Fin m)))` needs `(m : Nat)` (F14-T54).
+    while True:
+        more = {
+            n
+            for group in groups
+            if not group.startswith("[")
+            and any(b in tokens for b in group[1:-1].split(":", 1)[0].split())
+            for n in _TOKEN_RE.findall(group[1:-1].split(":", 1)[-1])
+        } - set(own)
+        if more <= tokens:
+            break
+        tokens |= more
     chosen: list[str] = []
     names: set[str] = set()
+    # An instance group comes only when every section variable it names is chosen: `[Module R M]`
+    # beside a chosen `R` and an unchosen `M` would name what the draft does not bind (F14-T54).
+    section_names = {
+        n
+        for group in groups
+        if not group.startswith("[")
+        for n in group[1:-1].split(":", 1)[0].split()
+        if _TOKEN_RE.fullmatch(n)
+    }
     for group in groups:
         inner = group[1:-1]
         if group.startswith("["):
-            if any(n in names for n in _TOKEN_RE.findall(inner)):
+            over = set(_TOKEN_RE.findall(inner)) & section_names
+            if over and over <= names:
                 chosen.append(group)
             continue
         head = inner.split(":", 1)[0]
@@ -735,6 +1019,33 @@ def registry_namespaces(fc: Path) -> frozenset[str]:
     return frozenset(out)
 
 
+_PROBLEM_IMPORT_RE = re.compile(
+    r"^(?:public\s+)?(?:meta\s+)?import\s+FormalConjectures\.(\S+)", re.M
+)
+
+
+def problem_imports_used(text: str, whole: str, fc: Path) -> list[str]:
+    """The problem files a file imports whose names the statement reaches (F14-T38, T40): the file
+    opens a namespace one of them declares, or the statement writes a name qualified by one
+    (`OeisA3625.A`). A file sees another problem file only through an import, so a namespace
+    Mathlib owns and some unimported problem file extends (`open Nat`) is never one of these. An
+    import the checkout does not hold is returned as used, and its port refuses the row."""
+    opened = opened_namespaces(text)
+    out: list[str] = []
+    for module in _PROBLEM_IMPORT_RE.findall(text):
+        full = f"FormalConjectures.{module}"
+        path = problem_path(fc, full)
+        if not path.is_file():
+            out.append(full)
+            continue
+        theirs = set(declared_namespaces(path.read_text(encoding="utf-8")))
+        if theirs & opened or any(
+            re.search(rf"(?<![\w.']){re.escape(ns)}\.[^\W\d]", whole) for ns in theirs
+        ):
+            out.append(full)
+    return out
+
+
 def drop_namespaces(line: str, names: set[str]) -> str:
     """An `open` line without the namespaces in `names`, or "" when none is left. A line with a
     selection or a renaming (`open Nat (factorial)`, `hiding`, `renaming`) is kept whole."""
@@ -744,6 +1055,16 @@ def drop_namespaces(line: str, names: set[str]) -> str:
     head = words[:2] if len(words) > 1 and words[1] == "scoped" else words[:1]
     kept = [w for w in words[len(head) :] if w not in names]
     return " ".join([*head, *kept]) if kept else ""
+
+
+def file_namespaces(text: str) -> set[str]:
+    """The namespaces a file declares (`namespace Erdos90`): a scoped notation of one of them is
+    in force inside it (F14-T53)."""
+    return {
+        m.group("name")
+        for m in map(_NAMESPACE_RE.match, text.splitlines())
+        if m is not None and m.group("kind") == "namespace" and m.group("name")
+    }
 
 
 def opened_namespaces(text: str) -> set[str]:
@@ -768,10 +1089,12 @@ def helpers_used_in_body(
     bare `S` is a use; in a body of definitions `S` and `of` are everyone's own names, and the
     pilot's erdos-509 ported four unrelated modules on them."""
     used: set[str] = set()
+    body = strip_comments(body)  # F14-T41: prose is not a use
     for name, spaces in [*index.items(), *(lemmas or {}).items()]:
         if not re.search(rf"(?<![\w']){re.escape(name)}(?![\w'])", body):
             continue
-        dotted_on_a_value = re.search(rf"[\w')\]]\.{re.escape(name)}(?![\w'])", body)
+        # The receiver may be a set-builder or a constructor: `{n | A n}.IsPrimitive n` (F14-T44).
+        dotted_on_a_value = re.search(rf"[\w')\]}}⟩]\.{re.escape(name)}(?![\w'])", body)
         if any(
             s == ""
             or s in opened
@@ -1036,11 +1359,12 @@ def leading_hypotheses(prop: str) -> bool:
 
 
 _NOTATION_RE = re.compile(
-    r"^\s*(?:local\s+|scoped(?:\[\w+\])?\s+)?(?:notation3?|infixl?|infixr|prefix|postfix)"
-    r'(?::\d+)?\s*(?:\(.*?\)\s*)?"([^"]+)"',
+    r"^\s*(?:local\s+|scoped(?:\[\w+\])?\s+)?(?:notation3?|infixl?|infixr|prefix|postfix|macro)"
+    r'(?::\d+)?\s*(?:\(.*?\)\s*)?(?:[^\W\d][\w\']*(?::\d+)?\s+)*"([^"]+)"',
     re.M,
 )
-_GROUP_RE = re.compile(r"\(([^()]*)\)")
+# A file's `local macro "𝔽ₚⁿ" : term => …` is its notation too, and a pattern may open with a
+# variable (`notation f " ≪ " g`), as the library's do (F14-T49, T51).
 
 
 def leading_binders(prop: str) -> tuple[str, int] | None:  # noqa: PLR0911 — one exit per shape
@@ -1061,9 +1385,16 @@ def leading_binders(prop: str) -> tuple[str, int] | None:  # noqa: PLR0911 — o
         segment = rest[:comma].strip()
         if any(ch in segment for ch in "{⦃[") or _binder_has_condition(segment):
             return None
-        parts = _GROUP_RE.findall(segment) if segment.startswith("(") else [segment]
-        if segment.startswith("(") and _GROUP_RE.sub("", segment).strip():
-            return None  # something beside parenthesised groups
+        # Balanced groups: `(x : Option (List R))` is one (F14-T54).
+        parts = [segment]
+        if segment.startswith("("):
+            found = binder_groups(segment)
+            rest_text = segment
+            for g in found:
+                rest_text = rest_text.replace(g, " ", 1)
+            if rest_text.strip():
+                return None  # something beside parenthesised groups
+            parts = [g[1:-1] for g in found]
         for part in parts:
             head, colon, typ = part.partition(":")
             bound = head.split()
@@ -1299,7 +1630,7 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
     # The section's `variable`s the statement uses come first among its binders (F14-T23).
     own = bound_names(prop) | {
         n
-        for group in _GROUP_SPLIT_RE.findall(binders)
+        for group in binder_groups(binders)
         if not group.startswith("[")
         for n in group[1:-1].split(":", 1)[0].split()
         if _TOKEN_RE.fullmatch(n)
@@ -1316,17 +1647,6 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
         # erdos-1135 (run 2): `type_of% CollatzConjecture.collatz_conjecture` is another statement.
         draft.reasons.append(
             "the statement is another statement's type (`type_of%`): curate by hand"
-        )
-    here = set(declared_namespaces(text))
-    foreign = sorted(
-        ns for ns in opened_namespaces(text) if ns in registry_namespaces(fc) and ns not in here
-    )
-    if foreign:
-        # green-77 (run 2): `open Erdos507` names a namespace another registry file declares, which
-        # the file imports; the statement's meaning reaches across files.
-        draft.reasons.append(
-            f"opens another registry file's namespace ({', '.join(foreign)}): a cross-file "
-            "statement, curate by hand"
         )
     # The witness: the driver's where it can write one (binders before the colon are leading
     # binders to step 7, F14-T19), the curator's hand file otherwise (F14-T18); without either
@@ -1347,23 +1667,36 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
     notations = sorted(n for n in _NOTATION_RE.findall(text) if n in whole)
     # The file's own definitions the statement uses: the catalog's list, and the file's own
     # declarations read here (the catalog missed `IsGoormaghtighNumber` on the witness pass).
-    declared = {m.group("name").rsplit(".", 1)[-1] for m in _DEFINITION_RE.finditer(text)}
+    # Line by line: the pattern is anchored at `^` with no re.M, so a scan of the whole text saw
+    # the file's first line only and the catalog's list was all there was (F14-T38).
+    declared = {
+        m.group("name").rsplit(".", 1)[-1]
+        for m in map(_DEFINITION_RE.match, text.splitlines())
+        if m is not None
+    }
     local = sorted(
         {n for n in row.get("local_defs") or [] if n.rsplit(".", 1)[-1] in tokens}
         | {n for n in declared if n in tokens}
         | set(notations)
     )
-    locals_short = {n.rsplit(".", 1)[-1] for n in row.get("local_defs") or []}
+    # A name the file declares is the file's, whatever the library also declares: Homogenous.lean's
+    # own `HomogeneousSpace` beside the library's root one was ported twice and read as ambiguous
+    # (F14-T52); the catalog's list had missed it.
+    locals_short = {n.rsplit(".", 1)[-1] for n in row.get("local_defs") or []} | declared
     used = [n for n in helpers_used(whole, helpers) if n not in locals_short]
     ports: dict[str, str] = {}
     opens_namespaces: list[str] = []
-    lib_notations = helper_notations(fc)
+    lib_notations = helper_notations(fc, opened_namespaces(text) | file_namespaces(text))
     literals = notations_used(whole, lib_notations)
-    if (local or used or literals) and not hand.defs:  # local: names and notations
+    # F14-T40: another problem file the statement reaches is ported, never left out or refused.
+    problems = problem_imports_used(text, whole, fc)
+    # The file's own instance is the statement's whether or not it is named (F14-T55).
+    own_instance = declares_instance(port_body(text)[0]) if not local else False
+    if (local or own_instance or used or literals or problems) and not hand.defs:
         modules = helper_modules(fc)
         try:
             body = ""
-            if local:
+            if local or own_instance:
                 # The file's own definitions may use the library too: port what they use.
                 body, _imports = port_body(text)
                 in_body = helpers_used_in_body(
@@ -1376,7 +1709,9 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
             ]
             for module in dict.fromkeys(wanted):
                 port_library_module(fc, module, ports, catalog)
-            if local:
+            for module in problems:
+                port_problem_module(fc, module, ports, catalog)
+            if local or own_instance:
                 resting = sorted(
                     n
                     for n in row.get("local_defs") or []

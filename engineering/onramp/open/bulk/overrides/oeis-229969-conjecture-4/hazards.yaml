@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: 2 * x * y * z - 1
+  justification: 'cannot truncate: x = 3 or 6 and 0 < y, 0 < z, so 2xyz ≥ 6.'
+- checker: off-by-one-range
+  location: n > 4
+  justification: 'verbatim from the docstring: ''Conjecture (ii): Each integer n > 4 can be written as x + y + z with x = 3 or 6 …''.'

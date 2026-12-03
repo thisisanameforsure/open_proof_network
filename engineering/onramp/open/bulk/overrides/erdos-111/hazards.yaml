@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: '↑(Erdos111.hG G n) / ↑n'
+  justification: 'the divisor n = 0 is a single point and the statement is a Filter.Tendsto along atTop in n, which no value at n = 0 affects; for n ≥ 1 this is h_G(n)/n as in the source.'

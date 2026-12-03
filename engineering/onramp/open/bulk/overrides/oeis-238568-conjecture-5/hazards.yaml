@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: (n ^ 2).primeCounting + (k * n).primeCounting - 1
+  justification: 'cannot truncate: n > 1 (hypothesis hn) gives n² ≥ 4 and π(n²) ≥ π(4) = 2, so the sum is ≥ 2 before subtracting 1; it is the source''s $\pi(n^2) + \pi(k n) - 1$.'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the source''s own range: the docstring reads ''If $n > 1$, then $\pi(n^2) + \pi(k n) - 1$ is prime for some $0 < k < n$''.'

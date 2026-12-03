@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the statement requires k < n, so n - k ≥ 1 is the exact φ(n - k) argument of the source.'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the conjecture''s own range: the docstring reads ''If $n > 1$, then $k(k + 1)^{\phi(n - k)} + 1$ is prime for some $0 < k < n$'' (exclusive).'

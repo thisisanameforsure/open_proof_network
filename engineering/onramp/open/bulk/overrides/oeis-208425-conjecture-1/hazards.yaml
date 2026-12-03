@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: (↑(OeisA208425.a (p * n)) - ↑(OeisA208425.a n)) / (↑p * ↑n) ^ 3
+  justification: 'The divisor (p·n)^3 is non-zero: hp gives p ≥ 2 and hn gives 0 < n, so p·n ≥ 2.'
+- checker: off-by-one-range
+  location: 3 < p
+  justification: '''3 < p'' is exclusive as the source states: ''For any prime p > 3 and positive integer n, (a(pn)-a(n))/(pn)^3 is always a p-adic integer.'''

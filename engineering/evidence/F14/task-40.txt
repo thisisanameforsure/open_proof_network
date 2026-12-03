@@ -1,0 +1,33 @@
+F14-T40 — a problem file another file imports is ported, not left out or refused (2026-12-02)
+
+Finding (F14-T39's witness pass, seven drafts that do not elaborate): a registry file imports another
+problem file (`public import FormalConjectures.OEIS.«3625»`) and its statement, or its own
+definitions, use that file's names qualified (`OeisA3625.A`, `Erdos246.Gamma`, `OeisA89026.a`,
+`OeisA69191.a`, `OeisA5153.A`). The driver neither ported the file nor refused the row: T38's rule
+refused only an *opened* imported namespace, and `_port_imports` refused a problem import only when
+the file's own definitions were ported. The curators had ported such files by hand (green-77, T35).
+
+The fix (gate/tools/wave.py): `problem_imports_used` names the imported problem files the statement
+reaches (a namespace one declares is opened, or a name is written qualified by one);
+`port_problem_module` ports each as `Defs.Problem<path>` (`ProblemOEIS3625`) the way the file's own
+definitions are ported, without its conjectures, refusing it when its definitions rest on `sorry`;
+`_port_imports` ports a problem import of a ported file the same way. The cross-file refusal is gone:
+a reachable problem file is ported.
+
+Red first: gate/tests/test_finding_wave_problem_imports.py
+  test_a_qualified_name_from_an_imported_problem_file_is_ported           FAILED (drafted, no port)
+  test_an_opened_imported_namespace_is_ported_rather_than_refused         FAILED (refused cross-file)
+Restated, each pinned T38's refusal: test_wave.py's 7039 (now drafted with its port; the run's
+counts 23/15 → 24/14 and 25/13 → 26/12, the import script's --defs 14 → 15),
+test_finding_wave_cross_file_scope.py's 7103.
+After: the driver's, the admission runner's and the scope tests: 67 passed; ruff, mypy clean.
+
+Dry run (catalog d8d031d, min-score -100, live index of the day, the overrides with T39's 303
+witnesses): drafted 547, refused 435 (T38 alone, without the witnesses: 239 / 743). Twelve drafts port
+a problem file (ProblemWikipediaABC, ProblemErdosProblems90, …961, …367, ProblemArxiv160908688sIncreasingrTuples,
+…); green-77 is refused by name: Erdős 507's definitions rest on `sorry`, an answer the registry
+leaves open.
+
+Seen, not fixed here: nearly every port carries AnalysisSpecialFunctionsAdditiveCharacter, and the
+Local ports carry WeylAlgebra, MilnorKTheory, RationalClasses and the SimpleGraph clique and colouring
+modules whether or not they are used (the witness lanes' over-porting finding).

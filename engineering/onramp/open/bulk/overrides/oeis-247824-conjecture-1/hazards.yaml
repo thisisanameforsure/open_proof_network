@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: m - 1
+  justification: 'm - 1 converts the source''s 1-indexed prime(m) (prime(1) = 2) to Nat.nth''s 0-indexing; the set requires 0 < m, so it never truncates.'
+- checker: nat-sub
+  location: n - 1
+  justification: 'n - 1 converts the source''s prime(n) to Nat.nth''s 0-indexing; hn : 0 < n means it never truncates.'

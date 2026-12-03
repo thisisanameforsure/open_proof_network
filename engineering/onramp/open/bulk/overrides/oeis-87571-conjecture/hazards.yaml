@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' together with ¬ n.Prime is exactly ''composite'' in the docstring ''There are infinitely many composite numbers $n$ such that $a(n)$ is nonzero''; excluding n = 0, 1 is required since they are neither prime nor composite.'

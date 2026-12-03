@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n > 13
+  justification: 'verbatim from the docstring: ''Conjecture: a(n) < n for n > 13'' (strict).'

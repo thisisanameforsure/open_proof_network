@@ -1,0 +1,18 @@
+- checker: nat-sub
+  location: 12 * x - 1
+  justification: 'cannot truncate: 1 < x gives 12x ≥ 24.'
+- checker: nat-sub
+  location: 6 * x - 1
+  justification: 'cannot truncate: 1 < x gives 6x ≥ 12.'
+- checker: nat-sub
+  location: 6 * y - 1
+  justification: 'cannot truncate: 1 < y gives 6y ≥ 12.'
+- checker: off-by-one-range
+  location: 1 < x
+  justification: 'from the docstring: ''with x and y distinct and greater than 1'' (strict).'
+- checker: off-by-one-range
+  location: 1 < y
+  justification: 'from the docstring: ''with x and y distinct and greater than 1'' (strict).'
+- checker: off-by-one-range
+  location: n > 4
+  justification: 'verbatim from the docstring: ''Any integer n > 4 not equal to 13 can be written as x + y'' (n = 13 excluded by h13).'

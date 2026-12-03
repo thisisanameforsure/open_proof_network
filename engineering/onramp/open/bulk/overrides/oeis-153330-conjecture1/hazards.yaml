@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: ↑{i ∈ Finset.Icc 1 n | OeisA153330.a i = some 0}.card / ↑n
+  justification: 'the divisor n is 0 only at n = 0, and liminf over atTop ignores any single n, so the junk value cannot affect ''more than half of the terms are 0'' (the docstring''s Conjecture 1).'
+- checker: off-by-one-range
+  location: Finset.Icc 1 n
+  justification: 'Icc 1 n is exactly the first n terms a(1), …, a(n): the sequence is defined for n > 0 (''a(n) = A006577(n+1) - A006577(n) for n > 0'', and a 0 = none), so the endpoint n is included and the ratio card/n is the proportion of zero terms.'

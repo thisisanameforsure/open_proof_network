@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: Nat.kthPrimorial 12 / (Nat.primeCounting' 8).kthPrimorial
+  justification: 'the divisor is kthPrimorial (π''(8)) = kthPrimorial 4 = 2·3·5·7 = 210 (π''(8) counts the primes below 8: 2, 3, 5, 7), a product of primes and never 0; it is the source''s $p\#_{12}/p\#_4$, an exact division.'
+- checker: off-by-one-range
+  location: 2 ≤ x
+  justification: '''2 ≤ x'' is the source''s own range: the docstring asks ''Is $p\#_{12}/p\#_4 = 35336848261$ the least $x \ge 2$ such that $a(x) = 8$?'', and the sequence is defined for $n \ge 2$.'

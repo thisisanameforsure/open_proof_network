@@ -1,8 +1,9 @@
 /-! Non-vacuity witness (D-4 step 7): the one-element family {X}: X is irreducible of degree 1 with positive leading coefficient, and X(1) = 1 is divisible by no prime. -/
 
-theorem witness : ∃ (polys : Finset ℤ[X]) (h_irreducible : ∀ f ∈ polys, BunyakovskyCondition f)
-    (h_compat : SchinzelCondition polys), polys.Nonempty :=
+theorem witness : ∃ (polys : Finset ℤ[X]), polys.Nonempty ∧ (∀ f ∈ polys, BunyakovskyCondition f) ∧
+    SchinzelCondition polys :=
   ⟨{Polynomial.X},
+   Finset.singleton_nonempty _,
    fun f hf => by
      rw [Finset.mem_singleton] at hf
      subst hf
@@ -13,5 +14,4 @@ theorem witness : ∃ (polys : Finset ℤ[X]) (h_irreducible : ∀ f ∈ polys, 
      rw [Polynomial.eval_X]
      intro h
      have h' : p ∣ 1 := by exact_mod_cast h
-     exact hp.ne_one (Nat.dvd_one.mp h')⟩,
-   Finset.singleton_nonempty _⟩
+     exact hp.ne_one (Nat.dvd_one.mp h')⟩⟩

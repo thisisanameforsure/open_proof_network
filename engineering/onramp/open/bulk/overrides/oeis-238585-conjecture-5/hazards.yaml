@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: Nat.nth Nat.Prime (p - 1) ^ 2 + Nat.nth Nat.Prime (n - 1) ^ 2 - 1
+  justification: 'cannot truncate: both terms are squares of primes (≥ 4 each), so the sum is ≥ 8; this is the docstring''s prime(p)² + prime(n)² - 1.'
+- checker: nat-sub
+  location: n - 1
+  justification: 'index shift, not truncation: Nat.nth Nat.Prime is 0-indexed and the source''s prime(n) is 1-indexed, so prime(n) = nth (n - 1); n > 9 so n - 1 ≥ 9.'
+- checker: nat-sub
+  location: p - 1
+  justification: 'index shift, not truncation: prime(p) is 1-indexed in the source (module docstring), so prime(p) = nth (p - 1); p is prime so p ≥ 2.'
+- checker: off-by-one-range
+  location: 9 < n
+  justification: 'verbatim from the docstring: ''If n > 9 is not equal to 18, then prime(p)² + prime(n)² - 1 is prime for some prime p < n'' (n = 18 excluded by hn18).'

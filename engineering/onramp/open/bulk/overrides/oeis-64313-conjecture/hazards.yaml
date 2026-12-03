@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: ↑n ^ 2 / (4 * Real.pi)
+  justification: 'The divisor is 4π, a positive constant, never 0.'
+- checker: int-trunc
+  location: ⌊↑n ^ 2 / (4 * Real.pi) - Real.pi / 12⌋.toNat
+  justification: 'toNat cannot truncate a negative value here: for n ≥ 3 (hn), n²/(4π) − π/12 ≥ 9/(4π) − π/12 ≈ 0.45 > 0, so the floor is ≥ 0 and toNat is exact, giving the source''s ⌊n²/(4π) − π/12⌋.'
+- checker: off-by-one-range
+  location: 3 ≤ n
+  justification: '''3 ≤ n'' is inclusive as intended: a(n) is the area of a regular n-gon, which exists from n = 3 (A064313 starts at n = 3); at n = 3 both sides are 0.'

@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: 'harmless: n = 0 is already excluded by h_not_prime, since 0! + 1 = 2 is prime (isFactorialPrime 0), so 1 ≤ n drops no case the source''s ''unless n! + 1 is prime'' covers.'

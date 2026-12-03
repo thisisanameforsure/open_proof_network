@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the witness satisfies k < n, so n - k ≥ 1, the source''s ''for some 0 < k < n''.'
+- checker: off-by-one-range
+  location: 7 < n
+  justification: '''7 < n'' is the docstring''s ''If n > 7 is not equal to 10 or 19'' (exclusive).'

@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: p ^ 2 - 1
+  justification: 'p ^ 2 - 1 cannot truncate: hp : p.Prime and hp_odd : p ≠ 2 give p ≥ 3, so p² - 1 ≥ 8; it is even, so the /2 is exact and the index is the source''s (p²-1)/2.'
+- checker: nat-sub
+  location: p ^ 3 - 1
+  justification: 'p ^ 3 - 1 cannot truncate: p ≥ 3 (odd prime, from hp and hp_odd) gives p³ - 1 ≥ 26, even, so (p³-1)/2 is exact as in the source.'

@@ -1,0 +1,3 @@
+- checker: nat-sub
+  location: v - u
+  justification: 'v - u cannot truncate: the hypothesis LargestPrimeRepeated u v includes u ≤ v, matching the source ''Let u ≤ v''.'

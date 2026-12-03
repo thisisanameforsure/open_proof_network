@@ -1,0 +1,9 @@
+- checker: off-by-one-range
+  location: 1 ≤ m
+  justification: '1 ≤ m is the source''s range: ''primes of the form n^k + m^k + 1 for n, m ≥ 1'' (inclusive).'
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: '1 ≤ n is the source''s range: ''primes of the form n^k + m^k + 1 for n, m ≥ 1'' (inclusive).'
+- checker: off-by-one-range
+  location: 3 ≤ k
+  justification: '3 ≤ k is the source''s range: ''Conjecture 2: For any k ≥ 3, there are infinitely many primes ...'' (inclusive).'

@@ -1,3 +1,6 @@
 - checker: div-zero
   location: 1 / ↑r
   justification: '`1 / ↑r` is the exponent 2 - 1/r of the problem, and 2 ≤ r is a hypothesis of the statement, so the denominator is positive.'
+- checker: off-by-one-range
+  location: 2 ≤ r
+  justification: '''2 ≤ r'' is the problem''s meaningful range: for r = 1, K_{1,1} is a single edge, so ex(n; K_{1,1}) = 0 and the bound ≫ n^{1} is trivially false; r = 2, 3 are the known cases (Brown, Erdős–Rényi–Sós), and the open question concerns r ≥ 4, all inside 2 ≤ r (inclusive).'

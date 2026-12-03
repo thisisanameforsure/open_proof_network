@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: q ≥ 1000000
+  justification: 'the docstring says (25,27) is the smallest such pair and ''there are more (but not < 10^6)'', so a further pair must have q ≥ 10^6 (inclusive is the negation of ''< 10^6''); asserting one exists is the conjecture.'

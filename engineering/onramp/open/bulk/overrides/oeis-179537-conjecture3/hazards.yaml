@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: '1 ≤ n is the source''s range: the docstring states the congruence ''mod n for all n ≥ 1'' (inclusive; n = 0 would make the divisibility say the sum is 0).'

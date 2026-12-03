@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: x.triangular / m
+  justification: 'the divisor m is positive by hm : 0 < m, and the floor division is intended: the docstring writes ⌊T(x)/m⌋.'
+- checker: div-zero
+  location: y.triangular / m
+  justification: 'the divisor m is positive by hm : 0 < m, and the floor division is intended: the docstring writes ⌊T(y)/m⌋.'
+- checker: div-zero
+  location: z.triangular / m
+  justification: 'the divisor m is positive by hm : 0 < m, and the floor division is intended: the docstring writes ⌊T(z)/m⌋.'

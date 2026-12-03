@@ -1,0 +1,60 @@
+F14-T49–T53 — the driver clusters of admission run 4 (46993200975), and one the fix itself found (2026-12-03)
+
+Run 4 over 83 of run 3's refusals (driver at T47, c8667435): 14 admitted, 66 refused — statement
+23, witness 15 + 4 type mismatches, hazards 13, defs 11. The witnesses and hazards are curator work
+(below); these five tasks are the driver's.
+
+T49  "expected token" on erdos-14, -80, -749, -1109, green-9-ii, green-9-iii. The statements write
+     the registry's Vinogradov notation; Analysis/Asymptotics/Basic.lean declares it as
+     `notation g " ≪ " f => …`, and both notation patterns (library and file-local) read only a
+     pattern whose first item is its literal. Both now allow variables before it.
+     Red: test_finding_wave_infix_notation.py::test_an_infix_library_notation_ports_its_module
+     FAILED (no port); the control (no notation, nothing ported) passed.
+T50  erdos-668 "unexpected token '²'": 668.lean imports ErdosProblems/90.lean, whose definitions
+     write `Finset ℝ²`. A ported problem file reached the helper library through the util hub,
+     which the port collapses into `import Mathlib`, so its port imported Mathlib alone. A problem
+     file's port now scans its own body for library names and notations, as the drafted file's
+     is scanned, ports those modules and imports them.
+     Red: test_finding_wave_problem_library.py, both tests FAILED (no Defs import).
+T51  green-55 "unexpected token 'ⁿ'": 55.lean's `local macro "𝔽ₚⁿ" : term => …` stayed local in
+     Local.lean (T48 made only local notation plain), and the file-local scan read notation lines
+     only. A local macro/syntax/elab is made plain in a problem file's port and counted.
+     Red: test_finding_wave_local_macro.py, both tests FAILED (Local not ported).
+T52  "Ambiguous term HomogeneousSpace" on three Paper/Homogenous.lean rows: the file declares its
+     own `Homogeneous.HomogeneousSpace`, the library a root one; the statement scan excluded the
+     catalog's local_defs from the library's names but not the file's own declarations, so the
+     library module was ported beside Local.lean. A name the file declares is the file's.
+     Red: test_finding_wave_own_name.py::test_the_files_own_name_ports_only_the_file FAILED
+     (first draft of the fixture was red on its witness, an implication; restated with ∨). The
+     control (the library's name used by a file that declares nothing) passed throughout.
+T53  found by the catalog dry run of T49–T51 (every row, old driver at a386d724 vs new): T50's
+     scan ported AnalysisSpecialFunctionsAdditiveCharacter into green-88 because 1609.08688's
+     definitions name a variable `e` and the library declares `scoped[ExponentialSum] notation
+     "e"`. A scoped notation now counts only where the file opens its scope or sits in it; a bare
+     `scoped` takes the enclosing namespace.
+     Red: test_finding_wave_scoped_notation.py::..._not_opened_ports_nothing FAILED; the opened
+     control passed.
+
+After: every wave-driver test, 76 passed; ruff, format and mypy --strict clean.
+
+Live check: the whole catalog (1023 rows, registry d8d031d, overrides as committed) drafted by
+the driver at a386d724 and by this one (task-49-53-dryrun.txt, every changed row old and new):
+43 rows change, none gained or lost a draft.
+  - asymptotics module gained: erdos-14, -749, -1109, green-9-ii, green-9-iii (erdos-80 drafts
+    neither way: its witness is refused before ports, unchanged);
+  - erdos-668 gains its problem port's library modules; green-88 and green-93 likewise;
+  - the three Homogenous rows (and two siblings) lose TopologyHomogeneous;
+  - 31 rows lose AdditiveCharacter (none opens ExponentialSum: Irrational.lean's `e`, Hall's, the
+    Reconstruction and Tuza files'), two lose Geometry2d (Mathoverflow 34145's `ℝ²` is in a
+    docstring and the file opens no EuclideanGeometry).
+  Known looseness kept: a problem port gains CombinatoricsAPBasic / SimpleGraphCycle /
+  AbsoluteGaloisGroup on dotted `.length`/`.map` (T25's dotted rule); extra imports only.
+
+Curator work for run 4's refusals (scratchpad hpass4/, wpass4/; logs copied to task-49-53-pass/):
+  - 13 hazard refusals, 15 findings: two lanes, 13 acknowledged, 0 flagged; every file's
+    (checker, location) pairs equal its verdict's; written as overrides (none existed).
+  - 19 witness refusals: two lanes against POST /check in witness mode; 18 ACCEPTED (okay and
+    matches), erdos-1173 DECLINED (a hypothesis is Cardinal.GCH, independent of ZFC); the 18
+    replace the refused hand witnesses. The route's limits met on the way (more than one theorem
+    in an inlined statement, alphabetical inlining of defs, a dotted `end`) are the probe's, not
+    the drafts'.

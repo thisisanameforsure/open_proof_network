@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the conjunct k < n gives n − k ≥ 1, which is the source''s φ(n − k) for 0 < k < n.'
+- checker: off-by-one-range
+  location: 60 < n
+  justification: '''60 < n'' is exclusive as the source states: ''If n > 60, then σ(k) + φ(n − k) is a square for some 0 < k < n.'''

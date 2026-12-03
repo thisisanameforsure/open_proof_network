@@ -1,0 +1,19 @@
+F14-T44 — a library name used dotted on a set-builder or a constructor is a use (2026-12-02)
+
+Finding (admission run 2, 46925507084): mod-216-of-a and unique-primitive-108 (OEIS/63880.lean)
+refused `defs-elaboration`, "The environment does not contain `Function.IsPrimitive`". The file's
+own definition writes `{n | A n}.IsPrimitive n`; the library declares `Set.IsPrimitive`
+(FormalConjecturesForMathlib/NumberTheory/Primitive.lean). `helpers_used_in_body` counted a dotted
+use of a namespaced library name only after an identifier, `)` or `]` — never after `}` or `⟩` — so
+the module was not ported, and Lean read the projection on a function-typed term.
+
+Red first: gate/tests/test_finding_wave_dotted_receivers.py
+  test_a_dotted_use_after_a_set_builder_ports_the_library_module
+    FAILED — `erdos-7112/` (port: Local), NumberTheoryPrimitive missing
+  (the first draft of the test was red for a missing witness, not the defect; its statement was
+   made hypothesis-free so the red names the port)
+Fix: the receiver class takes `}` and `⟩`.
+After: the five wave-driver test files — 49 passed.
+
+Live check: the wave driver over the two keys against the registry at d8d031d — both draft with
+(port: DataNatPrimeFinset Local NumberTheoryPrimitive).

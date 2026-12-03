@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: 1 / ↑n
+  justification: 'The divisor n is non-zero: the hypothesis hn : 0 < n, matching the source ''for n > 0''.'
+- checker: junk-value
+  location: Real.log (Real.log ↑(OeisA40.a (n + 1)))
+  justification: 'Real.log (Real.log (a (n + 1))) is not junk: a (n + 1) = Nat.nth Nat.Prime n ≥ 2, so log a(n+1) ≥ log 2 > 0 and the outer log is of a positive number (possibly negative in value, as the source''s log log intends).'
+- checker: junk-value
+  location: Real.log (Real.log ↑(OeisA40.a n))
+  justification: 'Real.log (Real.log (a n)) is not junk: hn gives n ≥ 1, so a n = Nat.nth Nat.Prime (n − 1) ≥ 2 and log a(n) ≥ log 2 > 0; the a 0 = 0 junk case is excluded by ''for n > 0''.'

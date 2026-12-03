@@ -1,0 +1,3 @@
+- checker: div-zero
+  location: '1 / α'
+  justification: 'α = A.dens with A.Nonempty assumed and 𝔽₂ n finite, so α > 0 and 1/α never hits Lean''s x/0 = 0; the source states density α > 0 for nonempty A.'

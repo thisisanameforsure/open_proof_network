@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: m - 3
+  justification: 'm - 3 cannot truncate: the hypothesis 2 < m gives m ≥ 3, so m - 3 is exact and r ≤ m - 3 is the source''s ''r ∈ {0, ..., m-3}''.'
+- checker: off-by-one-range
+  location: 2 < m
+  justification: '''2 < m'' is verbatim from Sun''s conjecture in the source docstring: ''For any integer m > 2, each natural number n can be expressed as p_{m+1}(x1) + p_{m+2}(x2) + p_{m+3}(x3) + r''.'

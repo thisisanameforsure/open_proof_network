@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: p - 1
+  justification: 'p - 1 cannot truncate: hp : p.Prime gives p ≥ 2, so p - 1 ≥ 1 and a is read at a genuine index (a(1) = 2 for p = 2).'
+- checker: nat-sub
+  location: p - 2
+  justification: 'p - 2 does not truncate for p ≥ 3, and for p = 2 it gives 0, which is not prime exactly as the true value 0 is; the hypothesis matches the source ''p such that p-2 is not a prime''.'

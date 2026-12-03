@@ -1,0 +1,3 @@
+- checker: nat-sub
+  location: 2 ^ k - 1
+  justification: '2 ^ k - 1 cannot truncate: 2^k ≥ 1 for every k : ℕ, so it is exactly the source''s 2^k − 1 (k = 0 gives a(0) = C_0 mod 6 = 1, not 5, consistent with ''the only k are 2, 8'').'

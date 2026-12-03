@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 2 ≤ n
+  justification: '''2 ≤ n'' is the source''s range: the module docstring says ''Starting from an integer n ≥ 2'' and the theorem''s ''Every integer at least two'' (inclusive; 0 and 1 have no prime factors).'

@@ -1,0 +1,25 @@
+F14-T46 — a definition named in Unicode is declared by its name (2026-12-03)
+
+Finding (admission run 3, 46971683886): eight rows — green-32, -40, -50, -52, -53,
+balister-gyori-schelp-conjecture, f-eq-one-for-all, f-two-eq-one — refused "Function expected at 𝔽₂".
+The library's `abbrev 𝔽₂ (n : ℕ) := 𝔽 2 n` (Data/ZMod/Fp.lean) was never indexed: the declaration
+pattern required an ASCII first letter, while statements are tokenised Unicode-aware
+(`_TOKEN_RE = [^\W\d][\w']*`). Twenty-five registry declarations are so named (δ ×3, ω ×2, τ, μ, κ, α,
+Ω, Φ, Δ, χ, φ, θ, ℤAdjoinInvNat, …), in the library and in problem files alike.
+
+Red first: gate/tests/test_finding_wave_universe_names.py
+  test_a_definition_named_in_unicode_is_indexed    FAILED — `erdos-7114/` drafted with no port
+Fix: each segment of a declared name is `[^\W\d][\w']*`, as `_TOKEN_RE` reads a token.
+After: every wave-driver test file — 61 passed.
+
+Live check 1 — run 3's 83 refused keys, the driver at T45 vs T46 against the registry at d8d031d:
+eleven drafts change, all additions —
+  + DataZModFp      balister-gyori-schelp-conjecture, f-eq-one-for-all, f-two-eq-one, green-32, -40,
+                    -50, -52, -53, -55, -9-iii (the last two refused for "unexpected token 'ⁿ'" and
+                    "expected token": also 𝔽₂)
+  + TopologyGDelta  lindelof-card (`HasGδSingletons`)
+Live check 2 — run 3's 344 keys at T46, each of the 260 admitted rows compared with what the gate
+admitted: every admitted row drafts again; five drafts change, each by *losing* two imports it never
+used (Defs.CombinatoricsSimpleGraphClique, …ColoringVertex: erdos-70, moment-is-equiv3/4/k,
+second-hardy-littlewood-conjecture); no other text of any admitted draft changes. The open intakes
+built from run 3 keep those two harmless imports.

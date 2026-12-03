@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n > 1
+  justification: '''n > 1'' is verbatim from the source docstring: ''Conjecture: a(n) > 0 for all n > 1.'' It is strict for a reason: n = 1 has no split x + y with 0 < x ≤ y, so a(1) = 0.'

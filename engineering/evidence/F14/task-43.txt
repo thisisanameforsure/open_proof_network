@@ -1,0 +1,22 @@
+F14-T43 — a guillemet-quoted import is an import, in a file's own definitions too (2026-12-02)
+
+Finding (admission run 2, 46925507084, which ran after T40): nine rows still refused `defs-import`,
+each naming `defs/Local.lean imports FormalConjectures.<…>.«n»` — erdos-683, erdos-1110,
+oeis-17666, oeis-228552, oeis-7406, oeis-79727-conjecture1..4. T40 ported the imported problem file
+and the statement imported the port, but the row's own Local.lean kept the registry's line.
+
+Cause: port_body's `_IMPORT_RE` allowed `[A-Za-z0-9_.']` in a module name and no guillemets, so
+`public import FormalConjectures.ErdosProblems.«961»` was not read as an import: the line stayed in
+the body, below the ported header. The statement took the problem file from a different pattern
+(`_PROBLEM_IMPORT_RE`), which is why T40's fixtures, none of which had local definitions, passed.
+
+Red first: gate/tests/test_finding_wave_problem_imports.py
+  test_a_local_port_imports_the_ported_problem_file_not_the_registry
+    FAILED — Local.lean carried `import FormalConjectures.ErdosProblems.«7106»` below its note
+Fix: `_IMPORT_RE` takes guillemet-quoted segments.
+After: test_finding_wave_problem_imports.py + test_wave.py + test_finding_wave_cross_file_scope.py
+       + test_finding_wave_notation_letters.py — 48 passed.
+
+Live check: the wave driver over the nine refused keys against the registry at d8d031d — all nine
+drafted, each porting its problem file (ProblemErdosProblems961, …246, ProblemOEIS3625, …5153,
+…69191, …89026), and no file of any draft imports `FormalConjectures.*` (grep: 0).

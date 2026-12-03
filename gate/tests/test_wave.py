@@ -191,8 +191,13 @@ EXTRA: dict[int, str] = {
         7038, " : ∀ n : ℕ, n ≫ 0", before='local infix:50 " ≫ " => fun (a b : ℕ) => b ≤ a\n\n'
     ),
     # F14-T25 (green-77, 6 rows): the file opens another registry file's namespace; a cross-file
-    # statement is curated by hand.
-    7039: registry_file(7039, " : ∀ n : ℕ, n = n", before="open Erdos7001\n\n"),
+    # statement is curated by hand. The file imports the one whose namespace it opens, as green-77
+    # does (F14-T38: only an imported file's namespace is another file's).
+    7039: registry_file(7039, " : ∀ n : ℕ, n = n", before="open Erdos7001\n\n").replace(
+        "public import FormalConjecturesUtil\n",
+        "public import FormalConjecturesUtil\n"
+        "public import FormalConjectures.ErdosProblems.«7001»\n",
+    ),
     # F14-T25 (erdos-1135, 4 rows): the statement is another statement's type.
     7040: registry_file(7040, " : type_of% erdos_7001"),
     7031: (
@@ -381,7 +386,7 @@ def test_the_clean_rows_are_drafted_and_the_rest_refused_by_name(
 ) -> None:
     out, _result, _doc = wave
     report = (out / "REPORT.md").read_text(encoding="utf-8")
-    assert "Drafted 23, refused 15." in report
+    assert "Drafted 24, refused 14." in report
     # F14-T18: `∀ᶠ` is not a binder; the witness is `True` and nothing is refused.
     assert (
         (out / "erdos-7021" / "Witness.lean")
@@ -446,6 +451,7 @@ def test_the_clean_rows_are_drafted_and_the_rest_refused_by_name(
         "erdos-7036",
         "erdos-7037",
         "erdos-7038",
+        "erdos-7039",  # F14-T40: the problem file it opens is ported
         "seven-conjecture",
         "upstream",
     ]
@@ -573,7 +579,7 @@ def test_hand_files_lift_the_witness_and_definition_refusals(tmp_path: Path) -> 
     overrides = write_overrides(tmp_path)
     out, _result, _doc = run_wave(tmp_path, "--overrides", str(overrides))
     report = (out / "REPORT.md").read_text(encoding="utf-8")
-    assert "Drafted 25, refused 13." in report
+    assert "Drafted 26, refused 12." in report
     # Binders before the colon stay before the colon; the witness is the curator's.
     statement = (out / "erdos-7005" / "Statement.lean").read_text(encoding="utf-8")
     assert "theorem Opn.erdos_7005 (n : ℕ) (h : 0 < n) :\n    n ≤ n + 1 := by\n  sorry" in statement
@@ -599,7 +605,7 @@ def test_hand_files_lift_the_witness_and_definition_refusals(tmp_path: Path) -> 
     script = (out / "import.sh").read_text(encoding="utf-8")
     assert "--target erdos-7003 " in script and '--defs "$HERE/erdos-7003/defs"' in script
     # F14-T19: the hand ports for 7002 and 7003, and the driver's own for 7012, 7013, 7014.
-    assert "--target erdos-7001 " in script and script.count("--defs") == 14
+    assert "--target erdos-7001 " in script and script.count("--defs") == 15  # 7039, F14-T40
     assert "`erdos:7003` → `erdos-7003/` (hand: defs Good)" in report
     # The curator's port wins over the mechanical one: no `Local.lean` beside `Good.lean`.
     assert sorted(p.name for p in (out / "erdos-7003" / "defs").iterdir()) == ["Good.lean"]
@@ -1175,9 +1181,8 @@ def test_cross_file_statements_are_refused_by_name(
 ) -> None:
     out, _result, _doc = wave
     report = (out / "REPORT.md").read_text(encoding="utf-8")
-    assert (
-        "`erdos:7039`: opens another registry file's namespace (Erdos7001): a cross-file "
-        "statement, curate by hand" in report
-    )
+    # F14-T40: the problem file a statement opens is ported, as the curators ported green-77's by
+    # hand, rather than refused.
+    assert "`erdos:7039` → `erdos-7039/` (port: ProblemErdosProblems7001)" in report
     assert "`erdos:7040`: the statement is another statement's type (`type_of%`)" in report
-    assert not (out / "erdos-7039").exists() and not (out / "erdos-7040").exists()
+    assert not (out / "erdos-7040").exists()

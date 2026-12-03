@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: n - p
+  justification: 'cannot truncate: the statement quantifies p < n, so n - p ≥ 1 is the source''s n - p.'
+- checker: nat-sub
+  location: p ^ 2 * (n - p).totient - 1
+  justification: 'cannot truncate: p is prime (≥ 2) and n - p ≥ 1 so φ(n-p) ≥ 1, giving p^2 φ(n-p) ≥ 4; this is the source''s p^2 φ(n-p) - 1.'
+- checker: off-by-one-range
+  location: 2 < n
+  justification: '''2 < n'' is the source''s own range (exclusive): ''For any n > 2 there is a prime p < n with p^2 φ(n - p) - 1 prime''.'

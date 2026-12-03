@@ -1,0 +1,15 @@
+- checker: nat-sub
+  location: 2 * x * y * z - 1
+  justification: '2 * x * y * z - 1 cannot truncate: the statement requires 0 < x, 0 < y, 0 < z, so 2xyz ≥ 2.'
+- checker: nat-sub
+  location: 2 * x - 1
+  justification: '2 * x - 1 cannot truncate: the statement requires 0 < x (indeed x ∈ {2, 3, 4}), so 2x ≥ 2.'
+- checker: nat-sub
+  location: 2 * y - 1
+  justification: '2 * y - 1 cannot truncate: the statement requires 0 < y, so 2y ≥ 2.'
+- checker: nat-sub
+  location: 2 * z - 1
+  justification: '2 * z - 1 cannot truncate: the statement requires 0 < z, so 2z ≥ 2.'
+- checker: off-by-one-range
+  location: n > 6
+  justification: '''n > 6'' is the source''s own range: the docstring of conjecture_3a reads ''Any integer $n > 6$ can be written as $x + y + z$''.'

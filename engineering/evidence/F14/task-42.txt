@@ -1,0 +1,39 @@
+F14-T42 — the hazard acknowledgements for the bulk load's third and fourth admission runs (2026-12-02)
+
+Input: the two admission runs of 2026-12-02 (F14-T39's run 1, 46915736637, and run 2, 46925507084,
+both on branch f14-crossfile, gate image sha256:8b145d86…). Refusals by code:
+
+  run 1 (239 rows): admitted 124 · hazard-unacknowledged 49 · statement-elaboration 29 ·
+                    defs-elaboration 16 · witness-elaboration 13 · defs-import 5 · witness-type-mismatch 3
+  run 2 (308 rows): admitted 79 · hazard-unacknowledged 209 · defs-import 9 · defs-elaboration 6 ·
+                    statement-elaboration 5
+
+The hazard pass, T25's shape. 258 targets, 443 findings (256 off-by-one-range, 120 nat-sub,
+46 div-zero, 18 junk-value, 3 int-trunc), read off each refusal's full verdict in the shard
+artifacts (the merged summary truncates the message, so its `details` do not parse). Every
+hazards.yaml was prefilled by script with the gate's own (checker, location) text, one entry per
+distinct pair, so no location is retyped (T25 had to normalise forty double-escaped ones); eight
+agents replaced each `justification: TODO` under the rule "acknowledge with a justification that
+names the hypothesis or quotes the source sentence, or FLAG" (brief and lane logs in
+task-42-hazards/). Result: 258 acknowledged, 0 flagged.
+
+Checks run over the 258 files before commit:
+  - each parses as YAML;                                            258/258
+  - its (checker, location) list equals the verdict's, in order;    258/258
+  - no `TODO`, no `FLAG`;                                           258/258
+  - no justification repeated more than twice (stock phrases);      none (min length 37, median 131)
+  - five sampled by hand (oeis-233566-2, oeis-167918-2, oeis-238568-4, erdos-70,
+    moment-is-equiv3): each names the hypothesis or the docstring sentence it rests on.
+
+Nine targets already carried a hazards.yaml from T25/T37 (bloch-constant-exact-value, erdos-1002,
+erdos-1057, erdos-627, erdos-714, kurepa-conjecture, moment-is-equiv3/4/k): their refusals named
+only the findings the old file did not cover, so the old entries are kept and the new appended.
+
+Points the lanes raised that are not hazards but a curator may read:
+  - second-hardy-littlewood-conjecture: the statement's docstring is the registry module's title,
+    "First Hardy–Littlewood conjecture" (lane 1).
+  - erdos-786 adds `ε ≤ 1`, oeis-228425-2 `3 ≤ k`, beyond the source's words; neither loses a case
+    (lane 2).
+
+The gate judges every acknowledgement at the next admission run (run 3: the 258 keys plus run 1's
+66 other refusals, which predate T40/T41); its verdict lands below.

@@ -1,0 +1,42 @@
+F14-T39 — the third witness pass: 321 open rows refused for their witness alone (2026-12-02)
+
+Input. With F14-T38's driver, the dry run over every research-open catalog row not on the graph
+(scores below 0 included, the owner's "every research-open statement") refused 341 rows for their
+witness alone. `--write-refused` wrote a statement for 321; the other 20 (Navier–Stokes, elliptic
+curve rank, Hasse–Weil, resolution of singularities, Serre multiplicity, the quantum-graph systems,
+Green 68/69, the Jacobian conjecture in two variables) wrote none and stay with hand curation.
+
+The pass. Eight agents, about forty rows each, one shared write token (pseudonym
+fable-1202-witness) for POST /check in witness mode, which returns the type step 7 holds a witness
+to. Brief and lane logs: task-39-pass/ (BRIEF.md, lane-0..7.md). The brief's pre-flight recipe was
+wrong for most rows with defs (lemmas in defs trip the route's one-theorem rule, a module leaving
+`namespace SimpleGraph` open leaks into the next pasted module, alphabetical order breaks a defs
+import chain); lane 2's fixed checker is task-39-pass/chk-lane2.py and was sent to the rest.
+
+Result, 321 rows:
+  ACCEPTED           275   okay and witness.matches on the service
+  WRITTEN-UNCHECKED   11   mostly statements under `open Matrix` (the service's own bug, below)
+  DRAFT-DEFECT        17   a witness written; the draft does not elaborate (driver defects, below)
+  DECLINED            18   the hypothesis is a theorem or a real construction: the Ulam sequence,
+                           Schoenberg's density theorem, a nontrivial zero of a primitive L-function,
+                           Baker–Heegner–Stark, Eberhard–Ford–Green convergence, a Euclidean Ramsey
+                           colouring, a group of superpolynomial growth, Mahler's Z-numbers, Bondy's
+                           cycle (possibly unsatisfiable, flagged for a person), …
+303 Witness.lean files are committed under engineering/onramp/open/bulk/overrides/<id>/ as the
+curator's hand files; none holds sorry, admit, native_decide, set_option, axiom, import or open.
+The gate's admission is the verdict (run below).
+
+Findings, for later tasks (each to be fixed red first):
+  driver  a statement that uses an imported problem file's names qualified (OeisA3625.A,
+          Erdos246.Gamma, OeisA89026.a, OeisA69191.a, OeisA5153.A) is neither ported nor refused:
+          7 rows. T38's rule refuses only an *opened* imported namespace.
+  driver  library names reached by qualification, dot notation or notation are not ported
+          (Nat.triangular, Set.IsPrimitive, ≫, 𝔽₂), and an anonymous `instance` is never ported
+          (Banach–Mazur), nor an `attribute [local instance]` line (Eisenbud–Green–Harris), nor a
+          lemma a definition calls (oeis-67836); casas-alvero's Local.lean keeps a dangling
+          `universe u in`, and its `include`d section variables never reach the statement.
+  driver  over-porting: most OEIS rows carry WeylAlgebra, MilnorKTheory, RationalClasses and the
+          SimpleGraph clique/colouring modules they do not use.
+  service the hosted witness-type program writes ``Exists``, which is ambiguous under a
+          statement's `open Matrix` (Matrix.Exists): no such statement can be pre-flighted. The
+          gate compiles WitnessType.lean as its own module, so admission is unaffected.

@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: 1 / 10 ^ ↑n
+  justification: 'the divisor is (10:ℝ)^n, which is ≥ 1 for every n : ℕ, so it is never 0.'
+- checker: div-zero
+  location: π / Real.arctan (1 / 10 ^ ↑n)
+  justification: 'the divisor is arctan(1/10^n) with 1/10^n > 0, and arctan is strictly positive on positive reals, so it is never 0; this is the interval (mπ, π/arctan(1/m)) for m = 10^n of the docstring.'

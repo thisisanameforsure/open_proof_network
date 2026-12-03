@@ -1,0 +1,41 @@
+F14-T54, T55 — binder groups and a file's own instance (2026-12-03)
+
+T54  Admission run 4 (46993200975) refused union-closed, eisenbud-green-harris and
+     exists-is-small-cohen-macaulay `statement-elaboration`. Three patterns in the driver split
+     binder groups only where no bracket sits inside one (the `variable` split, the theorem's own
+     binders, and leading_binders): UnionClosed's `{A : Finset (Finset n)}` came out as
+     `(Finset n)`; EisenbudGreenHarris's `(I : Ideal (MvPolynomial (Fin n) k))` read `(Fin n)` as
+     binding `n`, so the section's `{n : ℕ}` counted as the theorem's own and was dropped; the
+     same took SmallCohenMacaulay's `R`. One balanced splitter (`binder_groups`) serves all three.
+     Two more found on the way: a variable a chosen variable's type names (`(m : Nat)` under
+     `(A : Finset (Finset (Fin m)))`) was dropped when the statement never writes it, and an
+     instance group was taken when it named any chosen variable (`[Module R M]` beside an
+     unchosen `M`, seen in the catalog dry run of the first fix).
+     Red: test_finding_wave_nested_binders.py — the nested group FAILED (statement carried
+     `(A : …)` without `(m : Nat)`, then, with the split fixed, without its dependency);
+     7130/7131 refused for their witness, the closure split by `_GROUP_RE`, FAILED; the instance
+     group unit test FAILED with `[HAdd R M R]` chosen. (The first fixture used implicit `{m}`,
+     which needs a hand witness by design; restated explicit.)
+T55  banach-mazur-rotation-problem (run 4) "failed to synthesize SMul … ↑(sphere 0 1)": its file
+     declares an instance and nothing else the statement names, so no Local.lean. A file's own
+     instance now ports the file's definitions.
+     Red: test_finding_wave_instances.py::test_the_files_own_instance_ports_its_definitions FAILED;
+     the control passed.
+     Tried and withdrawn: porting a library module whose instance's namespace and a name its type
+     mentions occur in the text (green-93's DirichletCharacter decidability, erdos-906's
+     `Algebra R[X] (S → S)`). On the whole catalog it changed 163 drafts, adding SimpleGraph and
+     Set modules through generic names (`Set`, `Nonempty`, `Finite`), for two rows that need it.
+     Those two are a curator's.
+
+After: wave tests 89 passed; ruff, format, mypy --strict clean.
+Live check (task-54-55-dryrun.txt): the whole catalog, driver at 6b4efdbd vs this one: two
+report lines change (banach-mazur gains Local; casas-alvero drops two Computability modules,
+because its statement now binds `P` and the library's `ComplexityTheory.P` no longer matches)
+and five statements change, each to the registry's binders (casas-alvero gains `(P : K[X])`).
+No draft gained or lost. The hand witnesses for those rows were written against the old
+statements; the admission run judges them.
+
+Curator, from admission run 5 (47007451708, T48's rows: bunyakovsky, dickson, schinzel admitted,
+graph #2720–#2722): bateman-horn's witness reordered to the expected conjunct order, checked on
+POST /check (okay, matches); lehmer-mahler's `1 < lehmerConstant` acknowledged (the strict bound
+is Lehmer's question). green-93 needs a library instance (above).

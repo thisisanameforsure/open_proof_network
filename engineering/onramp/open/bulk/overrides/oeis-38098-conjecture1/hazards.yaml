@@ -1,0 +1,12 @@
+- checker: div-zero
+  location: ↑((n + 1) ^ k).primeCounting / (↑n + 1) ^ k
+  justification: 'the divisor (n+1)^k ≥ 3^3 is nonzero: the statement assumes 2 ≤ n and 2 < k.'
+- checker: div-zero
+  location: ↑(n ^ k).primeCounting / ↑n ^ k
+  justification: 'the divisor n^k is nonzero: the statement assumes 2 ≤ n.'
+- checker: off-by-one-range
+  location: 2 < k
+  justification: '''2 < k'' is the source''s own range (exclusive): ''for any integer k > 2, the sequence π(n^k)/n^k ... is strictly decreasing''.'
+- checker: off-by-one-range
+  location: 2 ≤ n
+  justification: '''2 ≤ n'' is the source''s index range (inclusive): ''the sequence π(n^k)/n^k (n = 2, 3, ...)'', so comparing n with n+1 for n ≥ 2 is the claim.'

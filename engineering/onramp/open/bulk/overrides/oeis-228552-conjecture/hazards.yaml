@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 'n > 15'
+  justification: '''n > 15'' (strict) is the OEIS conjecture''s own range: the docstring reads "We conjecture that a(n) > 0 for all n > 15".'

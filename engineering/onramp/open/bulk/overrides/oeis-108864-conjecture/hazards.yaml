@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n > 58
+  justification: '''n > 58'' is exclusive as intended: a n = Nat.nth A n is 0-indexed and the docstring says ''1155 is the 59th term ... corresponding to a(58) = 1155'', so ''last odd term'' is: every a n with n > 58 is even.'

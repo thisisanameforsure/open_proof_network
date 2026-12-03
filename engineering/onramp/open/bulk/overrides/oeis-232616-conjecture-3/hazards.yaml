@@ -1,0 +1,12 @@
+- checker: off-by-one-range
+  location: 1 < m
+  justification: '''1 < m'' is the source''s range: ''The Diophantine equation x^n + n = y^m with m, n, x, y > 1'' (exclusive).'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the source''s range: ''x^n + n = y^m with m, n, x, y > 1'' (exclusive).'
+- checker: off-by-one-range
+  location: 1 < x
+  justification: '''1 < x'' is the source''s range: ''x^n + n = y^m with m, n, x, y > 1'' (exclusive).'
+- checker: off-by-one-range
+  location: 1 < y
+  justification: '''1 < y'' is the source''s range: ''x^n + n = y^m with m, n, x, y > 1'' (exclusive).'

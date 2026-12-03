@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: Finset.range (x + 1)
+  justification: 'Finset.range (x + 1) is {0, …, x}, exactly the source''s sum over $n \leq x$ (inclusive); the extra n = 0 term is at most 1 and cannot affect an O(x) bound.'
+- checker: off-by-one-range
+  location: r ≥ 2
+  justification: '''r ≥ 2'' is the problem''s own range: the informal statement asks ''for all $r\geq 2$''.'

@@ -1,0 +1,44 @@
+F14-T47 — a proved lemma the file's own definitions cite is ported with them (2026-12-03)
+
+Finding (admission run 3, 46971683886): ten rows refused `defs-elaboration`, "Unknown identifier", for
+a lemma of the row's own registry file that its definitions cite:
+  fractScalarInv_memLp2           li-criterion-rhs, beurling-nyman-criterion-rhs,
+                                  weil-positivity-criterion-rhs (Paper/RiemannHypothesisEquivalents)
+  primeCandidates_nonempty        oeis-67836-conjecture
+  not_reachable_zero_fst          complexity-two-pow (Mathoverflow/75792)
+  exists_one_lt_prime_add         fortune-conjecture
+  erdos_961.variants.well_defined erdos-961, erdos-683
+  exists_p                        erdos-1055
+`port_body` drops every theorem carrying a `category` attribute (`API`, `textbook`, `test`,
+`research solved`), proved or not: T25 kept a theorem only when it had neither.
+
+Fix (gate/tools/wave.py `_restore_cited`): a dropped theorem leaves a marker where it stood; at the
+end a theorem goes back in place when the kept code — comments blanked, and the names on declaration
+and scope lines blanked, so `def erdos_7027.answer` and `namespace erdos_70.variants` cite nothing —
+writes its declared name as a token; repeated to a fixpoint, since a restored lemma may cite another.
+A cited theorem resting on `sorry` refuses the row by name: no mechanical port can supply it.
+
+Red first: gate/tests/test_finding_wave_cited_lemmas.py
+  test_a_cited_proved_lemma_is_ported_with_the_definitions        FAILED (Local.lean lacked it)
+  test_a_cited_lemma_resting_on_sorry_refuses_the_row_by_name     FAILED (the row drafted)
+  test_an_uncited_lemma_and_the_conjecture_still_go               passed (the guard)
+After: every wave-driver test file — 64 passed.
+
+Two wrong turns the live check caught, both fixed before commit:
+  - matching a dotted theorem's last segment: `erdos_367.parts.i` was "cited" by a variable `i`, and
+    erdos-367 and -935 were refused; the name is matched as declared.
+  - a scope line `namespace erdos_70.variants` "cited" the conjecture `erdos_70` (erdos-70, admitted
+    in run 3, was refused); declared and scope names are blanked first.
+A third was tried and reverted: making library *lemmas* count only when qualified (the Riemann rows'
+restored proof `measurable_fract.comp …` adds five AutomorphicForm modules through T25's dotted rule)
+dropped CombinatoricsAPBasic and others from 41 drafts, 27 of them admitted, which no dry run can say
+are unneeded. Out of scope here; the gate judges the three Riemann drafts as they stand.
+
+Live check: run 3's 344 keys at T46 vs T47 against the registry at d8d031d, every file compared —
+  refused by name (3): erdos-1055 (`exists_p` is `sorry`); erdos-961, erdos-683 (`well_defined` is
+    proved, but by `erdos_961.sylvester_schur`, which is `sorry`)
+  changed (7): complexity-two-pow, fortune-conjecture, oeis-67836-conjecture (Local.lean gains its
+    lemma); green-93 (its ported problem file, Wikipedia/ArtinPrimitiveRootsConjecture, gains one);
+    li-criterion-rhs, beurling-nyman-criterion-rhs, weil-positivity-criterion-rhs (Local.lean gains
+    `aEStronglyMeasurable_fractScalarInv` and `fractScalarInv_memLp2`, and five library modules)
+  every other draft byte for byte unchanged.

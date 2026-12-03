@@ -1,9 +1,10 @@
-/-! Non-vacuity witness (D-4 step 7): the complete graph on two vertices is connected and has more than one vertex. -/
+/-! Non-vacuity witness (D-4 step 7): the complete graph on `ULift Bool` (two vertices) is connected, and the type is nontrivial with two elements. -/
 
-theorem witness : ∃ (α : Type) (inst : Fintype α) (inst_1 : DecidableEq α) (G : SimpleGraph α), G.Connected ∧ (1 : ℕ) < Fintype.card α :=
-  ⟨Fin 2, inferInstance, inferInstance, ⊤,
-    ⟨fun u v => by
+theorem witness.{u_1} : ∃ (α : Type u_1) (inst : Fintype α) (inst_1 : DecidableEq α) (G : SimpleGraph α),
+  Nontrivial α ∧ G.Connected ∧ (1 : ℕ) < Fintype.card α := by
+  have hc : (⊤ : SimpleGraph (ULift.{u_1} Bool)).Connected :=
+    (SimpleGraph.connected_iff _).2 ⟨fun u v => by
       by_cases h : u = v
       · subst h; exact SimpleGraph.Reachable.refl _
-      · exact SimpleGraph.Adj.reachable (SimpleGraph.top_adj.mpr h)⟩,
-    by simp⟩
+      · exact SimpleGraph.Adj.reachable (by simpa using h), inferInstance⟩
+  exact ⟨ULift.{u_1} Bool, inferInstance, inferInstance, ⊤, inferInstance, hc, by simp⟩

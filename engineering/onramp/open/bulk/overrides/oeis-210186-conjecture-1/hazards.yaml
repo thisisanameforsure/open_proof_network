@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: '''1 ≤ n'' is the sequence''s own domain: the module docstring says ''For $n \ge 1$, $a(n)$ is ...'', and the conjecture is ''all the terms are primes''.'

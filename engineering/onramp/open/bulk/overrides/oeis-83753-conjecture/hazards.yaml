@@ -1,0 +1,6 @@
+- checker: off-by-one-range
+  location: 1 < m
+  justification: '''1 < m'' is the source''s ''no palindromic numbers greater than 1 which are the fifth or higher power''; m = 0, 1 are trivially powers and are excluded on purpose.'
+- checker: off-by-one-range
+  location: 5 ≤ k
+  justification: '''5 ≤ k'' is the source''s ''the fifth or higher power'' (inclusive).'

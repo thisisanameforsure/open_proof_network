@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: 2 * n ^ k - 1
+  justification: '2 * n^k - 1 cannot truncate: k > 0 and n ≥ 2 give 2 * n^k ≥ 4.'
+- checker: off-by-one-range
+  location: 2 ≤ n
+  justification: '2 ≤ n is the sequence''s own range: ''a(n) = min{k ≥ 1 | Prime(2·n^k − 1)} for n ≥ 2'' (n = 0, 1 give no prime, as the registry''s a_0 and a_1 show).'

@@ -1,0 +1,27 @@
+F14-T48 — a library module's `local notation` reaches no other file, and its port keeps it local (2026-12-03)
+
+Finding (admission run 3, 46971683886): dickson-, schinzel-, bunyakovsky-, bateman-horn-conjecture and
+lehmer-mahler-measure-problem refused with "The argument X has type ?m.1[X] but is expected to have
+type Type … in the application MvPolynomial.homogeneousSubmodule". Each statement writes Mathlib's
+polynomial ring `ℤ[X]`. The library's AlgebraicGeometry/ProjectiveSpace.lean declares
+`local notation "ℤ[" n "]" => homogeneousSubmodule n ℤ`. Two driver faults compounded:
+  1. `_scan_library` indexed a `local` notation as the module's vocabulary, so the literal `ℤ[`
+     in each statement ported the module;
+  2. `port_body` makes every `local notation` plain — right for a problem file's own notations (the
+     statement imports their port), wrong for a library module, where it then captured `ℤ[X]`.
+
+Red first: gate/tests/test_finding_wave_local_notation.py
+  test_a_local_library_notation_ports_nothing                 FAILED (port: AlgebraicGeometryProjectiveSpace)
+  test_a_ported_library_module_keeps_its_notation_local       FAILED (`notation "ℤ[" …` made plain)
+  (the first test's first draft was red for an unclosable `ℤ[X]` binder; restated with `∃`)
+Fix: the library scan skips `local` notations; `port_body` makes `local` plain only for a problem
+file (`keep_theorems=False`).
+After: every wave-driver test file — 66 passed.
+
+Live check: run 3's 344 keys at T47 vs T48 against the registry at d8d031d, every file compared:
+  - six refused rows lose AlgebraicGeometryProjectiveSpace: bateman-horn, bunyakovsky, dickson,
+    schinzel, lehmer-mahler-measure-problem, green-93;
+  - FieldTheory/AbsoluteGaloisGroup.lean's `notation "G_K"` is `local` again in every draft carrying
+    it (seven admitted OEIS rows, kotzig, ringel and the two above): no draft's statement or Local.lean
+    writes `G_K`, and the registry declares it local, so this restores the registry's meaning;
+  - nothing else changes; no row is gained or lost.

@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: '1 ≤ ℓ'
+  justification: '''1 ≤ ℓ'' is the source''s own range: the docstring asks the question "for every ε>0 and ℓ ≥ 1" (inclusive), and Finset.Icc n (n + ℓ) is n(n+1)⋯(n+ℓ) as written.'

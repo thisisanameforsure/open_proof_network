@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n ≤ 15
+  justification: 'the docstring says a(n) = 0 iff ''n < 16 or n ∈ {18, 21, 24, 51, 84, 1011, 59586}''; on ℕ, n < 16 is n ≤ 15, and hn : 0 < n matches the sequence starting at n = 1 (the n-th positive odd integer 2n - 1).'

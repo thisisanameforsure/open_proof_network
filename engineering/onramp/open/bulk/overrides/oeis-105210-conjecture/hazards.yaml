@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 ≤ k
+  justification: 'starting values are positive integers (sequenceStartingAt k is ''the sequence starting at positive integer k'', A105210 starts at 393); 1 ≤ k excludes only the degenerate start 0.'

@@ -1,0 +1,29 @@
+== dry55old/banach-mazur-rotation-problem/Statement.lean
+== dry55old/casas-alvero-conjecture/Statement.lean
+1c1
+< theorem Opn.casas_alvero_conjecture {K L : Type*} [Field K] [Field L] [CharZero K] (hP' : HasCasasAlveroProp P) :
+---
+> theorem Opn.casas_alvero_conjecture {K L : Type*} [Field K] [Field L] [CharZero K] (P : K[X]) (hP' : HasCasasAlveroProp P) :
+== dry55old/eisenbud-green-harris/Statement.lean
+1c1
+< theorem Opn.eisenbud_green_harris {k : Type*} [Field k] {c : ℕ} (hc : c ≤ n) (d : Fin c → ℕ) (hd : Monotone d) (I : Ideal (MvPolynomial (Fin n) k)) (hI : I.IsHomogeneous (homogeneousSubmodule (Fin n) k)) (f : Fin c → MvPolynomial (Fin n) k) (hfd : ∀ i, (f i).IsHomogeneous (d i)) (hfI : ∀ i, f i ∈ I) (hf : RingTheory.Sequence.IsRegular (MvPolynomial (Fin n) k) (List.ofFn f)) :
+---
+> theorem Opn.eisenbud_green_harris {n : ℕ} {k : Type*} [Field k] {c : ℕ} (hc : c ≤ n) (d : Fin c → ℕ) (hd : Monotone d) (I : Ideal (MvPolynomial (Fin n) k)) (hI : I.IsHomogeneous (homogeneousSubmodule (Fin n) k)) (f : Fin c → MvPolynomial (Fin n) k) (hfd : ∀ i, (f i).IsHomogeneous (d i)) (hfI : ∀ i, f i ∈ I) (hf : RingTheory.Sequence.IsRegular (MvPolynomial (Fin n) k) (List.ofFn f)) :
+== dry55old/exists-is-small-cohen-macaulay/Statement.lean
+1c1
+< theorem Opn.exists_isSmallCohenMacaulay [IsAdicComplete (maximalIdeal R) R] :
+---
+> theorem Opn.exists_isSmallCohenMacaulay (R : Type u) [CommRing R] [IsNoetherianRing R] [IsLocalRing R] [IsAdicComplete (maximalIdeal R) R] :
+== dry55old/union-closed/Statement.lean
+1c1
+< theorem Opn.union_closed {n : Type*} [DecidableEq n] (Finset n) [Nonempty n] (h_ne_singleton_empty : A ≠ {∅}) (h_union_closed : IsUnionClosed A) :
+---
+> theorem Opn.union_closed {n : Type*} [DecidableEq n] {A : Finset (Finset n)} [Nonempty n] (h_ne_singleton_empty : A ≠ {∅}) (h_union_closed : IsUnionClosed A) :
+
+1023 1023 2 report lines changed
+OLD - `fc:FormalConjectures/Arxiv/math.0110202/BanachMazurRotation.lean#banach_mazur_rotation_problem` → `banach-mazur-rotation-problem/` (hand: Witness.lean)
+NEW - `fc:FormalConjectures/Arxiv/math.0110202/BanachMazurRotation.lean#banach_mazur_rotation_problem` → `banach-mazur-rotation-problem/` (hand: Witness.lean) (port: Local)
+
+OLD - `fc:FormalConjectures/Paper/CasasAlvero.lean#casas_alvero_conjecture` → `casas-alvero-conjecture/` (hand: Witness.lean) (port: ComputabilityBitstringEncoding ComputabilityComplexity Local)
+NEW - `fc:FormalConjectures/Paper/CasasAlvero.lean#casas_alvero_conjecture` → `casas-alvero-conjecture/` (hand: Witness.lean) (port: Local)
+

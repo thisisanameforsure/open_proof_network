@@ -1,0 +1,12 @@
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the docstring''s ''any integer $n > 1$ can be written as $x + y$ ($x, y > 0$)'' (exclusive; n = 1 has no such split).'
+- checker: off-by-one-range
+  location: 2 < k
+  justification: '''2 < k'' is the docstring''s range ''$2 < k \le 10$'' (exclusive: polygonal numbers start at k = 3).'
+- checker: off-by-one-range
+  location: k ≤ 10
+  justification: '''k ≤ 10'' is the docstring''s range ''$2 < k \le 10$'' (inclusive), and sunPolygonalPairs contains pairs with k = 10.'
+- checker: off-by-one-range
+  location: m ≤ 100
+  justification: '''m ≤ 100'' is the docstring''s range ''$k < m \le 100$'' (inclusive), and sunPolygonalPairs contains (7, 100).'

@@ -195,3 +195,26 @@ def test_a_root_in_the_context_is_declared_once(pinned: ResolvedToolchain, tmp_p
     assert composed.text.count("theorem Opn.r ") == 1
     assert body["okay"], body["stdout"]
     assert (checks.relation_verdict(body) or {}).get("matches") is True, body["stdout"]
+
+
+# --- F13-T39: the program's names resolve as the gate's do, whatever the statement opens
+
+#: Matrix's shape (Mathlib declares `Matrix.Exists`): a namespace with an `Exists` and a `True`,
+#: opened by the statement, as oeis-228591 and ten other witness-pass rows open `Matrix`.
+OPENS_EXISTS = (
+    "namespace Shadow\ndef Exists : Nat := 0\ndef True : Nat := 1\nend Shadow\n\nopen Shadow\n\n"
+    "theorem Opn.s : ∀ n : Nat, n = 0 → n + 0 = n := by\n  sorry\n"
+)
+
+
+def test_the_witness_program_survives_a_statement_that_opens_an_exists(
+    pinned: ResolvedToolchain, tmp_path: Path
+) -> None:
+    """The gate compiles WitnessType.lean as a module of its own; the service pastes it after the
+    statement, so the statement's `open Matrix` made ``Exists`` ambiguous (`Matrix.Exists`,
+    `Exists`) and no such statement could be pre-flighted (F14-T39's witness lanes, 11 rows)."""
+    witness = "theorem witness : ∃ (n : Nat), n = 0 := ⟨0, rfl⟩\n"
+    body = lean(pinned, tmp_path, checks.witness_text(OPENS_EXISTS, witness, "Opn.s"))
+    assert body["okay"], body["stdout"]
+    verdict = checks.witness_verdict(body)
+    assert verdict is not None and verdict["matches"] is True, body["stdout"]

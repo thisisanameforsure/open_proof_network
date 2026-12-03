@@ -1,0 +1,9 @@
+- checker: nat-sub
+  location: n ^ 2 - n
+  justification: 'n^2 - n cannot truncate on ℕ: n^2 ≥ n for every natural n.'
+- checker: nat-sub
+  location: n ^ 2 - n - p
+  justification: 'n^2 - n - p cannot truncate: p < 2n (a conjunct) and n > 4517 give n^2 - n - p > n^2 - 3n > 0, matching the source''s ''n^2 − n − p ... prime''.'
+- checker: off-by-one-range
+  location: 4517 < n
+  justification: '4517 < n is exclusive as the source says: ''Conjecture: For n > 4517, there is a prime p ∈ (n, 2n) such that both n^2 − n − p and n^2 + n + p are prime.'''

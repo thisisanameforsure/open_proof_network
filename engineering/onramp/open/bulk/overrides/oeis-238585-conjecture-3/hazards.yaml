@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: Nat.nth Nat.Prime (p - 1) - 1
+  justification: 'Nat.nth Nat.Prime (p - 1) is prime(p) ≥ 2, so subtracting 1 is exact and gives the docstring''s (prime(p) - 1).'
+- checker: nat-sub
+  location: n - 1
+  justification: 'n - 1 cannot truncate: hn gives n > 2, so Nat.nth Nat.Prime (n - 1) is the 1-indexed prime(n) of the docstring.'
+- checker: nat-sub
+  location: p - 1
+  justification: 'p - 1 cannot truncate: the statement requires p.Prime, so p ≥ 2 and Nat.nth Nat.Prime (p - 1) is the 1-indexed prime(p).'
+- checker: off-by-one-range
+  location: 2 < n
+  justification: '''2 < n'' is the conjecture''s own range: the docstring reads ''If $n > 2$ is not equal to $9$'' (exclusive), and n ≠ 9 is hypothesis hn9.'

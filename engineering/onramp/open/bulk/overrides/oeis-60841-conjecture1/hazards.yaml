@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 1 ≤ n
+  justification: '1 ≤ n is the source''s range: ''Conjecture: 1/det(M) is an integer only for n: 1 to 34, 36 and 38''; n = 0 (the empty matrix, det 1) is not a term and would falsify the iff, so excluding it is right.'

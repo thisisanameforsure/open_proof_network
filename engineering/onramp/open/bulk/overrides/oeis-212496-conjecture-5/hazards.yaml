@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: '-1 / √↑n'
+  justification: 'The divisor √n is positive: hn : 1 < n gives n ≥ 2, so Real.sqrt is read on a positive argument and -1/√n is Sun''s bound.'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the quoted guess ''b(n) < -1/√n for all n > 1'' (exclusive; b(1) = -1 = -1/√1, so n = 1 must be excluded).'

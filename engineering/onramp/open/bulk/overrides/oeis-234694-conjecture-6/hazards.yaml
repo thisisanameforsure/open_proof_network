@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: m - 1
+  justification: 'm - 1 cannot truncate: m = k + prime(n - k) with k ≥ 1 and the prime ≥ 2, so m ≥ 3; Nat.nth Nat.Prime is 0-indexed, so Nat.nth Nat.Prime (m - 1) is the source''s 1-indexed $\mathrm{prime}(m)$.'
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the statement requires k < n.'
+- checker: nat-sub
+  location: n - k - 1
+  justification: 'n - k - 1 cannot truncate: k < n gives n - k ≥ 1; the shift by one converts the source''s 1-indexed $\mathrm{prime}(n - k)$ to the 0-indexed Nat.nth Nat.Prime.'
+- checker: off-by-one-range
+  location: 3 < n
+  justification: '''3 < n'' is the source''s own range: the docstring reads ''Conjecture (iv): If $n > 3$, then there is a positive integer $k < n$ ...''.'

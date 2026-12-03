@@ -1,0 +1,6 @@
+- checker: div-zero
+  location: ↑{i ∈ Finset.Icc 1 n | OeisA153330.a i = some m}.card / ↑{i ∈ Finset.Icc 1 n | OeisA153330.a i = some (-m)}.card
+  justification: 'the denominator (count of -m) is 0 only before -m first occurs, finitely many n the limit ignores; if -m never occurs the source''s ratio has no limit 1 and Lean''s x/0 = 0 also fails to tend to 1, so the truth value is the source''s.'
+- checker: off-by-one-range
+  location: Finset.Icc 1 n
+  justification: 'the sequence is indexed from n = 1 (source: a(n) = A006577(n+1) - A006577(n) for n > 0; a 0 = none), so Icc 1 n counts exactly the first n terms.'

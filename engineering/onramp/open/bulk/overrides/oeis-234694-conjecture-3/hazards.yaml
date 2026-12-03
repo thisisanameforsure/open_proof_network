@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: m - 1
+  justification: 'm - 1 cannot truncate: m = k + prime(n − k) with 0 < k and a prime ≥ 2, so m ≥ 3 and m − 1 ≥ 2; Nat.nth Nat.Prime (m − 1) is the 1-indexed prime(m) of the source''s ''prime(m) + m''.'
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the conjunct k < n gives n − k ≥ 1, matching the source''s ''positive integer k < n''.'
+- checker: nat-sub
+  location: n - k - 1
+  justification: 'n - k - 1 cannot truncate: k < n gives n − k ≥ 1, so n − k − 1 ≥ 0 is exact, and Nat.nth Nat.Prime (n − k − 1) is the source''s 1-indexed prime(n − k).'
+- checker: off-by-one-range
+  location: 9 < n
+  justification: '''9 < n'' is exclusive as the source states: ''Conjecture (ii): If n > 9, then there is a positive integer k < n ...''.'

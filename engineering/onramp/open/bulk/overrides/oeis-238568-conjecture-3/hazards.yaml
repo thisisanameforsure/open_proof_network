@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: n ^ 2 + (k * n).primeCounting - 1
+  justification: 'n^2 + π(kn) - 1 cannot truncate: the hypothesis 6 < n gives n^2 ≥ 49, so the subtraction is exact, matching the source''s ''n^2 + π(kn) - 1 prime''.'
+- checker: off-by-one-range
+  location: 6 < n
+  justification: '''6 < n'' is verbatim from the source docstring: ''Conjecture (ii): For any integer n > 6, there is a positive integer k < n with n^2 + π(kn) - 1 prime.'''

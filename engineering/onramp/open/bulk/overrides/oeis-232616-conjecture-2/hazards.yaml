@@ -1,0 +1,15 @@
+- checker: nat-sub
+  location: x ^ n - n
+  justification: 'x ^ n - n cannot truncate: hx and hn give x ≥ 2 and n ≥ 2, so x^n ≥ 2^n > n and the difference is the integer x^n - n of the source equation.'
+- checker: off-by-one-range
+  location: 1 < m
+  justification: '''1 < m'' is the docstring''s ''with $m, n, x, y > 1$'' (exclusive).'
+- checker: off-by-one-range
+  location: 1 < n
+  justification: '''1 < n'' is the docstring''s ''with $m, n, x, y > 1$'' (exclusive).'
+- checker: off-by-one-range
+  location: 1 < x
+  justification: '''1 < x'' is the docstring''s ''with $m, n, x, y > 1$'' (exclusive).'
+- checker: off-by-one-range
+  location: 1 < y
+  justification: '''1 < y'' is the docstring''s ''with $m, n, x, y > 1$'' (exclusive).'

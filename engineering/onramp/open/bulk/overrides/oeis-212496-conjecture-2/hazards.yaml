@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: 324 < n
+  justification: '''324 < n'' is exclusive as the source states: ''he guessed that a(n) > √n for any n > 324''.'

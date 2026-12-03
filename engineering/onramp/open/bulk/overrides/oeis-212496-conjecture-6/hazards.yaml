@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: -Real.log (Real.log ↑n) / √↑n
+  justification: 'the divisor √n is positive: the statement assumes n > 2008, so n ≥ 2009 > 0.'
+- checker: junk-value
+  location: Real.log (Real.log ↑n)
+  justification: 'Real.log (Real.log n) is read only for n > 2008 (hypothesis hn), where log n > 7 > 1, so the inner log is positive and the outer log is a genuine value.'
+- checker: off-by-one-range
+  location: 2008 < n
+  justification: '''2008 < n'' is the source''s own range: the docstring quotes Sun, ''$b(n) > -\log(\log(n))/\sqrt{n}$ for $n > 2008$'' (exclusive).'

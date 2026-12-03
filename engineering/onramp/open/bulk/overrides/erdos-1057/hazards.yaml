@@ -1,3 +1,9 @@
 - checker: div-zero
   location: Real.log (Erdos1057.carmichaelCounting x) / Real.log x
   justification: '`Real.log (carmichaelCounting x) / Real.log x` is the exponent in C(x) = x^{1-o(1)}, and the statement is a limit along atTop, so only x > 1 matters, where Real.log x > 0; the value at x ≤ 1 (Lean''s 0) does not affect the limit.'
+- checker: junk-value
+  location: Real.log (Erdos1057.carmichaelCounting x)
+  justification: The statement is a limit as x → ∞ (atTop); for x ≥ 561 (the first Carmichael number) C(x) ≥ 1, so log C(x) is the genuine logarithm on a tail, and values at small x cannot affect the limit 'C(x) = x^{1-o(1)}'.
+- checker: junk-value
+  location: Real.log x
+  justification: log x is evaluated in a limit x → ∞ (atTop), where x > 1 eventually; the junk region x ≤ 0 lies outside every tail and cannot affect the limit.

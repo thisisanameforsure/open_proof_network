@@ -1,3 +1,9 @@
 - checker: div-zero
   location: 1 / Real.log ↑n
   justification: 1 / Real.log ↑n is the problem's 1/log n in f(α,n); the statement is a limit as n → ∞ (Tendsto … atTop), so the finitely many n ≤ 1 where log n = 0 and Lean returns 0 do not affect the claim, and for n ≥ 2 the denominator is positive.
+- checker: off-by-one-range
+  location: Finset.Icc 1 n
+  justification: 'Icc 1 n is the source''s summation range: the docstring writes $\sum_{1\leq k\leq n}$, both ends inclusive.'
+- checker: off-by-one-range
+  location: Set.Ioo 0 1
+  justification: 'Ioo 0 1 is the source''s range for α: ''For any $0<\alpha<1$'' and ''α∈(0,1)'', both ends exclusive (an endpoint has measure zero anyway).'

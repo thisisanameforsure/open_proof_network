@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: '(x * y) ^ 2 + x * y - 1'
+  justification: '(x * y) ^ 2 + x * y - 1 cannot truncate: 0 < x and 0 < y give x*y ≥ 1, so the expression is ≥ 1 and is the source''s (xy)^2 + xy - 1.'
+- checker: off-by-one-range
+  location: 'n > 1157'
+  justification: '''n > 1157'' is the docstring''s ''any integer n > 1157'' (exclusive).'

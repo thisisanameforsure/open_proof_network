@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: n > 2
+  justification: 'verbatim from the docstring: ''Conjecture (i), part 1: a(n) > 0 for all n > 2''; the tests show a 1 = a 2 = 0, a 3 = 1.'

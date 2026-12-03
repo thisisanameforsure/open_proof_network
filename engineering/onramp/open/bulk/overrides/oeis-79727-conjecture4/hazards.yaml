@@ -1,0 +1,3 @@
+- checker: nat-sub
+  location: '∏ p ∈ S, p - 1'
+  justification: 'Big-operator bodies parse at precedence 67, so this is (∏ p ∈ S, p) - 1 = n - 1 as in the source ''a((n-1)/2)''; n is a product of primes (hS), so n ≥ 1 and no truncation (empty S gives n = 1, a(0) = 1, divisible by 1).'

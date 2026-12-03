@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: '(↑i + 1) % n'
+  justification: 'The modulus is n and hn : n > 1, so (i + 1) % n is the cyclic successor index π(n) → π(1) of the source, never a mod-by-zero.'
+- checker: nat-sub
+  location: '2 * (↑(π i) + 1) * (↑(π ⟨(↑i + 1) % n, ⋯⟩) + 1) - 1'
+  justification: '2·(π(i)+1)·(π(i+1)+1) - 1 cannot truncate: both factors are ≥ 1 (values are shifted Fin indices +1), so the product is ≥ 2 and this is the source''s 2π(i)π(i+1) - 1.'
+- checker: off-by-one-range
+  location: 'n > 1'
+  justification: '''n > 1'' is the docstring''s ''For any integer n > 1'' (exclusive).'

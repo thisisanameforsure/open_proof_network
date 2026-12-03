@@ -1,0 +1,12 @@
+- checker: nat-sub
+  location: n - k
+  justification: 'n - k cannot truncate: the conjunct k < n gives n - k ≥ 1.'
+- checker: nat-sub
+  location: n - k - 1
+  justification: 'n - k - 1 is the shift from the source''s 1-indexed prime(n − k) to Mathlib''s 0-indexed Nat.nth Nat.Prime; since k < n, n - k ≥ 1 and the subtraction is exact (prime(1) = nth 0 = 2).'
+- checker: nat-sub
+  location: p - 1
+  justification: 'p - 1 is the same 1-to-0-index shift for prime(p); p = k + prime(n−k) ≥ 1 + 2 = 3, so p - 1 is exact.'
+- checker: off-by-one-range
+  location: 51 < n
+  justification: '51 < n is exclusive as the source says: ''Conjecture (i): For any integer n > 51 there is a positive integer k < n such that p = k + prime(n − k) and prime(p) + p + 1 are both prime.'''

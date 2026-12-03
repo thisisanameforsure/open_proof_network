@@ -1,0 +1,3 @@
+- checker: off-by-one-range
+  location: '2 ≤ q'
+  justification: '''2 ≤ q'' is the problem''s own range: the source opens ''Let p > q ≥ 2 be two coprime integers'' (inclusive), and q < p is the strict half.'

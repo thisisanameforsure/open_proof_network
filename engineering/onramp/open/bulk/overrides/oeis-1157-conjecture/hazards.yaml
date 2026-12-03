@@ -1,0 +1,9 @@
+- checker: div-zero
+  location: ↑((ArithmeticFunction.sigma k) n₁) / ↑n₁ ^ k
+  justification: 'the divisor n₁^k is nonzero: the statement assumes 0 < n₁ (source: n = 1,2,3,...).'
+- checker: div-zero
+  location: ↑((ArithmeticFunction.sigma k) n₂) / ↑n₂ ^ k
+  justification: 'the divisor n₂^k is nonzero: the statement assumes 0 < n₂ (source: n = 1,2,3,...).'
+- checker: off-by-one-range
+  location: 2 ≤ k
+  justification: '''2 ≤ k'' is the source''s own range (inclusive): ''For each k = 2,3,..., all the rational numbers σ_k(n)/n^k ... have pairwise distinct fractional parts''.'

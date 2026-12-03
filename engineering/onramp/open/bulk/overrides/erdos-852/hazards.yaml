@@ -1,0 +1,3 @@
+- checker: junk-value
+  location: Real.log x
+  justification: 'x tends to infinity (∀ᶠ x in atTop), so eventually x > 1 and log x > 0; the junk value of Real.log at non-positive x is never read by an eventually-statement.'
