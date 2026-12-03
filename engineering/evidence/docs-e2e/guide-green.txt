@@ -1,0 +1,65 @@
+............F...F....................................................... [ 28%]
+........................................................................ [ 56%]
+........................................................................ [ 85%]
+.....................................                                    [100%]
+=================================== FAILURES ===================================
+_________________________ test_graph_copy_is_identical _________________________
+
+    def test_graph_copy_is_identical() -> None:
+        """D-35: the graph carries a copy of the tested document, byte for byte (skipped when the
+        sibling checkout is not present, as in CI)."""
+        if not GRAPH_COPY.is_file():
+            pytest.skip(f"{GRAPH_COPY} is not checked out beside this repo")
+>       assert GRAPH_COPY.read_bytes() == DOC.read_bytes(), "the graph's AGENTS.md drifted; recopy it"
+E       AssertionError: the graph's AGENTS.md drifted; recopy it
+E       assert b'# AGENTS.md...ors:end -->\n' == b'# AGENTS.md...ors:end -->\n'
+E         
+E         At index 1424 diff: b' ' != b'\n'
+E         Use -v to get more diff
+
+gate/tests/test_walkthrough.py:236: AssertionError
+___________________________ test_fast_check_section ____________________________
+
+    def test_fast_check_section() -> None:
+        """F13-AC10: the fast check is documented where an agent iterates, after the precheck: it
+        names AXLE as a third party, says the answer is not a verdict and the text leaves the network,
+        names the three gaps the lint reports and where the mapping is served, and the MCP appendix
+        lists the tool. Its command is an ordinary block, executed by the AC1 run like any other."""
+        markdown = DOC.read_text(encoding="utf-8")
+        start = markdown.index("### Iterating fast: `POST /check`")
+        assert markdown.index("### On the HTTP path: `POST /precheck`") < start
+        end = markdown.index("\n## ", start)
+        section = markdown[start:end]
+        for needle in (
+            "AXLE",
+            "third party",
+            "never authoritative",
+            "leave the network",
+            "imports-differ",
+            "helper-declarations",
+            "sorry-present",
+            "GET /hosted-checkers.json",
+            "check_lean",
+            '"mode": "verify"',
+        ):
+            assert needle in section, f"the fast-check section does not say {needle!r}"
+        assert "```sh manual" not in section, "the fast-check command must run in the AC1 walkthrough"
+        appendix = markdown[markdown.index("## Appendix: the MCP tools") :]
+>       assert "| `check_lean` | `POST /check` |" in appendix
+E       assert '| `check_lean` | `POST /check` |' in "## Appendix: the MCP tools (D-28)\n\nEvery MCP operation is exactly one of the calls above; there is no MCP-only capa...ss's id in\n`tooling.harness` when you submit; it is recorded, never checked (D-23, D-1).\n\n<!-- connectors:end -->\n"
+
+gate/tests/test_walkthrough.py:308: AssertionError
+=============================== warnings summary ===============================
+api/tests/api_fakes.py:32
+  /Users/mikehiggins/Desktop/repos/opn-docs-e2e/api/tests/api_fakes.py:32: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/mikehiggins/Desktop/repos/opn-docs-e2e/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED gate/tests/test_walkthrough.py::test_graph_copy_is_identical - Asserti...
+FAILED gate/tests/test_walkthrough.py::test_fast_check_section - assert '| `c...
+2 failed, 251 passed, 2 deselected, 2 warnings in 11.93s

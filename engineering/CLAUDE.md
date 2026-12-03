@@ -2144,3 +2144,9 @@ The law of the project:
   again** (`origin/$b:targets/...`), so a count of 123 "new" pins was 121 old: brace it, and
   distrust a count that comes out all one way.
 
+- 2026-12-03 — A guard can be green because it read almost nothing. The test that held AGENTS.md's MCP
+  appendix to the schemas matched 11 of 42 rows (an empty last cell broke its pattern), passed, and was
+  reported as covering the guide; so was a route check that never opened the guide (an older test did).
+  A test that scans a document asserts how much it read (`found == set(BY_NAME)`). And "the output
+  blocks are not compared", said after a grep that found nothing, was false: the runner was one import
+  away. An empty grep is not a finding (F10-T51).
