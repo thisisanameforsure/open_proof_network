@@ -1851,30 +1851,116 @@ svg.dag[data-view^="hard/"] .node.harder, svg.dag[data-view^="hard/"] .junction.
   .picker-head .route-tabs button { min-height: 44px; padding: 4px 16px; }
 }
 
-/* F35-T9 (D-37 v3.53): the shown grouping on a problem page — one static section, an outline. */
-.grouping { max-width: 92ch; padding-bottom: var(--s8); }
-.grouping .g-title { margin: var(--s3) 0 var(--s2); font-size: 17px; }
-.grouping .g-sub { margin: var(--s6) 0 var(--s2); font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.grouping ul.g-docs, .grouping ul.g-others, .grouping ul.g-diffs { margin: 0; padding-left: var(--s6); font-size: 15px; }
-.grouping li { overflow-wrap: anywhere; }
-.grouping ol.g-outline { list-style: none; margin: 0; padding: 0; }
-.grouping ol.g-outline ol.g-outline { margin: var(--s3) 0 0 var(--s1); padding-left: var(--s5); border-left: 1px solid var(--rule); }
-.grouping .g-item { margin: 0 0 var(--s5); }
-.grouping .g-item:last-child { margin-bottom: 0; }
-.grouping .g-item p { margin: 2px 0; }
-.grouping .g-kind { font-family: var(--sans); font-size: 12.5px; color: var(--muted); margin-left: var(--s2); }
-.grouping .g-not { font-family: var(--sans); font-size: 12.5px; margin-left: var(--s2); white-space: nowrap; }
-.grouping .g-unformalized > .g-head strong { color: var(--muted); }
-.grouping .g-summary { font-size: 15.5px; }
-.grouping .g-anchor, .grouping .g-members, .grouping .g-foot, .grouping .g-coverage { font-family: var(--sans); font-size: 13.5px; color: var(--muted); }
-.grouping .g-quote { font-family: var(--serif); font-style: italic; }
-.grouping code { font-size: 12.5px; overflow-wrap: anywhere; }
-.grouping dl.g-diff { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--s4); margin: var(--s1) 0 var(--s3); font-size: 14.5px; }
-.grouping dl.g-diff dt { font-family: var(--sans); font-size: 13px; color: var(--muted); }
-.grouping dl.g-diff dd { margin: 0; overflow-wrap: anywhere; }
-.grouping .g-diff-head { margin: 0; }
-.grouping .g-coverage { margin-top: var(--s5); }
+/* F35-T9, F36-T5 (D-37): the problem page's one line to the paper page, and the paper page: a
+   checked box and the drafter's box, then the paper with a label column beside it. The column is
+   floats with no script: each note hangs in the right margin at its passage, and an opened note
+   pushes only the notes below it, never the paper. A label is always a word in a plain tag. */
 .imported-mark { margin-left: var(--s2); }
+p.grouping { font-size: 16px; max-width: 92ch; }
+.paper-top { padding: calc(var(--s8) * 1.1) 0 var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
+.paper-top > * { margin: 0; }
+.paper-top h1.informal-big { font-size: 28px; line-height: 1.35; max-width: 64ch; overflow-wrap: anywhere; }
+.head-note, .credit, .root-line, .import-line, .fence, .notice, .lean-note, .checked-state, .count-line { font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+.head-note { font-weight: 600; }
+.root-line .status, .paper-doc .status, .lean-only .status { white-space: nowrap; }
+.two-boxes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: var(--s4); }
+.checked, .drafted { min-width: 0; padding: 0 16px 14px; border-radius: var(--radius); overflow-wrap: anywhere; }
+.checked { background: var(--surface); border: 2px solid var(--proved); }
+.drafted { border: 2px dashed var(--muted); }
+.checked > h2, .drafted > h2 { margin: 0 -16px 10px; padding: 6px 16px; font-family: var(--sans); font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.checked > h2 { background: var(--proved); color: var(--paper); }
+.drafted > h2 { background: var(--tint); color: var(--ink); border-bottom: 2px dashed var(--muted); }
+.checked p, .drafted p { margin: 0 0 8px; }
+.lean-note { font-size: 13px; color: var(--muted); }
+.checked-state { font-weight: 600; border-top: 1px solid var(--rule); padding-top: 8px; }
+.def-fold, .check-facts { font-family: var(--sans); font-size: 13.5px; }
+.def-fold > summary { padding: 3px 0; cursor: pointer; }
+.check-facts { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--rule); }
+.verdict { font-size: 16.5px; line-height: 1.5; }
+.count-line { font-weight: 600; }
+ul.results { list-style: none; margin: 0; padding: 0; font-family: var(--sans); }
+ul.results li { padding: 7px 0; border-top: 1px solid var(--rule); }
+.res-name { font-family: var(--serif); font-size: 16px; margin-right: 8px; }
+.res-short, .res-why { display: block; font-size: 13.5px; line-height: 1.5; }
+.res-why { color: var(--muted); }
+.fence { margin: var(--s6) 0 0; padding-top: 8px; border-top: 2px dashed var(--muted); font-weight: 600; }
+.st { display: inline-block; font-family: var(--sans); font-size: 12.5px; font-weight: 600; line-height: 18px; padding: 0 7px; border: 1px solid var(--ink); border-radius: 3px; background: var(--surface); color: var(--ink); white-space: nowrap; text-indent: 0; }
+.st-weaker, .st-part, .st-both, .st-different, .st-route { background: var(--tint); }
+.st-none, .st-only { border-style: dashed; background: transparent; }
+
+/* Lean: wrapped with a hanging indent, never cut. */
+pre.paper-lean { margin: 6px 0 8px; padding: 10px 12px; font-size: 12.5px; line-height: 1.55; white-space: normal; overflow: visible; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
+.paper-lean .ll { display: block; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.55em; }
+.paper-lean .i0 { padding-left: 4ch; text-indent: -4ch; } .paper-lean .i1 { padding-left: 6ch; text-indent: -4ch; } .paper-lean .i2 { padding-left: 8ch; text-indent: -4ch; } .paper-lean .i3 { padding-left: 10ch; text-indent: -4ch; } .paper-lean .i4 { padding-left: 12ch; text-indent: -4ch; } .paper-lean .i5 { padding-left: 14ch; text-indent: -4ch; } .paper-lean .i6 { padding-left: 16ch; text-indent: -4ch; } .paper-lean .i7 { padding-left: 18ch; text-indent: -4ch; } .paper-lean .i8 { padding-left: 20ch; text-indent: -4ch; } .paper-lean .i9 { padding-left: 22ch; text-indent: -4ch; } .paper-lean .i10 { padding-left: 24ch; text-indent: -4ch; } .paper-lean .i11 { padding-left: 26ch; text-indent: -4ch; } .paper-lean .i12 { padding-left: 28ch; text-indent: -4ch; }
+
+/* the paper */
+.paper-doc > .cue { font-family: var(--sans); font-size: 14px; line-height: 1.5; max-width: 110ch; }
+.paper-top, .paper-doc, .lean-only, .paper-record { overflow-wrap: anywhere; }
+.paper-doc > h2, .lean-only > h2, .paper-record > h2 { margin: calc(var(--s8) * 1.2) 0 var(--s2); }
+.paper-text { display: flow-root; padding-right: 440px; margin-top: var(--s5); }
+.note-col { float: right; clear: right; width: 400px; margin: 0 -440px 6px 0; font-family: var(--sans); }
+.paper-col { font-size: 17px; line-height: 1.62; max-width: 70ch; overflow-wrap: anywhere; }
+.paper-col p { margin: 0 0 calc(var(--s4) - 4px); }
+.paper-col .nw { white-space: nowrap; }
+.paper-col .tex-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.paper-col .katex-display { margin: .4em 0; padding: 3px 0 7px; }
+.paper-col .tex-title { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+.paper-col .tex-author { font-size: 17px; margin: 0 0 4px; }
+.paper-col .tex-front, .paper-col .tex-thanks { font-size: 14px; color: var(--muted); margin: 0 0 4px; }
+.paper-col .p-sec { font-size: 22px; margin: var(--s6) 0 var(--s3); }
+.paper-col .p-sec .sec { margin-right: 6px; }
+.paper-col .abs-label { font-family: var(--sans); font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+.paper-col .thm { margin: var(--s3) 0 var(--s4); }
+.paper-col .thm p { margin: 0 0 var(--s2); }
+.paper-col .bib { list-style: none; padding: 0; margin: 0; font-size: 15px; }
+.paper-col .bib li { padding-left: 2.4em; text-indent: -2.4em; margin: 0 0 6px; }
+.paper-col .bib .katex { text-indent: 0; }
+.paper-col a.cite, .paper-col a.xref { text-decoration: none; }
+.mk { border-top: 1px solid var(--rule-strong); overflow-wrap: anywhere; }
+.mk > summary { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 5px 0 6px; cursor: pointer; }
+.mk > summary::before, .fold > summary::before { content: "+"; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.mk[open] > summary::before, .fold[open] > summary::before { content: "\2212"; }
+.mk-t { font-family: var(--serif); font-size: 15px; line-height: 1.3; flex: 1 1 180px; }
+.mk-n, .mk-line, .mk-sum { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.mk-sum { color: var(--ink); font-size: 14px; }
+.mk-how { font-size: 13.5px; line-height: 1.5; }
+.mk-body { padding: 2px 0 12px; }
+.mk-body p { margin: 0 0 6px; }
+.mk-body .g-quote { font-family: var(--serif); font-style: italic; }
+.mk-body .col-label, .unplaced > .col-label, .paper-empty > .col-label { font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 10px 0 2px; }
+.mk-body ul { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; line-height: 1.5; }
+.mk-body li { padding: 5px 0; border-top: 1px solid var(--rule); }
+.cmp { border: 1px solid var(--rule); border-left: 3px solid var(--rule-strong); border-radius: var(--radius); padding: 8px 12px; margin: 6px 0; background: var(--surface); }
+.cmp-head { font-size: 13px; }
+.cmp dl { margin: 0; }
+.cmp dt { font-size: 12px; color: var(--muted); }
+.cmp dd { margin: 0 0 4px; font-family: var(--serif); font-size: 14.5px; line-height: 1.45; }
+/* a formula KaTeX cannot break (\left…\right) scrolls in its own line of text, never the page */
+.paper-top > h1, .drafted p, ul.results li, .paper-col p, .paper-col .bib li, .mk-t, .fold-t, .mk-body p, .mk-body dd, .mk-body ul.steps li, .paper-record p { min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+.no-lean { font-size: 13px; color: var(--muted); }
+.fold { border: 1px dashed var(--muted); border-radius: var(--radius); margin: 4px 0 var(--s4); padding: 0 14px; }
+.fold > summary { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 10px 0; cursor: pointer; font-family: var(--sans); font-size: 14px; }
+.fold-t { font-family: var(--serif); font-size: 16px; }
+.fold .note-col { float: none; width: auto; margin: 0 0 8px; }
+.paper-empty { border: 1px dashed var(--muted); border-radius: var(--radius); padding: 14px 18px; margin: var(--s4) 0; max-width: 92ch; }
+.paper-empty p { margin: 0; }
+.unplaced { max-width: 92ch; font-family: var(--sans); margin: var(--s4) 0; }
+.paper-record h3 { margin: var(--s5) 0 var(--s2); font-size: 17px; }
+.paper-record ul { margin: 0; padding-left: var(--s6); font-family: var(--sans); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+dl.label-key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 28px; margin: 0; }
+dl.label-key dd { margin: 2px 0 6px; font-family: var(--sans); font-size: 13px; line-height: 1.4; color: var(--muted); }
+@media (max-width: 1100px) {
+  .paper-text { padding-right: 0; }
+  .p-row { display: flex; flex-direction: column; }
+  .note-col { order: 2; float: none; width: auto; margin: -4px 0 var(--s4); }
+  .paper-col { min-width: 0; max-width: 70ch; }
+  .two-boxes, dl.label-key { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .paper-top h1.informal-big { font-size: 22px; }
+  .mk > summary { min-height: 40px; align-items: center; }
+  .paper-col .katex { font-size: 1.1em; }
+}
 
 /* F38-T4 (R6-R8): the Watch section. The video on the left, the label (who drafted it, who signed
    it) beside it; the parts as a list under both, each given a time button by watch.js only once the

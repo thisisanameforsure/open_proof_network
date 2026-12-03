@@ -18,7 +18,7 @@ import re
 from collections import Counter
 from dataclasses import replace
 from html import escape, unescape
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from string import Template
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -39,7 +39,7 @@ from opn_gate import glosses as glossesmod
 from opn_gate import graph as graphmod
 from opn_gate import ledger as ledgermod
 from opn_gate import names as namesmod
-from opn_site import activity, dag, links, one_view, prose
+from opn_site import activity, dag, links, one_view, paper_view, prose
 from opn_site.config import DEFAULT_TEST_IDENTITIES
 from opn_site.model import (
     ADMITTED_BY_CURATOR,
@@ -405,26 +405,8 @@ READING_LABELS: tuple[tuple[str, str], ...] = (
 )
 #: F20-T8 (R14, D-36): the fixed label every explainer version renders under.
 EXPLAINER_LABEL = "unverified prose about a kernel-checked proof"
-#: F35-T9 (D-37 v3.53): the one label every grouping is shown under, signed or not. A grouping is
-#: commentary on structure and never evidence; a signature confirms a reading, it checks nothing.
-GROUPING_LABEL = "Commentary, unverified until signed"
-#: A group's kind and a difference's relation in plain words (``grouping/v2``'s two enums).
-GROUP_KIND_WORDS = {
-    "statement": "statement of the paper",
-    "proof-step": "step of a proof in the paper",
-    "cited-result": "result the paper cites",
-    "definitions": "definitions",
-    "plumbing": "plumbing, no counterpart in the paper",
-    "agent-proposed": "group proposed from the Lean alone",
-}
-GROUP_RELATION_WORDS = {
-    "equal": "the Lean says the same",
-    "stronger": "the Lean is stronger",
-    "weaker": "the Lean is weaker",
-    "more-general": "the Lean is more general",
-    "different-definition": "the Lean uses a different definition",
-    "partial": "the Lean proves part of it",
-}
+#: The footer's line on every page but one (``paper_view.MOTTO``).
+MOTTO = "Every result checked by Lean. Every attempt kept. Done when a person has explained it."
 #: D-6 v3.53: what the "imported" mark means, on hover or focus.
 IMPORTED_WORDS = (
     "Imported: the proof entered with the Lean its authors wrote, built and kernel-checked "
@@ -1694,6 +1676,7 @@ class Renderer:
         self.words = wording(site.steward_rule_enforced)
         #: F34-T5: each target's ledger entries and newest date, read once (``activity``).
         self._activity: dict[str, tuple[int, str | None]] | None = None
+        self._readings: dict[str, paper_view.Reading | None] = {}
 
     # -- links -------------------------------------------------------------------------------
 
@@ -1759,9 +1742,11 @@ class Renderer:
         path: str | None = None,
         head: str = "",
         script: str = "",
+        motto: str = MOTTO,
     ) -> str:
         """The frame: masthead, the body, the provenance bar (R2). ``path`` marks the current
-        nav entry; ``head`` and ``script`` are the page's own same-origin extras (R10)."""
+        nav entry; ``head`` and ``script`` are the page's own same-origin extras (R10); ``motto``
+        is the footer's line, which a page of unchecked commentary replaces (F36-T5)."""
         links_ = []
         for p, label in NAV:
             current = ' aria-current="page"' if p == path else ""
@@ -1802,6 +1787,7 @@ class Renderer:
             action_label=esc(NAV_ACTION[1]),
             head=head,
             body=body,
+            motto=esc(motto),
             script=session + script,
             commit=esc(commit),
             commit_short=esc(commit[:12]),
@@ -3743,264 +3729,46 @@ class Renderer:
             return ""
         return self.hover("imported", esc(IMPORTED_WORDS), classes="tag tag-outline imported-mark")
 
-    # -- F35-T9 (D-37 v3.53): the shown grouping, as an outline --------------------------------
+    # -- F36-T5 (D-37): the proof beside its paper ---------------------------------------------
 
-    @staticmethod
-    def grouping_signed_words(entry: dict[str, Any]) -> str:
-        signers = [str(s["signer"]) for s in entry.get("signers") or []]
-        return f"signed by {', '.join(signers)}" if signers else "not signed"
+    def paper_reading(self, tv: TargetView) -> paper_view.Reading | None:
+        """The shown grouping as both pages read it, so the one line and the page cannot differ."""
+        assert tv.groupings is not None
+        if tv.target_id not in self._readings:
+            self._readings[tv.target_id] = paper_view.read(tv.groupings)
+        return self._readings[tv.target_id]
 
-    def grouping_member(self, tv: TargetView, member: dict[str, Any]) -> str:
-        """A node linked to its page; a declaration or a module prefix as a code name."""
-        if "node" in member:
-            nid = str(member["node"])
-            if nid in tv.nodes:
-                return f'<a href="{esc(self.node_path(tv.target_id, nid))}">{esc(nid)}</a>'
-            return f"<code>{esc(nid)}</code>"
-        if "declaration" in member:
-            return f"<code>{esc(member['declaration'])}</code>"
-        if "external" in member:
-            return f"<code>{esc(member['external'])}</code>, from outside this target"
-        view = tv.groupings
-        prefixes = ", ".join(str(m) for m in member["modules"])
-        n = view.under.get((str(member["import"]), prefixes)) if view else None
-        count = f" ({n} declaration{'' if n == 1 else 's'})" if n is not None else ""
-        return f"everything under <code>{esc(prefixes)}</code>{count}"
-
-    def grouping_members(self, tv: TargetView, group: dict[str, Any]) -> str:
-        members = list(group["members"])
-        if not members:
-            return '<p class="g-members">no members</p>'
-        nodes = sum(1 for m in members if "node" in m)
-        decls = sum(1 for m in members if "declaration" in m)
-        prefixes = sum(1 for m in members if "modules" in m)
-        counts = [
-            f"{n} {word}{'' if n == 1 else plural}"
-            for n, word, plural in (
-                (nodes, "node", "s"),
-                (decls, "declaration", "s"),
-                (prefixes, "module prefix", "es"),
-            )
-            if n
-        ]
-        listed = ", ".join(self.grouping_member(tv, m) for m in members)
-        return f'<p class="g-members">{" · ".join(counts)}: {listed}</p>'
-
-    def grouping_anchor(self, tv: TargetView, group: dict[str, Any]) -> str:
-        """Where in the document a group sits, in words (a label, a line range, a section, a
-        page), the document named when it is not the record's first, the quoted phrase after."""
-        anchor = group["anchor"]
-        view = tv.groupings
-        if anchor is None or view is None or view.shown is None:
+    def grouping_section(self, tv: TargetView) -> str:
+        """One line on the problem page, linking the paper page; nothing for a target with no
+        ``groupings.json``."""
+        if tv.groupings is None:
             return ""
-        documents = view.shown["documents"]
-        did = str(anchor["document"])
-        parts: list[str] = []
-        if documents and did != str(documents[0]["id"]):
-            title = next((str(d["title"]) for d in documents if str(d["id"]) == did), did)
-            parts.append(esc(title))
-        if "section" in anchor:
-            parts.append(f"section {esc(anchor['section'])}")
-        if "page" in anchor:
-            parts.append(f"page {esc(anchor['page'])}")
-        if "label" in anchor:
-            parts.append(f"label <code>{esc(anchor['label'])}</code>")
-        if "lines" in anchor:
-            first, last = anchor["lines"]
-            words = f"lines {first}\u2013{last}" if first != last else f"line {first}"
-            main = view.held.get(did)
-            if main is not None:  # the held source's own lines, at the rendered commit
-                url = f"{self.repo_url}/blob/{self.site.commit}/{main}#L{first}-L{last}"
-                words = f'<a class="file" href="{esc(url)}">{words}</a>'
-            parts.append(words)
-        quoted = (
-            prose.inline_statement(str(anchor["quote"]), allowed_urls=frozenset())
-            if "quote" in anchor
-            else ""
-        )
-        quote = f' <q class="g-quote math">{quoted}</q>' if quoted else ""
-        return f'<p class="g-anchor">In the paper: {" · ".join(parts)}{quote}</p>'
-
-    def grouping_outline(self, tv: TargetView, groups: list[dict[str, Any]]) -> str:
-        """The groups as nested lists, in the record's order, a child under its parent."""
-        ids = {str(g["id"]) for g in groups}
-        children: dict[str | None, list[dict[str, Any]]] = {}
-        for g in groups:
-            parent = str(g["parent"]) if g["parent"] is not None else None
-            children.setdefault(parent if parent in ids else None, []).append(g)
-        seen: set[str] = set()
-
-        def level(parent: str | None) -> str:
-            items: list[str] = []
-            for g in children.get(parent, []):
-                gid = str(g["id"])
-                if gid in seen:  # a cycle the gate refuses; never followed twice
-                    continue
-                seen.add(gid)
-                kind = str(g["kind"])
-                missing = (
-                    ' <span class="flag-inline g-not">not formalized</span>'
-                    if g["coverage"] == "none"
-                    else ""
-                )
-                items.append(
-                    f'<li class="g-item{"" if g["coverage"] != "none" else " g-unformalized"}" '
-                    f'id="group-{esc(gid)}">'
-                    f'<p class="g-head"><strong>{math(str(g["title"]))}</strong> '
-                    f'<span class="g-kind">{esc(GROUP_KIND_WORDS.get(kind, kind))}</span>'
-                    f"{missing}</p>"
-                    f'<p class="g-summary">{math(str(g["summary"]))}</p>'
-                    f"{self.grouping_anchor(tv, g)}{self.grouping_members(tv, g)}"
-                    f"{level(gid)}</li>"
-                )
-            return f'<ol class="g-outline">{"".join(items)}</ol>' if items else ""
-
-        return level(None)
-
-    def grouping_differences(self, tv: TargetView, doc: dict[str, Any]) -> str:
-        differences = [c for c in doc["comparisons"] if c["relation"] != "equal"]
-        if not differences:
-            return (
-                '<p class="g-none">The record lists no difference between the paper and '
-                "the Lean.</p>"
-            )
-        titles = {str(g["id"]): str(g["title"]) for g in doc["groups"]}
-        items = []
-        for d in differences:
-            gid = str(d["group"])
-            member = f" ({self.grouping_member(tv, d['member'])})" if d["member"] else ""
-            relation = str(d["relation"])
-            items.append(
-                f'<li><p class="g-diff-head"><a href="#group-{esc(gid)}">'
-                f"{math(titles.get(gid, gid))}</a>{member}: "
-                f"<strong>{esc(GROUP_RELATION_WORDS.get(relation, relation))}</strong></p>"
-                '<dl class="g-diff"><dt>The paper says</dt>'
-                f"<dd>{math(str(d['document_says']))}</dd>"
-                f"<dt>The Lean says</dt><dd>{math(str(d['lean_says']))}</dd></dl></li>"
-            )
-        return f'<ul class="g-diffs">{"".join(items)}</ul>'
-
-    @staticmethod
-    def grouping_coverage(coverage: dict[str, Any] | None) -> str:
-        """R10's coverage, one line: per import the declarations in no group, then the groups the
-        paper states and the Lean does not prove. Nothing for a target with no import."""
-        if not coverage:
-            return ""
-        parts: list[str] = []
-        for imp in coverage["imports"]:
-            name = f"<code>{esc(imp['import'])}</code>"
-            if imp["unassigned"] is None:
-                parts.append(f"{name} has no declaration index yet")
-                continue
-            n, total = len(imp["unassigned"]), imp["declarations"]
-            parts.append(
-                f"{n} of {total} declaration{'' if total == 1 else 's'} of {name} "
-                f"{'is' if n == 1 else 'are'} in no group"
-            )
-        missing = coverage["not_formalized"]
-        if missing:
-            names = ", ".join(
-                f'<a href="#group-{esc(g["id"])}">{math(str(g["title"]))}</a>' for g in missing
-            )
-            count = f"{len(missing)} group{'' if len(missing) == 1 else 's'}"
-            parts.append(f"{count} not formalized ({names})")
-        else:
-            parts.append("every group is formalized")
-        return f'<p class="g-coverage"><strong>Coverage.</strong> {"; ".join(parts)}.</p>'
+        return paper_view.problem_line(self, tv, tv.groupings, self.paper_reading(tv))
 
     @staticmethod
     def grouping_renders(tv: TargetView) -> list[str]:
-        """The files the section is rendered from: the product and the shown grouping."""
+        """The files the line and the page are rendered from: the product, the shown grouping."""
         view = tv.groupings
         if view is None:
             return []
         shown = [view.shown_path] if view.shown_path else []
         return [f"targets/{tv.target_id}/{GROUPINGS_FILE}", *shown]
 
-    def grouping_shown(self, tv: TargetView, entry: dict[str, Any], doc: dict[str, Any]) -> str:
-        """The shown grouping's block: label and provenance, documents, outline, differences,
-        coverage, and the files it was read from."""
+    def paper_page(self, tv: TargetView) -> str:
+        """``/problems/<id>/paper/``: what the network checked, then the paper, complete, with
+        the drafter's labels beside it (``paper_view``)."""
         view = tv.groupings
-        if view is None or view.shown_path is None:
-            return ""
-        model_words = (
-            f", drafted with {esc(entry['drafted_with'])}" if entry["drafted_with"] else ""
+        assert view is not None
+        reading = self.paper_reading(tv)
+        texts = [view.held[str(t.doc["id"])] for t in (reading.texts if reading else ()) if t.paper]
+        body = paper_view.page_body(self, tv, view, reading)
+        return self.page(
+            f"{tv.target_id}: the paper and the Lean",
+            body,
+            renders=[*self.grouping_renders(tv), *texts],
+            motto=paper_view.MOTTO,
+            **self.math_frame(body),
         )
-        named = []
-        for s in entry["signers"]:
-            key = (str(entry["hash"]), str(s["signer"]), str(s["date"]))
-            path = view.signature_paths.get(key)
-            who = self.file_link(path, label=str(s["signer"])) if path else esc(s["signer"])
-            named.append(f"{who} ({esc(s['date'])})")
-        signed = f"signed by {', '.join(named)}" if named else "not signed"
-        documents = ""
-        for d in doc["documents"]:
-            held = view.held.get(str(d["id"]))
-            where = (
-                f"source held: {self.file_link(held, label=PurePosixPath(held).name)}"
-                if held
-                else "cited only, its text is not held"
-            )
-            documents += (
-                f'<li><a href="{esc(str(d["url"]))}">{esc(d["title"])}</a>, '
-                f"{esc(', '.join(str(a) for a in d['authors']))} · {where}</li>"
-            )
-        product_path = f"targets/{tv.target_id}/{GROUPINGS_FILE}"
-        return (
-            '<div class="prose-block unverified" data-block="grouping">'
-            f'<p class="block-label" data-provenance="grouping"><strong>{esc(GROUPING_LABEL)}'
-            "</strong> — a reading of the Lean against the paper, written by "
-            f"{esc(entry['author'])}{model_words}, {esc(entry['date'])}; {signed}.</p>"
-            f'<h3 class="g-title">{math(str(doc["title"]))}</h3>'
-            + (
-                f'<p class="g-sub">Read against</p><ul class="g-docs">{documents}</ul>'
-                if documents
-                else ""
-            )
-            + '<p class="g-sub">The groups</p>'
-            + self.grouping_outline(tv, list(doc["groups"]))
-            + '<p class="g-sub">Where the paper and the Lean differ</p>'
-            + self.grouping_differences(tv, doc)
-            + self.grouping_coverage(view.product["coverage"])
-            + f'<p class="g-foot">Record: {self.file_link(view.shown_path)} · listed in '
-            f"{self.file_link(product_path)}</p></div>"
-        )
-
-    def grouping_section(self, tv: TargetView) -> str:
-        """F35-T9 (D-37 v3.53): the shown grouping as one static section of the problem page —
-        its label, who wrote and who signed it, the documents, the groups as a nested outline,
-        the differences, the coverage and the other groupings on the record. Nothing for a
-        target with no ``groupings.json``. The document-first page is F36."""
-        view = tv.groupings
-        if view is None:
-            return ""
-        tid = tv.target_id
-        product = view.product
-        by_hash = {str(g["hash"]): g for g in product["groupings"]}
-        entry = by_hash.get(str(product["shown"]))
-        parts = ['<section class="grouping" id="grouping"><h2>How the Lean maps to the paper</h2>']
-        if entry is None or view.shown is None or view.shown_path is None:
-            why = (
-                "Every grouping on the record has been superseded"
-                if product["shown"] is None
-                else "The grouping the record shows could not be read"
-            )
-            parts.append(f'<p class="cue">{why}; none is shown.</p>')
-            entry = None
-        else:
-            parts.append(self.grouping_shown(tv, entry, view.shown))
-        others = [g for g in product["groupings"] if g is not entry]
-        if others:
-            rows = "".join(
-                f"<li>{self.file_link(f'targets/{tid}/{g["path"]}', label=str(g['title']))} — "
-                f"{esc(g['author'])}, {esc(g['date'])}; {esc(self.grouping_signed_words(g))}"
-                f"{'; superseded' if g['superseded'] else ''}</li>"
-                for g in others
-            )
-            heading = "Other readings on the record" if entry is not None else "On the record"
-            parts.append(f'<p class="g-sub">{heading}</p><ul class="g-others">{rows}</ul>')
-        parts.append("</section>")
-        return "".join(parts)
 
     def status_head(self, tv: TargetView) -> str:
         """F34-T29 (REMINDERS item 1): the problem's status as a dot and a word, its definition
@@ -9560,6 +9328,8 @@ def render_site(  # noqa: PLR0913 — one keyword per configured part of the sit
         files[f"problems/{tid}/index.html"] = r.target(tv)
         files[f"targets/{tid}/index.html"] = r.redirect(r.target_path(tid))
         files[f"steward/{tid}/index.html"] = r.steward_page(tv)  # F23-R7
+        if tv.groupings is not None:  # F36-T5: the proof beside its paper
+            files[f"problems/{tid}/paper/index.html"] = r.paper_page(tv)
         if tv.review_records is not None:  # F26-R16: one review page per target with one
             files[f"problems/{tid}/review/index.html"] = r.review_page(tv)
         for nid, nv in tv.nodes.items():

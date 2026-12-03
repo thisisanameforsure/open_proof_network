@@ -23,6 +23,7 @@ from opn_gate import (
     explanations,
     glosses,
     groupings,
+    import_build,
     intake,
     layout,
     literature,
@@ -657,14 +658,26 @@ def _retired(claim: dict[str, Any]) -> bool:
 
 
 @dataclass(frozen=True)
+class ImportView:
+    """F36-T5: one import's record (``import/v1``) and the attestation of its build, each ``None``
+    when it is absent or does not read; the paths are relative to the graph root."""
+
+    record: dict[str, Any] | None = None
+    record_path: str | None = None
+    attestation: dict[str, Any] | None = None
+    attestation_path: str | None = None
+
+
+@dataclass(frozen=True)
 class GroupingsView:
-    """F35-T9 (D-37 v3.53): a target's ``groupings.json`` and the one grouping it shows.
+    """F35-T9, F36-T5 (D-37): a target's ``groupings.json`` and the one grouping it shows.
 
     ``product`` is the validated product. ``shown`` is the shown grouping's own record
     (``grouping/v2``), read from the tree and held to its content hash, or ``None`` when the
-    product shows none or the file does not read. The rest is what the page links: each valid
-    signature's file, each held document's main file, and how many declarations each
-    module-prefix member covers (``None`` where the import has no index)."""
+    product shows none or the file does not read. The rest is what the pages show and link: each
+    valid signature's file, each held document's main file and its text, the imports, the
+    declarations the record names, and how many each module member covers (``None`` where the
+    import has no index)."""
 
     product: dict[str, Any]
     shown: dict[str, Any] | None = None
@@ -673,8 +686,15 @@ class GroupingsView:
     signature_paths: dict[tuple[str, str, str], str] = field(default_factory=dict)
     #: document id -> its held source's main file, relative to the graph root
     held: dict[str, str] = field(default_factory=dict)
-    #: (import, module prefix) -> the declarations under it
-    under: dict[tuple[str, str], int | None] = field(default_factory=dict)
+    #: document id -> (the main file's text, the ``.bbl`` beside it), for a source that may be held
+    texts: dict[str, tuple[str, str | None]] = field(default_factory=dict)
+    #: document id -> its held source's record (``source/v1``): the licence and the permission
+    sources: dict[str, dict[str, Any]] = field(default_factory=dict)
+    imports: dict[str, ImportView] = field(default_factory=dict)
+    #: (import, declaration) -> its row in the import's index, for the members the record names
+    declared: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    #: (import, module prefixes) -> the declarations under them, each counted once
+    under: dict[tuple[str, tuple[str, ...]], int | None] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -1636,10 +1656,46 @@ def _version(
 #: version the live graph may still carry.
 GROUPINGS_FILE = groupings.PRODUCT_FILE
 GROUPINGS_SCHEMAS: tuple[str, ...] = ("groupings/v1",)
-GROUPING_SCHEMAS: tuple[str, ...] = ("grouping/v2",)
+GROUPING_SCHEMAS: tuple[str, ...] = ("grouping/v2",)  # v1 was never on a graph (F36-T1)
 
 
-def _load_groupings(root: Path, target_dir: Path) -> GroupingsView | None:
+def _readable(path: Path, schema: str) -> dict[str, Any] | None:
+    """A display aid's document, or ``None`` when it is absent or does not validate (C7)."""
+    if not path.is_file():
+        return None
+    load = schemas.load_yaml if path.suffix == ".yaml" else schemas.load_json
+    try:
+        return dict(load(path, schema))
+    except (schemas.SchemaError, ValueError) as exc:
+        log.warning("%s is not shown: it does not validate: %s", path, exc)
+        return None
+
+
+def _import_view(root: Path, directory: Path) -> ImportView:
+    record = directory / import_build.RECORD_FILE
+    attestation = directory / import_build.ATTESTATION_FILE
+    return ImportView(
+        record=_readable(record, import_build.RECORD_SCHEMA),
+        record_path=record.relative_to(root).as_posix(),
+        attestation=_readable(attestation, import_build.SCHEMA),
+        attestation_path=attestation.relative_to(root).as_posix(),
+    )
+
+
+def _source_text(target_dir: Path, sha: str, record: dict[str, Any]) -> tuple[str, str | None]:
+    """A held source's main file, and the one ``.bbl`` its bibliography can come from: the file of
+    the same name, else the only one beside it."""
+    main = sources.main_text(target_dir, sha, record) or ""
+    path = sources.source_dir(target_dir, sha) / str(record["main"])
+    beside = path.with_suffix(".bbl")
+    found = [beside] if beside.is_file() else sorted(path.parent.glob("*.bbl"))
+    bbl = found[0].read_bytes().decode("utf-8", "replace") if len(found) == 1 else None
+    return main, bbl
+
+
+def _load_groupings(  # noqa: PLR0912 — one branch per thing a page may lack
+    root: Path, target_dir: Path
+) -> GroupingsView | None:
     """F35-T9 (D-37 v3.53): the target's ``groupings.json`` and the grouping it shows.
 
     No product, no view: a target without groupings renders as it always did. The section is a
@@ -1674,7 +1730,11 @@ def _load_groupings(root: Path, target_dir: Path) -> GroupingsView | None:
         for s in reversed(groupings.load_signatures(target_dir))  # the first file wins
     }
     held: dict[str, str] = {}
-    under: dict[tuple[str, str], int | None] = {}
+    texts: dict[str, tuple[str, str | None]] = {}
+    records: dict[str, dict[str, Any]] = {}
+    declared: dict[tuple[str, str], dict[str, Any]] = {}
+    under: dict[tuple[str, tuple[str, ...]], int | None] = {}
+    imports: dict[str, ImportView] = {}
     if shown is not None:
         for document in shown.doc["documents"]:
             sha = document["source"]
@@ -1684,26 +1744,41 @@ def _load_groupings(root: Path, target_dir: Path) -> GroupingsView | None:
             main = sources.source_dir(target_dir, str(sha)) / str(record["main"])
             if main.is_file():
                 held[str(document["id"])] = main.relative_to(root).as_posix()
-        indexes: dict[str, groupings.Index | None] = {}
+                records[str(document["id"])] = dict(record)
+                if sources.holdable(record):  # its text is shown only where it may be (R11)
+                    texts[str(document["id"])] = _source_text(target_dir, str(sha), record)
+        rows: dict[str, dict[str, Any]] = {}
+        for name in groupings.import_names(target_dir):
+            directory = target_dir / groupings.IMPORTS_DIR / name
+            imports[name] = _import_view(root, directory)
+            index_doc = _readable(
+                directory / groupings.DECLARATIONS_FILE, groupings.DECLARATIONS_SCHEMA
+            )
+            rows[name] = {str(d["name"]): d for d in (index_doc or {}).get("declarations", [])}
         for group in shown.doc["groups"]:
             for member in group["members"]:
-                if "modules" not in member:
-                    continue
-                name, prefix = str(member["import"]), ", ".join(member["modules"])
-                if name not in indexes:
-                    indexes[name] = groupings.load_index(target_dir, name)
-                index = indexes[name]
-                under[name, prefix] = (
-                    len({d for m in member["modules"] for d in index.under(str(m))})
-                    if index is not None
-                    else None
-                )
+                name = str(member.get("import"))
+                if "declaration" in member and str(member["declaration"]) in rows.get(name, {}):
+                    declaration = str(member["declaration"])
+                    declared[name, declaration] = rows[name][declaration]
+                if "modules" in member:
+                    prefixes = tuple(str(p) for p in member["modules"])
+                    index = groupings.load_index(target_dir, name)
+                    under[name, prefixes] = (
+                        len({d for p in prefixes for d in index.under(p)})
+                        if index is not None
+                        else None
+                    )
     return GroupingsView(
         product=dict(doc),
         shown=dict(shown.doc) if shown is not None else None,
         shown_path=shown.path.relative_to(root).as_posix() if shown is not None else None,
         signature_paths=signature_paths,
         held=held,
+        texts=texts,
+        sources=records,
+        imports=imports,
+        declared=declared,
         under=under,
     )
 
