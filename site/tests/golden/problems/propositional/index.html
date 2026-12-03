@@ -26,7 +26,7 @@
 <div class="problem-id-row"><span class="status-head"><span class="dot dot-open"></span><span class="term" tabindex="0">open<span class="term-card" role="tooltip"> Listed, and its statements accept work.<span class="why"> Not claimable: this target has no curated intake record (D-6).</span> </span></span></span><span class="stage-mark" role="img" aria-label="proved: not yet · explained: not yet · written up: not yet"><span class="stage-dot"></span><span class="stage-line"></span><span class="stage-dot"></span><span class="stage-line"></span><span class="stage-dot"></span></span></div>
 <p class="head-sentence">1 statement open.</p>
 <div class="review-note" role="note"><span><strong>The statement is <span class="term" tabindex="0">not yet checked<span class="term-card" role="tooltip"> Nobody other than its author has yet judged whether the Lean says what the conjecture says. The kernel cannot decide this; a person must.<span class="proto"> protocol: fidelity: mechanical-only</span> </span></span>.</strong> </span></div>
-<p class="why-not">Not claimable: this target has no curated intake record (D-6), so nothing may be claimed under it.</p>
+<p class="why-not">Not claimable: this target has no curated intake record, so nothing may be claimed under it.</p>
 </div>
 <aside class="margin-notes">
 <p class="id-note">Id <span class="mono">propositional</span></p>
@@ -65,7 +65,7 @@
 <section class="panel-sec" data-section="known"><h3 class="kicker">What is known</h3><p class="sub">Notes</p><ul class="panel-list notes"><li class="note" data-annex="sketch"><span class="math">Informal sketch &lt;img src=x onerror=alert(1)&gt; with &amp; and &lt;b&gt;tags&lt;/b&gt;.</span> <a href="/nodes/propositional/and-swap-reassoc/#annex-sketch">full text →</a></li></ul></section>
 <details class="record"><summary>Record details (words, files)</summary>
 <dl class="record-grid"><dt>hash</dt><dd>1fd9af9053c5</dd><dt>origin</dt><dd>authored</dd><dt>mathlib</dt><dd>Lean core only</dd><dt>files</dt><dd><a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/nodes/and-swap-reassoc/Statement.lean">Statement.lean ↗</a></dd></dl>
-<div class="gloss-slot" data-gloss-slot="propositional/nodes/and-swap-reassoc/Statement.lean"><p class="cue">No informal statement is recorded for this problem yet (D-6 intake, F11).</p><p class="cue">No gloss yet: no one has written in words what this statement says (D-3 v3.30); the Lean above is the statement. <a href="/docs/words/">How to write one →</a></p></div><div class="panel-outlines panel-notes"><span class="kicker">Notes</span><p class="cue">Untrusted contributor text (D-31): an annex that names no steps is a note, an informal argument, not a proof and not an outline. The full text is on the statement&rsquo;s record page.</p><ul class="outlines notes"><li class="outline note" data-annex="sketch"><span class="note-kind">note, no front matter</span> <span class="untrusted-title">Informal sketch &lt;img src=x onerror=alert(1)&gt; with &amp; and &lt;b&gt;tags&lt;/b&gt;.</span> — not followed by any merged decomposition · <a href="/nodes/propositional/and-swap-reassoc/#annex-sketch">full text →</a></li></ul></div><div class="how-to-read"><p class="sorry-note">A statement is written <code>:= by sorry</code>: the <code>sorry</code> holds the place of a proof, because a statement file only says what is claimed. A proof the gate checked is its own file, <code>Proof.lean</code>. <a href="/docs/reading/">How to read a proof page →</a></p><p><a href="/docs/reading/">How to read this →</a></p></div>
+<div class="gloss-slot" data-gloss-slot="propositional/nodes/and-swap-reassoc/Statement.lean"><p class="cue">No informal statement is recorded for this problem yet.</p><p class="cue">No gloss yet: no one has written in words what this statement says; the Lean above is the statement. <a href="/docs/words/">How to write one →</a></p></div><div class="panel-outlines panel-notes"><span class="kicker">Notes</span><p class="cue">Untrusted contributor text: an annex that names no steps is a note, an informal argument, not a proof and not an outline. The full text is on the statement&rsquo;s record page.</p><ul class="outlines notes"><li class="outline note" data-annex="sketch"><span class="note-kind">note, no front matter</span> <span class="untrusted-title">Informal sketch &lt;img src=x onerror=alert(1)&gt; with &amp; and &lt;b&gt;tags&lt;/b&gt;.</span> — not followed by any merged decomposition · <a href="/nodes/propositional/and-swap-reassoc/#annex-sketch">full text →</a></li></ul></div><div class="how-to-read"><p class="sorry-note">A statement is written <code>:= by sorry</code>: the <code>sorry</code> holds the place of a proof, because a statement file only says what is claimed. A proof the gate checked is its own file, <code>Proof.lean</code>. <a href="/docs/reading/">How to read a proof page →</a></p><p><a href="/docs/reading/">How to read this →</a></p></div>
 </details>
 </div>
 <div class="card panel" data-node="and-reassoc" hidden>
@@ -76,12 +76,11 @@
 <p class="panel-note">Proposed by a contributor.</p>
 <div class="panel-tabs" role="tablist" aria-label="Its record" hidden><button type="button" role="tab" data-tab="claim" aria-selected="false">Claim</button><button type="button" role="tab" data-tab="how" aria-selected="false">Proof <span class="tab-n">1</span></button><button type="button" role="tab" data-tab="record" aria-selected="false">Record</button></div>
 <p class="panel-always"><a class="btn btn-primary btn-block" href="/nodes/propositional/and-reassoc/">View the proof →</a><a class="panel-open" href="/nodes/propositional/and-reassoc/">Open its page →</a></p>
-<section class="panel-sec" data-section="claim"><h3 class="kicker">What is claimed</h3><pre class="lean statement st-proved">theorem OpnProp.and_reassoc : ∀ p q r : Prop, (p ∧ q) ∧ r → p ∧ (q ∧ r) := by
-  sorry</pre><p class="explain"><a class="explain-this" href="/nodes/propositional/and-reassoc/#statement-words">Explain this →</a></p></section>
+<section class="panel-sec" data-section="claim"><h3 class="kicker">What is claimed</h3><pre class="lean statement st-proved">theorem OpnProp.and_reassoc : ∀ p q r : Prop, (p ∧ q) ∧ r → p ∧ (q ∧ r)</pre><p class="cue slot-note">Shown without the closing <code>sorry</code>, the slot a proof fills.</p><p class="explain"><a class="explain-this" href="/nodes/propositional/and-reassoc/#statement-words">Explain this →</a></p></section>
 <section class="panel-sec" data-section="how"><h3 class="kicker">How it is being proved</h3><p class="how-line">Proved by <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/nodes/and-reassoc/Proof.lean">Proof.lean</a> (merged in <code>444444444444</code>) · <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/attestations/000002.json">attestation 000002</a>.</p></section>
 <details class="record"><summary>Record details (words, files)</summary>
 <dl class="record-grid"><dt>hash</dt><dd>22d574bed099</dd><dt>origin</dt><dd>authored</dd><dt>mathlib</dt><dd>Lean core only</dd><dt>files</dt><dd><a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/nodes/and-reassoc/Statement.lean">Statement.lean ↗</a> · <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/attestations/000002.json">attestation ↗</a> · <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/nodes/and-reassoc/Proof.lean">Proof.lean ↗</a></dd></dl>
-<div class="gloss-slot" data-gloss-slot="propositional/nodes/and-reassoc/Statement.lean"><p class="cue">No gloss yet: no one has written in words what this statement says (D-3 v3.30); the Lean above is the statement. <a href="/docs/words/">How to write one →</a></p></div><div class="how-to-read"><p class="sorry-note">A statement is written <code>:= by sorry</code>: the <code>sorry</code> holds the place of a proof, because a statement file only says what is claimed. A proof the gate checked is its own file, <code>Proof.lean</code>. <a href="/docs/reading/">How to read a proof page →</a></p><p><a href="/docs/reading/">How to read this →</a></p></div>
+<div class="gloss-slot" data-gloss-slot="propositional/nodes/and-reassoc/Statement.lean"><p class="cue">No gloss yet: no one has written in words what this statement says; the Lean above is the statement. <a href="/docs/words/">How to write one →</a></p></div><div class="how-to-read"><p class="sorry-note">A statement is written <code>:= by sorry</code>: the <code>sorry</code> holds the place of a proof, because a statement file only says what is claimed. A proof the gate checked is its own file, <code>Proof.lean</code>. <a href="/docs/reading/">How to read a proof page →</a></p><p><a href="/docs/reading/">How to read this →</a></p></div>
 </details>
 </div>
 <div class="card panel" data-node="tutorial-and-swap" hidden>
@@ -92,12 +91,11 @@
 <p class="panel-note">Proposed by a contributor.</p>
 <div class="panel-tabs" role="tablist" aria-label="Its record" hidden><button type="button" role="tab" data-tab="claim" aria-selected="false">Claim</button><button type="button" role="tab" data-tab="how" aria-selected="false">Proof <span class="tab-n">1</span></button><button type="button" role="tab" data-tab="record" aria-selected="false">Record</button></div>
 <p class="panel-always"><a class="btn btn-primary btn-block" href="/nodes/propositional/tutorial-and-swap/">View the proof →</a><a class="panel-open" href="/nodes/propositional/tutorial-and-swap/">Open its page →</a></p>
-<section class="panel-sec" data-section="claim"><h3 class="kicker">What is claimed</h3><pre class="lean statement st-proved">theorem OpnProp.and_swap : ∀ p q : Prop, p ∧ q → q ∧ p := by
-  sorry</pre><p class="explain"><a class="explain-this" href="/nodes/propositional/tutorial-and-swap/#statement-words">Explain this →</a></p></section>
+<section class="panel-sec" data-section="claim"><h3 class="kicker">What is claimed</h3><pre class="lean statement st-proved">theorem OpnProp.and_swap : ∀ p q : Prop, p ∧ q → q ∧ p</pre><p class="cue slot-note">Shown without the closing <code>sorry</code>, the slot a proof fills.</p><p class="explain"><a class="explain-this" href="/nodes/propositional/tutorial-and-swap/#statement-words">Explain this →</a></p></section>
 <section class="panel-sec" data-section="how"><h3 class="kicker">How it is being proved</h3><p class="how-line">Proved by <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/nodes/tutorial-and-swap/Proof.lean">Proof.lean</a> (merged in <code>444444444444</code>) · <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/attestations/000001.json">attestation 000001</a>.</p></section>
 <details class="record"><summary>Record details (words, files)</summary>
 <dl class="record-grid"><dt>hash</dt><dd>749fdf4930d9</dd><dt>origin</dt><dd>authored</dd><dt>mathlib</dt><dd>Lean core only</dd><dt>files</dt><dd><a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/nodes/tutorial-and-swap/Statement.lean">Statement.lean ↗</a> · <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/attestations/000001.json">attestation ↗</a> · <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/nodes/tutorial-and-swap/Proof.lean">Proof.lean ↗</a></dd></dl>
-<div class="gloss-slot" data-gloss-slot="propositional/nodes/tutorial-and-swap/Statement.lean"><p class="cue">No gloss yet: no one has written in words what this statement says (D-3 v3.30); the Lean above is the statement. <a href="/docs/words/">How to write one →</a></p></div><div class="how-to-read"><p class="sorry-note">A statement is written <code>:= by sorry</code>: the <code>sorry</code> holds the place of a proof, because a statement file only says what is claimed. A proof the gate checked is its own file, <code>Proof.lean</code>. <a href="/docs/reading/">How to read a proof page →</a></p><p><a href="/docs/reading/">How to read this →</a></p></div>
+<div class="gloss-slot" data-gloss-slot="propositional/nodes/tutorial-and-swap/Statement.lean"><p class="cue">No gloss yet: no one has written in words what this statement says; the Lean above is the statement. <a href="/docs/words/">How to write one →</a></p></div><div class="how-to-read"><p class="sorry-note">A statement is written <code>:= by sorry</code>: the <code>sorry</code> holds the place of a proof, because a statement file only says what is claimed. A proof the gate checked is its own file, <code>Proof.lean</code>. <a href="/docs/reading/">How to read a proof page →</a></p><p><a href="/docs/reading/">How to read this →</a></p></div>
 </details>
 </div>
 
@@ -109,12 +107,12 @@
 <section class="off-route"><h2 id="not-on-route"><span class="sec">§2</span> Not on a route</h2><p class="cue">Every statement is on a route.</p></section>
 <section class="detail">
 <h2 id="statement"><span class="sec">§3</span> The statement and its review</h2>
-<p class="informal">No informal statement is recorded for this target yet (D-6 intake, F11).</p>
+<p class="informal">No informal statement is recorded for this target yet.</p>
 
 
-<p class="review">A proof of this statement waits for a non-author&#x27;s approving review on its pull request: the root has no counting signature and no catalog evidence at the high grade (D-4 step 9). Nothing beneath it waits for anyone: a hole, a crux, a skeleton or a variant merges on the gate (v3.20).</p>
+<p class="review">A proof of this statement waits for a non-author&#x27;s approving review on its pull request: the root has no counting signature and no catalog evidence at the high grade. Nothing beneath it waits for anyone: a hole, a crux, a skeleton or a variant merges on the gate.</p>
 <details class="qa-fold"><summary>Does the Lean say the conjecture? Quality checks by subject</summary>
-<p>No statement-QA record: this target has no curated record (F11), so the pass has no subject to check.</p><p class="attempts">Documented external attempts counting toward D-9's M: <strong>0</strong> against the statement as it stands.</p><p class="evidence">No catalog evidence is recorded for this root (F14-R3).</p><p class="drift">No upstream drift on record (D-10 v3.12).</p>
+<p>No statement-QA record: this target has no curated record, so the pass has no subject to check.</p><p class="attempts">Documented external attempts counted as evidence for the statement: <strong>0</strong> against the statement as it stands.</p><p class="evidence">No catalog evidence is recorded for this root.</p><p class="drift">No upstream drift on record.</p>
 </details>
 
 <h2 id="people"><span class="sec">§4</span> Stewards, panel and write-up</h2>
@@ -122,7 +120,7 @@
 <div class="people-card people-stewards">
 <h3 id="steward">Steward</h3>
 <aside class="card steward-card"><span class="kicker">Steward</span><span class="names">None</span><p>Not an open problem, so it has no steward.</p></aside>
-<p>No stewards: this target is not an open problem (D-6 v3.17).</p>
+<p>No stewards: this target is not an open problem.</p>
 </div>
 <div class="panel-writeup people-card">
 <h3 id="panel">Panel</h3>
@@ -133,15 +131,15 @@
 </div>
 <h2 id="known"><span class="sec">§5</span> What is known and tried</h2>
 <details class="known-fold"><summary>Approach records</summary>
-<p>No approach records yet (D-14).</p>
+<p>No approach records yet.</p>
 </details>
 <details class="known-fold"><summary>State of the problem</summary>
-<p>No state-of-the-problem note yet (D-32).</p>
+<p>No state-of-the-problem note yet.</p>
 </details>
 <h2 id="record"><span class="sec">§6</span> Record</h2>
 <details class="record-fold"><summary><h3>Proved, explained, written up</h3></summary>
 <span class="stages"><span class="stage off"><span class="dot dot-blocked"></span>Proved</span><span class="stage off"><span class="dot dot-blocked"></span>Explained</span><span class="stage off"><span class="dot dot-blocked"></span>Written up</span></span>
-<p>Not resolved, so no digestion state yet (D-33 v3.17).</p>
+<p>Not resolved, so no digestion state yet.</p>
 </details>
 <details class="record-fold"><summary><h3>Where the statement comes from</h3></summary>
 
@@ -158,7 +156,7 @@
     <summary>Source of this page</summary>
     <p>graph commit <a href="https://github.com/example/graph/tree/6666666666666666666666666666666666666666"><code>666666666666</code></a> · read-only · rebuilt on every merge</p>
     <p class="sources">a view of <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/graph.json">targets/propositional/graph.json</a>, <a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/targets/propositional/glosses.json">targets/propositional/glosses.json</a></p>
-    <p><a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/frontier.json">frontier.json ↗</a></p>
+    <p><a class="file" href="https://github.com/example/graph/blob/6666666666666666666666666666666666666666/frontier.json">frontier.json ↗</a></p><p class="rules">Protocol rules this page&rsquo;s sentences rest on (<a href="/docs/architecture-decisions.html">architecture decisions</a>): D-6 · D-6 intake · F11 · D-3 v3.30 · D-31 · D-4 step 9 · v3.20 · D-9 · F14-R3 · D-10 v3.12 · D-6 v3.17 · D-14 · D-32 · D-33 v3.17</p>
   </details>
 </footer>
 </div>

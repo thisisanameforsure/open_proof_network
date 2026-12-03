@@ -1657,7 +1657,7 @@ details.dag-key[open] > summary { margin-bottom: var(--s2); }
 svg.dag a { text-decoration: none; }
 svg.dag g.node:not(.fold) > text { font-family: var(--sans); font-size: 12.5px; fill: var(--ink); }
 svg.dag g.node rect.pill { fill: var(--surface); stroke: var(--rule-strong); stroke-width: 1; rx: 4px; }
-svg.dag g.node.proved rect.pill { fill: var(--surface); stroke: var(--rule-strong); stroke-width: 1; }
+svg.dag g.node.proved rect.pill { fill: var(--surface); fill-opacity: 1; stroke: var(--rule-strong); stroke-width: 1; } /* F36-T11: F30's .22 left the selected proved box grey */
 svg.dag g.node circle:not(.halo) { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 svg.dag g.node.proved circle:not(.halo) { fill: var(--proved); stroke: var(--proved); }
 svg.dag g.node.selected rect.pill { fill: var(--ink); stroke: var(--ink); stroke-width: 2; }
@@ -2057,3 +2057,9 @@ a.mk-time:hover, a.mk-time:focus-visible { background: var(--proved); color: var
   .mk-time { top: 0; min-height: 44px; line-height: 42px; padding: 0 10px; }
   .views .mk-wrap > .mk > summary { min-height: 46px; padding-right: 112px; }
 }
+
+/* F36-T9: the line under a proved statement's Lean in its panel, saying the slot was left out */
+.panel .slot-note { margin: var(--s2) 0 var(--s3); font-size: 13px; }
+
+/* F36-T11: a finished proof in words, in Figure 1's card where the picker is not shown */
+.figure-proof { margin: 0; font-family: var(--sans); font-size: 13px; line-height: 1.5; color: var(--muted); }

@@ -2209,3 +2209,11 @@ The law of the project:
   413 was one line. **Two requests on a busy graph read two heads**, so a smoke compares again before it calls a
   difference a defect. **zsh ate a path a fourth time** (`$I:aaea…` is the `:a` modifier, and the image became an
   absolute path): a script that writes pins runs under bash, with whole strings, and asserts what it wrote.
+- 2026-12-03 — The owner's feedback on the paper page and the video (F36-T7–T12): one page for a settled
+  problem. Three things worth keeping. **Two lists that must agree are drawn from one mapping**
+  (`explained.read`), and the mapping may honestly have no answer: 20 of 753's 32 labels say "not in the
+  video", because a neighbour's time would claim an explanation that is not there (Q10). **A name clash in
+  a script is invisible to every fast test**: `var player` beside `function player()` threw on load with the
+  fast tier green; run the browser tests after every script edit. **A static server without ranges sends
+  every seek to 0**, so "the place is not kept" was the test server's fault; use one with ranges before
+  debugging a player. And `-p no:logging` fails the tests that read stderr: 28 red tests were one flag.

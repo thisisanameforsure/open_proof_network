@@ -188,7 +188,7 @@ def test_the_visible_panel_is_within_its_word_budget(files: dict[str, str], node
 BOILERPLATE = (
     "the <code>sorry</code> holds the place of a proof",
     "A hole&rsquo;s words are the opening math of its gloss",
-    "Untrusted contributor text (D-31)",
+    "Untrusted contributor text",  # F36-T12: its D-31 is in the source fold
     "the partial proof assumes each and proves this statement from them",
 )
 

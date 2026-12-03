@@ -39,7 +39,7 @@ def card(page: str, target_id: str) -> str:
 
 def test_the_target_page_shows_the_evidence(pages: dict[str, str]) -> None:
     page = pages[TARGET_PAGE]
-    assert "Catalog evidence (F14): score <strong>6</strong> (A)" in page
+    assert "Catalog evidence: score <strong>6</strong> (A)" in page
     assert "<code>erdos:42</code>" in page and "pinned to the root as it stands" in page
     assert "+2 Bloom selected it for FrontierMath Erdős" in page
     assert "In the registry since 2025-04-26, last changed 2026-07-16, 13 commits." in page

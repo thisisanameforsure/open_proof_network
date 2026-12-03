@@ -377,7 +377,7 @@ def test_listed_target_reasons(listed_pages: dict[str, str]) -> None:
 
     assert fixture.UNLICENSED["url"] in page, "the source is not linked"
     assert escape(fixture.UNLICENSED["attribution"]) in page, "the attribution is missing"
-    assert "licence none-stated" in page
+    assert "the source states no licence; cite only" in page  # F36-T12: in words
     assert escape(fixture.QA_SUMMARY) in page, "the QA summary is missing"
 
     # R10: the paraphrase stands in, and the source's own wording is nowhere on any page —

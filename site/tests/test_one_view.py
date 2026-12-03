@@ -773,7 +773,7 @@ def test_every_statement_is_drawn_at_its_bookmark_and_nothing_on_the_page_swaps_
         pg.locator(f'svg.selector g.kind-leaf[data-view="{other}"]').click()
         pg.mouse.move(5, 5)
         link = pg.locator(".off-route-line a")
-        assert link.is_visible() and "1 more statement is not on a route" in link.inner_text()
+        assert link.is_visible() and "3 more statements are not on a route" in link.inner_text()
         link.click()
         pg.wait_for_timeout(400)
         after = pg.evaluate(SNAPSHOT)
@@ -926,7 +926,9 @@ def test_a_shelved_hole_is_under_the_toggle_not_on_the_routes_view(tmp_path: Pat
     assert "shelved by alice on 2026-10-24: Too &lt;b&gt;weak&lt;/b&gt; to help the root" in title
     assert "<b>" not in title
     toggle = toggle_of(page)
-    assert "1 more statement is not on a route" in toggle and "1 shelved" in toggle, toggle
+    # F36-T10: the line counts §2's rows: the shelved hole, its sibling (its route is dead, so no
+    # end draws it) and the root's two dependencies no split needs
+    assert "4 more statements are not on a route (1 shelved)" in toggle, toggle
     # F34-T5 (F34-Q20): the statement's panel on its problem's page, not a Problems row
     problem = next(
         v
@@ -956,8 +958,8 @@ def test_a_route_whose_holes_are_all_shelved_loses_its_junction(tmp_path: Path) 
     junction = element(svg, ROUTE_ONE)
     assert {"junction", "dead", "off-view"} <= classes(svg, ROUTE_ONE)
     assert "retired" in junction and "Route 1 is a distraction" in junction
-    assert "2 more statements are not on a route" in toggle_of(page)
-    assert "2 shelved" in toggle_of(page)
+    # F36-T10: the two shelved holes and the root's two dependencies no split needs (§2's rows)
+    assert "4 more statements are not on a route (2 shelved)" in toggle_of(page)
 
 
 def shelved_doc() -> dict[str, Any]:
@@ -997,4 +999,5 @@ def test_a_shelved_member_stays_in_a_set_view_only_when_proved() -> None:
     assert {"shelved", "proved"} <= classes(svg, "t--b")
     assert "shelved" in classes(svg, "t--c") and "shelved" not in classes(svg, "t--a")
     assert "shelved" in d.marks
-    assert d.shelved == 2 and d.hidden == 2
+    # F36-T10: ``b`` is drawn by the set it is a proved member of, so only ``c`` is off every route
+    assert "t--b" in d.on_route and d.shelved == 1 and d.hidden == 1

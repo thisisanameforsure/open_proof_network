@@ -124,7 +124,7 @@ def test_state_of_the_problem_note_is_escaped_in_an_untrusted_block(tmp_path: Pa
     page = _render(root)["problems/propositional/index.html"]
     _assert_clean(page)
     block = page[page.index('<div class="prose-block untrusted">') :]
-    assert "Untrusted: state-of-the-problem note (D-32)" in block
+    assert "Untrusted: state-of-the-problem note" in block
     assert block.index("Rendered from") < block.index(ESCAPED)
 
 

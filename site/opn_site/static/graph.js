@@ -263,7 +263,7 @@
   var divider = svg.querySelector("line.dag-divider");
   var groupLabel = svg.querySelector("text.dag-group");
   function placeGroup(lay) {
-    var on = typeof lay.group_y === "number";
+    var on = lay.group_y > 0;  // F36-T11: 0 is a layout with no such group, not a place at the top
     if (divider) {
       divider.classList.toggle("off-view", !on);
       if (on) {
@@ -521,7 +521,9 @@
     slice(document.querySelectorAll("svg.selector g.kind-leaf[data-route]")).forEach(function (g) {
       if (!end && g.getAttribute("data-view") === plain) { end = g; }
     });
-    var name = end ? end.getAttribute("data-route") : "the statements of your selection";
+    var proof = document.querySelector('svg.selector g.kind-proof[data-view="' + plain + '"]');
+    var name = end ? end.getAttribute("data-route")
+      : (proof ? proof.getAttribute("data-words") : "the statements of your selection");  // F36-T11
     var count = end ? " · " + end.getAttribute("data-count") : "";
     if (drawnBelow) { drawnBelow.textContent = name + count; }
     if (figureCap) { figureCap.textContent = name + count; }

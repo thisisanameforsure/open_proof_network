@@ -26,3 +26,6 @@ claim plus a fold with the imports and the name).
 Not built, on purpose (item 14): questions pinned to a time, the corner player, the Studio page.
 Screenshots: kept out of this repository, because they show the paper's text. Taken of both views at both
 widths and compared with the two pictures in proposed/.
+
+Merged with section-c.txt's four commits: site fast tier 1321 passed, 97 skipped; F36 and watch browser files 66
+passed; erdos-753 re-rendered, both views at both widths looked at.
