@@ -24,7 +24,8 @@
       5,
       6,
       7,
-      8
+      8,
+      9
     ],
     "candidate": [
       1
@@ -47,9 +48,13 @@
       8,
       9,
       10,
-      11
+      11,
+      12
     ],
     "credit-correction": [
+      1
+    ],
+    "declarations": [
       1
     ],
     "defect-claim": [
@@ -135,6 +140,21 @@
       15,
       16
     ],
+    "grouping": [
+      1
+    ],
+    "grouping-signature": [
+      1
+    ],
+    "groupings": [
+      1
+    ],
+    "import": [
+      1
+    ],
+    "import-attestation": [
+      1
+    ],
     "info": [
       1,
       2
@@ -144,7 +164,8 @@
     ],
     "ledger": [
       1,
-      2
+      2,
+      3
     ],
     "literature": [
       1,
@@ -157,7 +178,8 @@
       4,
       5,
       6,
-      7
+      7,
+      8
     ],
     "motion": [
       1
@@ -222,6 +244,9 @@
     "shelving": [
       1
     ],
+    "source": [
+      1
+    ],
     "statement-evidence": [
       1
     ],
@@ -237,7 +262,8 @@
     "target": [
       1,
       2,
-      3
+      3,
+      4
     ],
     "target-status": [
       1,

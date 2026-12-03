@@ -1,0 +1,210 @@
+F35-T5 — a node that names an import, at steps 2, 3, 4 and 8 (R6; AC3; D-4 v3.53)
+branch f35-t5-import-proof (from local f35-t2-contracts b52d2bd8), worktree agent, 2026-11-29
+running log, newest last
+
+== read before code
+spec F35 (R6, AC3, Q10, Q15, §6), D-4 "v3.53 — a node that names an import", meta/v8, import/v1,
+import-attestation/v1, imports.py, import_build.py (cache key and manifest), task-4.txt,
+layout.py (split_uses, _with_block), paths.check_proof_is_statement, steps/{paths_step,stage,
+replay,deps,meaning,artifact}.py, judging.py, cache.py, objectstore.py, sandbox.py (scoped),
+attestation.py, cli.py (pregate, reproduce --compare), Compiled.lean (graphClosure).
+
+== design, decided before code
+- One new module, gate/opn_gate/node_imports.py: which developments a target holds and which a
+  node lists (read from the tree), step 2's two refusals, step 4's holding of each listed import
+  (record, attestation, pin, cache fetch, per-olean hash), and what the attestation says of it.
+- Step 2: layout.split_uses takes the node's import roots; an import line under one is taken out
+  with the use lines, in the same run of lines, so helper blocks and use lines keep working
+  through the one function that already reads them.
+- Steps 3/4: inside KernelReplayStep (step 3 is the sandbox, not a step object). The oleans are
+  fetched by the host from the store the spec names (cache.open_store, the seam the F10 fetch
+  uses), verified against the attestation into <work>.imports/<name>/ (beside the work
+  directory, never mounted into a call), then copied by name into the build directory (what the
+  compile call is handed, and what the sandbox copies in) and, after judging.fresh, into the
+  judging directory's modules/ from the verified copy, never from the build directory the
+  contributor's compile could write.
+- Replay: unchanged code. With Mathlib pinned replay_plan lists Nodes.* and Defs.* only, so an
+  import's modules are not replayed. Without Mathlib the one fresh replay re-checks everything
+  the proof imports, the import included, as it re-checks Init.
+- Step 8: a constant whose module is an attested module of a listed import is a use of that
+  import; anything else of unknown origin is undeclared as before.
+- attestation/v9: one optional field `imports`, absent for a node that lists none.
+
+== red first (fast tier, before any of the mechanism existed)
+The one seam added at today's behaviour before the red run: paths.check_proof_is_statement's
+`import_roots` keyword, unread. Then:
+  uv run --frozen pytest -q -m "not lean and not docker" gate/tests/test_import_proof.py
+  23 failed, 0 passed. First failure, read in full: the one-line proof was refused at step 2 with
+  `import-forbidden` ("Proof.lean imports Fix.Main"), which is the defect, not a missing name.
+  The refusal tests failed on the code (import-forbidden / proof-not-statement / a pass where a
+  step-4 refusal belongs), the record tests on `attestation/v8` and no `imports` field.
+
+== built
+gate/opn_gate/node_imports.py     new: developments, listed, roots_for, statement_problem,
+                                  proof_problem, artifact_problem (step 2); read_attestation,
+                                  fetch, hold, stage (steps 3, 4); split_constants, attested
+gate/opn_gate/layout.py           split_uses/node_uses take the node's import roots;
+                                  merged_uses reads them; check_imports emits the two codes
+gate/opn_gate/paths.py, uses.py   import_roots through check_proof_is_statement, split, declared
+gate/opn_gate/steps/paths_step.py proof, alternate and assembly read with the node's roots
+gate/opn_gate/steps/stage.py      a staged proof's uses read past its import lines
+gate/opn_gate/steps/replay.py     hold before anything is built; stage into build, then judge
+gate/opn_gate/steps/artifact.py   a partial's judging call finds the held modules
+gate/opn_gate/steps/meaning.py    `carried` reads a dependency's uses past its import lines
+gate/opn_gate/steps/deps.py       the import's constants split off before classification
+gate/opn_gate/defs.py, admit.py   a definition / a relation proof importing an import
+gate/opn_gate/attestation.py, bounce.py, gate/schemas/attestation/v9.json, HASHES
+gate/opn_gate/codes.py            five rows
+gate/opn_gate/cache.py            the post-merge olean cache leaves out a node that lists an import
+gate/tests/test_import_proof.py, import_proof_support.py
+version sweep: gate/tests/{samples,test_schemas,test_attestation,test_bounce,test_footprint,
+  test_products,test_submission_meta_v2,test_finding_step9_root_only,
+  test_finding_carried_proof_{contracts,postmerge,reproduce}}.py; three info.json goldens
+  (the schema index gains attestation 9; nothing else in any golden moved)
+
+== what the first whole fast-tier run found (17 red, none a behaviour change)
+- 13 were the version string: tests that pin "attestation/v8" as the writer's version, the
+  sample record's default, info.json's schema index, and test_bounce's "a future version is
+  refused", which used v9 as its future (now v10).
+- 3 were test_error_codes: the catalog is held to code literals at Diagnostic sites, and
+  node_imports named its codes through module constants. The codes are literals now.
+- 1 was the catalog's source column: statement-imports-import is emitted by the gate alone.
+
+== mutants (in memory, a pytest plugin; no file of the repository touched; 10 of 10 killed)
+killed: pin-not-checked            test_an_attestation_for_another_pin_is_refused
+killed: tree-not-recomputed        test_an_attestation_of_another_tree_is_refused
+killed: hash-not-checked           test_a_cached_olean_that_differs_from_the_attestation_is_refused
+killed: any-development-allowed    test_a_proof_importing_a_module_of_an_import_the_node_does_not_list_is_refused
+killed: statement-may-import       test_a_statement_witness_or_context_that_imports_the_import_is_refused
+killed: judge-from-build           test_the_judging_calls_read_the_verified_oleans_not_the_ones_a_compile_could_write
+killed: any-fix-constant-is-a-use  test_a_constant_of_a_module_the_attestation_does_not_name_is_undeclared
+killed: field-always-present       test_a_node_with_no_imports_is_gated_and_attested_exactly_as_before
+killed: no-cache-means-pass        test_a_cache_with_no_copy_says_so_and_nothing_is_rebuilt
+killed: import-lines-anywhere      (22 tests)
+The judge-from-build mutant first SURVIVED the suite as written: nothing made the compile write
+the build directory. The test that kills it has a fake compile overwrite Fix/Main.olean there
+and asserts the judging directory still holds the attested bytes.
+
+== lean tier, first run (2026-11-29, Lean 4.33.1, this laptop) — green on the first run
+uv run --frozen pytest -q -m lean gate/tests/test_import_proof.py --durations=4
+  1 passed, 25 deselected in 529.55s (0:08:49)
+  346.42s setup (lake build of gate/lean in a fresh worktree)   182.76s call
+What the real toolchain showed: Lean finds the staged oleans in the node's build directory;
+`leanchecker --fresh Nodes.«fix-root».Proof` replays the proof over the import's modules read
+from the judging directory; opn-used-constants reports Fix.main_theorem with module Fix.Main and
+nothing else of the import (an imported constant is a leaf), so `used` is exactly the entry
+theorem; with the cache emptied the same proof is refused import-cache-missing at step 4.
+
+== judgment calls, as proposed spec Q entries (the lead numbers them)
+F35-Q? — Steps 3 and 4 for an import run inside step 4's object, and their refusals name step
+  4. Step 3 is the sandbox every call runs in and has no step object or number in a verdict's
+  list (2026-09-12 log: the verdict's steps are the protocol's list). The import is held before
+  anything of the node is staged for compiling: every listed import's attestation is read and
+  checked first, then each is fetched; nothing of the node is elaborated when one is refused.
+F35-Q? — The import attestation's signature is not verified in a node's run. No gate step
+  verifies a signature on a record it reads from the tree (attestations, closure.json); the only
+  verifier is `opn-gate sign` after signing, and the site. attestation.json is a path no
+  submission may write (paths.IMPORT_JOB_FILES), so the tree's copy is what the import build's
+  key step committed. R6's "verified attestation" is therefore: schema-valid, of this target
+  and import, tree_sha256 equal to the record's and to the tree recomputed, lean_toolchain and
+  mathlib_sha equal to the gate-spec's, and every module under the record's module roots (the
+  last is an addition: an attestation naming Mathlib.Foo would put a module in front of the
+  image's). Verifying against keys/gate.pub in the run would be new: a step would need the
+  graph's public key and ssh-keygen in every place the pipeline runs. The owner's call.
+F35-Q? — attestation/v9 adds one optional field, `imports`, left out of the record of a node
+  that lists no import. v7 to v8 added `carried_by` as required and nullable; the brief asked
+  for an optional field, and optional is what keeps every other node's record what v8 described
+  apart from the schema string (tested: a tutorial record with its schema string put back
+  validates as v8). Each entry: name, tree_sha256, attestation_sha256 (plain hex of the file's
+  bytes, the form tree_sha256 has), and `used`, the import's constants the proof term uses, null
+  when step 8 did not pass (not measured, never empty, as `footprint` is). The whole field is a
+  function of the tree and step 8, so `reproduce --compare` needs no new copied field
+  (cli.DECLARED_FIELDS is for what a submission declares); tested through cli.reproduction_of.
+F35-Q? — An import's constants are not in `footprint`. footprint/nodes is the closure-by-use
+  record of the graph's nodes (F18) and its schema is closed; R6's "in the attestation's used"
+  is read as `imports[].used`. An import the proof imports and uses no constant of is a warning,
+  not a refusal (a node use that the term does not bear out is `use-unused`): META's list is
+  the curator's, the import line draws no graph edge and earns nobody credit.
+F35-Q? — "Replay the node's own modules only" holds where Mathlib is pinned. There the replay
+  names Nodes.* and Defs.* modules, one process each, and an import's modules stand as attested.
+  A target with no Mathlib replays `--fresh`, which re-checks everything the proof imports from
+  an empty environment, the import and Lean core included; no flag exempts a module. Both first
+  cases pin Mathlib; the fixture does not, so its lean-tier run replays the import too.
+F35-Q? — The cache seam is the store the gate-spec names (olean_cache_url through
+  cache.open_store, as the F10 fetch). The attestation is the authority, the manifest only a
+  list of part names: each part is read as a tar, only a regular member whose path is an
+  attested module's olean is written to disk, and each is hashed against the attestation
+  (import-olean-mismatch names the module and both hashes; a module the cache lacks is the same
+  code with got: null). The manifest's own archive hashes are not checked: a part that differs
+  shows as an olean that differs, or changes nothing.
+F35-Q? — A fifth code, import-cache-missing, for "the cache has no copy": no olean_cache_url in
+  the gate-spec, no manifest under the attestation's key, a part the manifest names is absent,
+  the store does not answer, or a part cannot be read as an archive. The proof is not at fault
+  and the remedy is the owner's (import-build --upload); a node's run never rebuilds an import.
+  codes.py gains this and R6's four (T2 had reserved none of them).
+F35-Q? — Three copies of an import's oleans per run. Fetched and verified into
+  <work>.imports/<name>/ (beside the work directory, handed to no call), copied into the build
+  directory for the compile, and copied again into <work>.judge/modules/ from the verified
+  copy, never from the build directory, which the contributor's compile can write (tested with
+  a compile that overwrites one). For Erdős 964 that is 3.6 GiB of disk a run, and the sandbox
+  seam copies the build directory into the compile's container and the judging directory into
+  every judging container (the replay per module, opn-axioms, opn-used-constants,
+  opn-statement-meaning). §6's "1.2 GiB to fetch on every gate run" undercounts that. Unmeasured
+  here; T11's first live precheck is where it shows. The cure, if it is slow, is a read-only
+  mount of the verified directory on the search path in place of the copies, a change to the
+  sandbox seam.
+F35-Q? — Step 2's reading. Import lines stand in the one run of lines that holds the use lines,
+  directly after the statement's last import (or the node's own Context line), in any order
+  with them, and are taken out by the same function (layout.split_uses), so the helper block
+  and F00-T10's allowance work unchanged beside them (tested: with a use line in either order,
+  with a helper block, with both). No blank line is allowed inside the run. `Uses` (the
+  recorded uses) leaves import modules out. A module under no development, imported by a proof
+  of a node that lists one, is proof-import-undeclared; by a proof of a node that lists none,
+  it is refused as it always was (import-forbidden on the tree, proof-not-statement for an
+  artifact). A module of a listed development written outside the run of lines is
+  proof-not-statement.
+F35-Q? — statement-imports-import is the layout's rule, of any tree: layout.check_imports
+  emits it for Statement.lean, Witness.lean and Context.lean whenever a node is loaded (step 2,
+  admission, intake, the products), defs.order for a defs/ module, admit's relation compile for
+  Relation.lean. Which modules are an import's is read from the records on the tree
+  (import.yaml's module_roots); a directory whose record does not read contributes none.
+F35-Q? — The post-merge olean cache (F10) leaves out a node that lists an import, with whatever
+  rests on it. cache.build compiles every proved node from the tree alone; such a proof compiles
+  only beside the import's oleans, and one module that fails fails the whole target's cache.
+  Each run that needs the node compiles its one line.
+F35-Q? — Not reached by this task, each a refusal until its owner task: the service's
+  pre-flights (api/opn_api/uses.py, checks.py) call the gate's shape check without the node's
+  import roots, so a proof with an import line sent through the service is refused
+  proof-not-statement before a pull request opens (T8); a hole a partial creates has no
+  `imports`, so a carried or later proof of a hole cannot import the development its parent
+  lists (nothing in R6 asks for it).
+F35-Q10 — nothing built: step3_caps is each target's own value, read by RunContext and
+  sandbox.Caps.from_spec as before.
+
+== verification, as run (2026-11-29, this laptop, after the last source change)
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" gate/tests/test_import_proof.py
+  25 passed, 2 deselected (the lean and the docker case)
+uv run --frozen pytest -q -m lean gate/tests/test_import_proof.py
+  1 passed, 25 deselected in 529.55s (before the tamper test and the cache test were added;
+  neither touches what the lean case runs)
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" gate/tests
+  4325 passed, 390 skipped, 291 deselected in 472.22s, exit 0. The skips are the tests that
+  read the graph checkout "beside this repo", which is not beside an agent worktree.
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" api/tests site/tests -k "attestation or schema or version"
+  104 passed, 4 skipped (first run 3 failed: one helper in api/tests/test_finding_lemmas_mcp.py
+  asserted the sample attestation is v8; the sample is the writer's version, v9 now)
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" api/tests site/tests
+  3846 passed, 90 skipped in 257.88s, exit 0 (the whole of both, after that one fix)
+make lint   exit 0        make types   exit 0 (mypy gate, api, site)
+
+== not run, not shown
+- docker tier: test_sandboxed_one_line_proof_over_a_built_import_passes is written and has
+  never run (the brief forbade docker on this laptop). It needs the step-3 image rebuilt from
+  this tree (opn-declarations for the import build). Until CI runs it, "the staged oleans reach
+  the container" is built, not shown: it rests on the sandbox copying ctx.workdir and each
+  judging call's read-only directories in, which is how every other staged file gets there.
+- Mathlib: nothing. Prefix-mode replay beside an import is shown with the fake seam only.
+- A partial's assembly that imports a development: step 2 accepts it (fast tier); the judging
+  call's extra search-path entry (steps/artifact.py) has run against no toolchain.
+- Relation.lean importing an import: the refusal is written and has no test.
+- A real store: HttpStore/S3Store are exercised by nothing here; MemoryStore only.

@@ -115,6 +115,7 @@ OPENER = gate_config.DEFAULT_SERVICE_LOGIN
 STATUS: dict[str, int] = {
     "record-not-head": 409,  # a race the second loses, naming the head (F20-Q3)
     "locked-by-a-person": 409,
+    "grouping-superseded": 409,  # F35-R9: the same race, on a grouping (groupings.py)
     "section-duplicate": 400,
     "signature-section-unknown": 400,
     "withdrawal-unauthorized": 403,

@@ -35,6 +35,7 @@ from opn_gate import (
     explainers,
     formalizations,
     glosses,
+    groupings,
     intake,
     labels,
     layout,
@@ -1542,12 +1543,23 @@ def generate(
         products.files[Path("targets") / target_id / GLOSSES_FILE] = schemas.canonical_json(
             schemas.validate(glosses_doc(tg, rendered_from, signer=verifier), GLOSSES_SCHEMA)
         )
+        # F35-R10 (D-37 v3.53): the target's groupings, which one is shown and its coverage;
+        # only for a target that has one, so a target with none gains no file.
+        grouped = groupings.product_files(graph_root, target_id, rendered_from, signer=verifier)
+        products.files.update(grouped)
         # F10-R3: one context bundle per node, a rendering of the same facts, bot-owned (Q2).
-        states = context.graph_states(gdoc)
-        for node_id in tg.order:
-            products.files[Path(context.context_path(target_id, node_id))] = context.render(
-                reader, target_id, node_id, states=states, rendered_from=rendered_from
+        # F35-R12: each reads the groupings product made a few lines up, not the one the last
+        # render left in the tree.
+        products.files.update(
+            context.render_target(
+                reader,
+                target_id,
+                list(tg.order),
+                states=context.graph_states(gdoc),
+                rendered_from=rendered_from,
+                groupings_product=next(iter(grouped.values()), None),
             )
+        )
         facts = target_facts(tg, signer=verifier, policy=policy, commit_time=commit_time)
         ready_since = graphmod.ready_since_map(previous, tg.statuses, commit_time)
         # R6: only a Mathlib-pinned graph has library tags to scan for and a cache to keep.
@@ -1619,15 +1631,18 @@ def generate(
 
 
 def notices_text(targets: list[TargetGraph]) -> bytes | None:
-    """F14-R12: ``THIRD_PARTY_NOTICES.md`` rendered from every target record's licensed sources,
-    sorted by target id — rebuildable from the graph (D-35) instead of appended by an import whose
-    branch could never merge it (F11-Q26). ``None`` when no statement was copied in, so a graph
-    with no imports gains no file."""
+    """F14-R12: ``THIRD_PARTY_NOTICES.md`` rendered from every target record's licensed sources
+    and (F35-Q14) every merged import record's sources, sorted by target id — rebuildable from
+    the graph (D-35) instead of appended by an import whose branch could never merge it
+    (F11-Q26). ``None`` when nothing was copied in, so a graph with no imports gains no file."""
     entries: list[str] = []
     for tg in sorted(targets, key=lambda t: t.target_id):
         doc = intake.load_doc(tg.path)
         if doc is not None:
             entries.extend(intake.notices_entries(tg.target_id, doc))
+        # F35-Q14 (R3): each merged import's sources, read from its record; a target with no
+        # imports/ adds nothing, so its file is byte for byte what it was.
+        entries.extend(intake.target_import_notices(tg.path))
     if not entries:
         return None
     return intake.render_notices(entries).encode("utf-8")

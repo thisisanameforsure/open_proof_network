@@ -308,6 +308,53 @@ LITERATURE = {
 }
 
 
+#: F35-T8: a grouping over the fixture node, as a contributor sends it; and one already on
+#: the record, for the signature.
+GROUPING = {
+    "target_id": TARGET,
+    "title": "Two readings of the fixture",
+    "documents": [],
+    "groups": [
+        {
+            "id": "swap",
+            "title": "Reassociation",
+            "summary": "The one statement of the fixture.",
+            "kind": "agent-proposed",
+            "parent": None,
+            "members": [{"node": NODE}],
+            "anchor": None,
+            "formalized": True,
+        }
+    ],
+    "differences": [],
+    "drafted_with": None,
+    "supersedes": None,
+}
+MERGED_GROUPING = yaml.safe_dump(
+    {
+        "schema": "grouping/v1",
+        "target": TARGET,
+        **{k: v for k, v in GROUPING.items() if k not in ("target_id", "drafted_with")},
+        "author": "carol",
+        "drafted_with": None,
+        "date": "2026-11-29",
+    },
+    sort_keys=False,
+).encode()
+MERGED_GROUPING_HASH = schemas.content_hash(MERGED_GROUPING)
+
+
+def with_grouping(h: Harness, token: str) -> dict[str, Any]:
+    """F35-T8: alice an active steward of the target and one grouping on the record, so her
+    login may sign it."""
+    seed_stewards(h, ("alice", steward.COMMIT))
+    path = f"targets/{TARGET}/groupings/{MERGED_GROUPING_HASH}.yaml"
+    h.githost.files[path] = MERGED_GROUPING
+    h.context.files.clear()
+    h.context.listings.clear()
+    return {}
+
+
 @functools.cache
 def approval_env() -> dict[str, str]:
     """One throwaway approval key for the process, generated the way the route's tests do."""
@@ -543,6 +590,14 @@ WRITES: dict[str, tuple[dict[str, Any], str, dict[str, Any], Setup]] = {
         {"lean": "theorem OpnProp.c : True := trivial\n", "models": [], "read_others": False},
         with_review,
     ),
+    # F35-T8 (D-35, D-37 v3.53): the groupings pair, body for body.
+    "submit_grouping": (GROUPING, "POST /groupings", GROUPING, no_setup),
+    "sign_grouping": (
+        {"target_id": TARGET, "grouping": MERGED_GROUPING_HASH},
+        "POST /groupings/signatures",
+        {"target_id": TARGET, "grouping": MERGED_GROUPING_HASH},
+        with_grouping,
+    ),
     # F38-T3 (D-35 v3.54): an explanation, body for body, on a target whose root is proved.
     "submit_explanation": (
         {"target_id": TARGET, "record": EXPLANATION},
@@ -558,6 +613,7 @@ WRITES: dict[str, tuple[dict[str, Any], str, dict[str, Any], Setup]] = {
 ENV_FOR: dict[str, Callable[[], dict[str, str]]] = {
     "confirm_literature": approval_env,
     "set_display_name": approval_env,  # F25-T4: signed with the approval key as well
+    "sign_grouping": approval_env,  # F35-T8: idem
 }
 
 

@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openproof.network/schemas/import/v1.json",
+  "title": "import/v1",
+  "description": "targets/<id>/imports/<name>/import.yaml (D-38 v3.53; F35-R1): the record of an imported development, the authors' Lean vendored verbatim under src/ beside it. Names every source (repository, commit, the licence or the recorded grant its files are under, F35-R3) and the part of src/ it supplied, every patch applied, the module roots, the options the build passes, the entry theorems a node's proof may name, the people and models who wrote the Lean, the authors of the mathematics, and the hash of the vendored tree (opn_gate.imports.tree_hash). Added by a listed curator in mode `import`; immutable once an import attestation names its tree; a correction is a new <name>. Versioned, never edited (D-34).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "name",
+    "title",
+    "sources",
+    "patches",
+    "module_roots",
+    "options",
+    "entry_theorems",
+    "formal_authors",
+    "informal_authors",
+    "tree_sha256",
+    "curator",
+    "date"
+  ],
+  "properties": {
+    "schema": {
+      "const": "import/v1"
+    },
+    "target": {
+      "$ref": "#/$defs/identifier"
+    },
+    "name": {
+      "$ref": "#/$defs/identifier"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "url",
+          "commit",
+          "path",
+          "dest",
+          "licence",
+          "grant"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/identifier"
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://[^\\s]+$",
+            "maxLength": 300
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "path": {
+            "description": "the sub-directory of the repository the files came from; empty for its root",
+            "type": "string",
+            "maxLength": 300
+          },
+          "dest": {
+            "description": "the paths under src/ this source supplied: a file, or a directory ending in /. Every file of src/ falls under exactly one source's dest.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/src_path"
+            }
+          },
+          "licence": {
+            "description": "the SPDX licence the files state, from intake's allowlist, or null when they state none and `grant` covers them",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "Apache-2.0",
+                  "MIT",
+                  "CC-BY-4.0",
+                  "BSD-3-Clause"
+                ]
+              }
+            ]
+          },
+          "grant": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/grant"
+              }
+            ]
+          },
+          "notice": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "the copyright line THIRD_PARTY_NOTICES.md carries for this source"
+          }
+        }
+      }
+    },
+    "patches": {
+      "description": "every change made to a source's files before vendoring; src/ holds the patched text",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "origin",
+          "sha256",
+          "description"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/$defs/identifier"
+          },
+          "origin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "where the patch came from: a URL at a commit"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "module_roots": {
+      "description": "the top-level Lean module names under src/",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/module"
+      }
+    },
+    "options": {
+      "description": "Lean options the build passes, as the source's own build file sets them",
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "boolean",
+          "integer",
+          "string"
+        ]
+      },
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+      }
+    },
+    "entry_theorems": {
+      "description": "the declarations a node's proof may name; the build reports each one's axioms",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/lean_name"
+      }
+    },
+    "formal_authors": {
+      "description": "who wrote the Lean, as the source states them",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "enum": [
+              "person",
+              "model"
+            ]
+          }
+        }
+      }
+    },
+    "informal_authors": {
+      "description": "the authors of the mathematics",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "tree_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "curator": {
+      "$ref": "#/$defs/login"
+    },
+    "date": {
+      "$ref": "#/$defs/day"
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 100
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "login": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$",
+      "maxLength": 300
+    },
+    "lean_name": {
+      "type": "string",
+      "pattern": "^[^\\s.]+(\\.[^\\s.]+)*$",
+      "maxLength": 300
+    },
+    "src_path": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9._/+-]+$",
+      "maxLength": 300
+    },
+    "grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grantor",
+        "date",
+        "licence",
+        "scope",
+        "kept"
+      ],
+      "description": "A written permission from the rights holder, where the file or text states no listed licence (F35-R3, R11).",
+      "properties": {
+        "grantor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "date": {
+          "$ref": "#/$defs/day"
+        },
+        "licence": {
+          "enum": [
+            "Apache-2.0",
+            "MIT",
+            "CC-BY-4.0",
+            "BSD-3-Clause"
+          ],
+          "description": "the listed licence the permission is given under"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "what it covers: a file, a repository, a paper's text"
+        },
+        "kept": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "where the grant itself is kept (a message, a URL, a commit)"
+        }
+      }
+    }
+  }
+}

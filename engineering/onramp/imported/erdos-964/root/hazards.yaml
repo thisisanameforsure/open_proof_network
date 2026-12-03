@@ -1,0 +1,5 @@
+- checker: div-zero
+  location: ↑(n + 1).divisors.card / ↑n.divisors.card
+  justification: The statement requires 0 < n, so n has at least one divisor and the real
+    division is by a positive number; n = 0, where Lean's divisor count is 0, is excluded on
+    purpose.

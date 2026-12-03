@@ -1,0 +1,192 @@
+F35-T4 — the import build, its attestation, the declaration index, the cache publish (R4, R5; AC2)
+branch f35-t4-import-build (from origin/f35-t1-decisions d007b9c8), worktree agent, 2026-11-29
+running log, newest last
+
+== design, decided before code
+- The sandbox seam copies its mounted directories in and out on every call. One call per module
+  (elaborate, then leanchecker) would copy Erdős 964's growing 1.2 GiB build 592 times each way.
+  So the build is ONE sandbox call running a gate-written sh plan (lean per module, modules of
+  one import depth in parallel up to the cpu cap), and the replay is ONE call running
+  leanchecker once per module, in sequence (one process per module, F02-T7).
+- Judging is apart from the build (F02-T10): the oleans are copied by name, regular files only,
+  into <work>.judge/modules; the replay, the declaration index and opn-axioms mount that
+  read-only and nothing writable. The plans live in a read-only directory of their own.
+- opn-declarations reads the import's oleans as data (readModuleData) and never imports or
+  elaborates a module of it. Probe at Lean 4.33.1 (scratch fixture, classic olean): declRangeExt's
+  entries are in the single .olean and name exactly the declarations a person wrote, constructors
+  and structure fields included, a private theorem included; _proof_1, rec, casesOn, injEq have
+  none. structureExt and instanceExtension entries read the same way.
+- leanchecker without --fresh replays every module the given name is a PREFIX of
+  (LeanChecker.lean: `target.isPrefixOf m`), as parallel tasks in one process. A module that has
+  sub-modules (BoundedGaps beside BoundedGaps/…) is therefore replayed with all of them.
+  Unavoidable with leanchecker's CLI; recorded as a judgment call.
+
+== coordinator's message (mid-task): the tree hash covers regular files only, a link is refused
+tree_files() refuses any link under src/ as import-file-kind before anything is hashed, read or
+built (test_a_link_under_src_is_refused_unread). Same recipe as imports.tree_hash on f35-t3.
+
+== what was built
+gate/lean/OpnGate/DeclarationsMain.lean  opn-declarations (lakefile target; METAPROGRAMS)
+gate/opn_gate/toolchain.py               build_tree, replay_each, declarations on LocalToolchain;
+                                         the two sh plans; cgroup_accounting (sandbox.py: True)
+gate/opn_gate/import_build.py            run, write, pack, upload, save_packed/load_packed
+gate/opn_gate/cli.py                     import-build (+ --upload); sign takes import-attestation/v1
+gate/opn_gate/codes.py                   nine rows, grouped at the end of _ROWS
+gate/tests/test_import_build.py, import_build_support.py
+engineering/evidence/F35/import-build.draft.yml   the graph's workflow, as a DRAFT (see below)
+
+== opn-declarations, first run on a scratch one-file fixture (Lean 4.33.1, this laptop)
+listed: Fix.Pt structure 6-8 | _private.Fix.Basic.0.Fix.helper theorem 17-17 "∀ (n : Nat), n + 0 = n"
+        Fix.Two abbrev | Fix.Color inductive | Fix.double_eq theorem 19-21 "∀ (n : Nat),
+        Fix.double n = 2 * n" uses [Fix.double] | Fix.double definition 3-4 |
+        Fix.instInhabitedPt instance uses [Fix.Pt]
+not listed: Pt.mk, Pt.x, Pt.y, Color.red/green, every rec/casesOn/noConfusion/injEq/_proof_1
+unprinted 0, unadded 0. Notation printed (n + 0 = n) with the import's constants added unchecked
+to an environment imported from Init with extensions.
+
+== the workflow is a draft, not installed
+The graph's workflows have no source in this repository (tests read them from a graph ref), and
+the graph checkout was not this task's to edit. engineering/evidence/F35/import-build.draft.yml:
+workflow_dispatch(target, name); pinned image pulled, never built; the build step has no secret;
+one step reads the gate key; the cache job (OIDC) runs no Lean and uploads what the build packed
+(`import-build --upload`); the two records are committed with the deploy key as the other
+bot-written files are. Four OWNER marks: who may dispatch, commit-vs-pull-request, the pin of
+actions/download-artifact, and whether the cache role's policy covers the new key prefix.
+
+== order of work, said plainly
+The orchestration was written before its tests, so the fast tier's first run was green (43), not
+red. In place of a red-first run: 18 mutants of import_build.py, each a wrong implementation of
+one rule, run against the fast tier with PYTHONDONTWRITEBYTECODE=1 and __pycache__ cleared:
+18 of 18 killed, each by the test named for the rule.
+killed: tree hash not held to the record :: FAILED gate/tests/test_import_build.py::test_a_changed_byte_is_refused_before_anything_is_built
+killed: a link under src is followed :: FAILED gate/tests/test_import_build.py::test_a_link_under_src_is_refused_unread
+killed: reserved roots allowed :: FAILED gate/tests/test_import_build.py::test_a_module_root_that_shadows_a_trusted_library_is_refused[Mathlib]
+killed: the build's word is believed :: FAILED gate/tests/test_import_build.py::test_a_module_that_does_not_build_is_named
+killed: a missing olean is skipped :: FAILED gate/tests/test_import_build.py::test_a_build_that_claims_success_and_left_no_olean_is_refused
+killed: a rejected module passes :: FAILED gate/tests/test_import_build.py::test_a_module_the_kernel_rejects_is_named
+killed: an unreplayed module passes :: FAILED gate/tests/test_import_build.py::test_a_replay_that_skips_a_module_is_refused
+killed: sorry is not refused :: FAILED gate/tests/test_import_build.py::test_sorry_under_an_entry_theorem_is_refused_by_name
+killed: the allowlist is not applied :: FAILED gate/tests/test_import_build.py::test_a_foreign_axiom_is_refused_naming_the_theorem_and_the_axiom[Fix.c
+killed: fresh replay under Mathlib :: FAILED gate/tests/test_import_build.py::test_every_module_is_replayed_fresh_without_mathlib_and_by_name_with_i
+killed: judging reads the build directory :: FAILED gate/tests/test_import_build.py::test_judging_reads_a_directory_no_build_call_could_write
+killed: the caps' cpu is ignored :: FAILED gate/tests/test_import_build.py::test_the_build_gets_the_records_options_and_the_caps_cpu
+killed: the options are dropped :: FAILED gate/tests/test_import_build.py::test_the_build_gets_the_records_options_and_the_caps_cpu
+killed: peak rounded down :: FAILED gate/tests/test_import_build.py::test_a_passing_build_attests_every_module_and_stays_unsigned
+killed: statement not cut :: FAILED gate/tests/test_import_build.py::test_a_statement_past_the_schemas_cap_is_cut_and_marked
+killed: rows left unsorted :: FAILED gate/tests/test_import_build.py::test_the_index_is_sorted_and_validates
+killed: a tampered pack is uploaded :: FAILED gate/tests/test_import_build.py::test_a_packed_cache_is_held_to_its_manifest_before_upload
+killed: cache keyed without the tree hash :: FAILED gate/tests/test_import_build.py::test_the_oleans_are_published_under_the_tree_hash
+survivors: []
+
+== judgment calls, as proposed spec Q entries (the lead numbers them)
+F35-Q? — The import build is two sandbox calls, not one per module. The sandbox copies its
+  mounted directories in and out on every call, so a call per module would move Erdős 964's
+  1.2 GiB build some 1,200 times. The build is one call running a gate-written sh plan (lean per
+  module, the modules of one import depth in parallel up to the cpu cap), the replay one call
+  running leanchecker once per module in sequence. "One process per module" (F02-T7) holds; "one
+  container per module" was never the requirement. Built, not shown at that size: nothing here
+  has run in docker or on Mathlib.
+F35-Q? — leanchecker cannot replay exactly one module that has sub-modules. Without --fresh it
+  replays every module the name is a prefix of, as parallel tasks in one process
+  (LeanChecker.lean). `leanchecker BoundedGaps` therefore replays all 417 BoundedGaps modules
+  again, in one process: correct, wasteful, and the memory it needs is unmeasured (F02-T7's kill
+  was this shape at 4 GiB; the job's cap is 14). If the first live run of 964 is killed there, the
+  cure is a twenty-line exact-module replayer (Lean.Replay, as leanchecker's replayFromImports),
+  which R4's "with leanchecker" would then have to allow.
+F35-Q? — Without Mathlib the replay is --fresh on the modules nothing else imports. --fresh
+  re-checks a module and its whole import closure from an empty environment, so those modules
+  cover every module of the import; replaying the others again checks nothing new and cost three
+  Init replays a test.
+F35-Q? — The record's options and no other. The build passes -D for each option the record names
+  and not the gate's -DmaxHeartbeats=1000000 (F02-T15): the authors' Lean was written against
+  Lean's default and its own set_option lines, and R4 says "with the options the record names".
+F35-Q? — The job's caps are flags, not record fields. §6 says "set per import in its record";
+  import/v1 has no such field and the schema is published. --wallclock-s, --memory-mib and --cpu
+  default to 5 h, 14 GiB and 4; the attestation records what was used (wall_s, peak_memory_mib),
+  not what was allowed.
+F35-Q? — What peak_memory_mib measures. In the sandbox, the container's own cgroup peak
+  (memory.peak), read by the plan after its last process and printed on a nonce-tagged line; the
+  larger of the build call and the replay call. Outside it, the largest single child process
+  (rusage), which is what T0's /usr/bin/time measured. The command's report says which
+  (peak_memory_source); the attestation has no field for it. The number is informative: code in
+  the build could make the build call's figure wrong, and no verdict reads it.
+F35-Q? — What the declaration index lists. A declaration with a recorded declaration range, less
+  constructors and structure fields: exactly what a person wrote. A private declaration is listed
+  under its environment name (_private.<Module>.0.<name>), which is unique where the short name
+  is not. `uses` looks through auxiliaries (a _proof_1, a match_1, a recursor) to the first listed
+  declaration on each path, and counts a constructor or a field as its type; direct constants
+  alone would lose every use that passes through a generated lemma. Kinds: an instance by
+  instanceExtension, a structure or class by structureExt, an abbrev by its reducibility hint.
+F35-Q? — Statements are printed without the development's own notation. The index reads the
+  import's oleans as data; its printing environment is imported, with extensions, from the
+  libraries the import stands on, and the import's constants are added unchecked (the replay has
+  checked them). The import's own notations and delaborators would have to be evaluated to be
+  used, which is contributor code in a judging program, so a statement that uses one prints as
+  the application it abbreviates. A statement past declarations/v1's 20,000 characters is cut and
+  marked.
+F35-Q? — A module compiled with Lean's module system is refused by the index
+  (import-declarations-failed). Such a module keeps its ranges in .olean.server and has three
+  olean parts, and import-attestation/v1 has one olean_sha256 per module. Neither first case uses
+  it. Taking one needs a schema decision (which parts are attested) before code.
+F35-Q? — An import may not take a library's module root. A vendored Mathlib.Foo would stand in
+  front of the image's on LEAN_PATH for every judging call, so roots under Init, Std, Lean,
+  Mathlib, Batteries, Aesop, Qq, ProofWidgets, Plausible, LeanSearchClient, ImportGraph, Cli,
+  Lake, LeanChecker, OpnGate, Nodes and Defs are refused (import-module-reserved). The list is a
+  list: a package the image gains later must be added to it. T3's mode should refuse the same.
+F35-Q? — Only the module roots are built. A lakefile or a script under src/ is vendored and hashed
+  and never compiled; module_roots is what says which files are modules.
+F35-Q? — The cache holds the judged .olean files only, in parts. Key:
+  <target>/imports/<name>/<tree sha256>/<pin>/{manifest.json, oleans-NNN.tar.gz}, pin = the first
+  16 hex of sha256(toolchain, Mathlib commit), so a rebuild after a re-pin (R13) sits beside the
+  first. Parts close at 192 MiB of content because the store refuses to read an object past
+  512 MiB and 964 is 1.2 GiB. No .ilean: it serves an editor, nothing attests it, and it comes
+  from the directory the development's code could write. T5's fetch reads this manifest.
+F35-Q? — native_decide in an import is a foreign axiom. A node has the waiver path (waiver/v1);
+  an import has none, so Lean.ofReduceBool under an entry theorem is import-axiom-foreign.
+F35-Q? — Two codes are shared with T3. import-tree-mismatch and import-file-kind are R2's codes
+  and the build emits them for the same facts; both branches register the row, so codes.py will
+  carry each key twice after the merge (ruff F601) until one is dropped.
+F35-Q? — The workflow is a draft (engineering/evidence/F35/import-build.draft.yml), with four
+  marks for the owner. The upload is a job of its own (`import-build --upload`), so the step
+  that runs the development is granted nothing and the OIDC role is assumed where no Lean runs.
+
+== lean tier, first run: what the real toolchain found (2026-11-29, Lean 4.33.1, this laptop)
+5 of 6 green on the first run. The red one was the test, not the code: test_real_options_reach_lean
+assumed plain `lean` has autoImplicit off. It is on by default, so the file built with no option
+at all. The test now turns it off through the record and expects the refusal, then builds with
+no option. Also learned there: `theorem auto (h : p) : p` is refused either way (an auto-bound
+`p` is a Sort, not a Prop), so the fixture uses `def`.
+The first run also took ~5 minutes a test, because every module was replayed --fresh (three
+replays of Init each). Fresh replay now takes the modules nothing else imports (see the Q entry).
+
+== verification, as run
+uv run --frozen pytest -q -m lean gate/tests/test_import_build.py --durations=8
+  6 passed, 44 deselected in 312.38s (0:05:12)
+  71.22s test_real_foreign_axiom_is_refused_by_name
+  65.44s test_real_options_reach_lean
+  55.27s test_real_sorry_in_an_entry_theorems_closure_is_refused
+  54.17s test_real_command_end_to_end
+  53.64s test_real_build_attests_every_olean_and_indexes_every_declaration
+   1.41s test_real_module_that_does_not_compile_is_named_with_leans_message
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" gate/tests/test_import_build.py
+  44 passed (fast tier; the file's own)
+uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" gate/tests -x -q
+  exit 0: 4161 passed, 390 skipped. The skips are the tests that read the graph checkout
+  "beside this repo", which is not beside an agent worktree; none is this task's.
+make lint   exit 0 (ruff check, ruff format --check: 1119 files)
+make types  exit 0 (mypy gate 493 files, api 325, site 186)
+
+== not run, not built
+- docker tier: nothing. No image was built and nothing ran in the sandbox (disk 14 GiB free,
+  and the brief forbade it). So SandboxToolchain.build_tree/replay_each/declarations, the cgroup
+  peak (memory.peak inside the container) and the plan's behaviour under `timeout -s KILL` are
+  built, not shown. The spec's verification line names a docker tier for this task; there is no
+  docker-tier test in the file yet.
+- Mathlib: nothing. Prefix-mode replay (one leanchecker per module without --fresh), the
+  declaration index over a Mathlib-importing development (notations, memory, time on 592
+  modules) and the 964 build's wall time under the level-parallel plan are unmeasured.
+- The step-3 image does not carry opn-declarations until it is rebuilt from this commit.
+- S3 upload: exercised against MemoryStore only.
+- The workflow: a draft, never run.
+- AC2's "the attestation ... verifies": the signing step is tested (fast tier, real ssh-keygen:
+  sign, verify, tamper), on an attestation the fake seam produced, not in CI.

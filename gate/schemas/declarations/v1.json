@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openproof.network/schemas/declarations/v1.json",
+  "title": "declarations/v1",
+  "description": "targets/<id>/imports/<name>/declarations.json (D-38 v3.53; F35-R5): a product. Every declaration of the vendored modules: its name, module, kind, line range, the pretty-printed statement, and the declarations of the same import its term uses. Written by the import-build job; nothing may submit it. It is what a grouping's members are resolved against (D-37).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "import",
+    "tree_sha256",
+    "declarations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "declarations/v1"
+    },
+    "target": {
+      "$ref": "#/$defs/identifier"
+    },
+    "import": {
+      "$ref": "#/$defs/identifier"
+    },
+    "tree_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "declarations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "module",
+          "kind",
+          "lines",
+          "statement",
+          "uses"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/lean_name"
+          },
+          "module": {
+            "$ref": "#/$defs/module"
+          },
+          "kind": {
+            "enum": [
+              "theorem",
+              "definition",
+              "abbrev",
+              "instance",
+              "structure",
+              "inductive",
+              "opaque",
+              "axiom",
+              "other"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "statement": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "uses": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/lean_name"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 100
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$",
+      "maxLength": 300
+    },
+    "lean_name": {
+      "type": "string",
+      "pattern": "^[^\\s.]+(\\.[^\\s.]+)*$",
+      "maxLength": 300
+    }
+  }
+}

@@ -1,0 +1,422 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openproof.network/schemas/grouping/v1.json",
+  "title": "grouping/v1",
+  "description": "targets/<id>/groupings/<sha256>.yaml (D-37 v3.53; F35-R8): one reading of a target's Lean against a paper. An ordered list of groups, nestable by `parent`; each group says what it is, holds nodes, declarations of an import or whole module prefixes of one, and may anchor to a place in a document. Differences list where the document and the Lean say different things. Commentary on structure: checked for form (F35-R9), never evidence, unverified until a steward of the target or a curator signs it (grouping-signature/v1). Content-hashed, attributed, immutable; corrected by a record that supersedes it. Any number may coexist.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "title",
+    "documents",
+    "groups",
+    "differences",
+    "author",
+    "drafted_with",
+    "date",
+    "supersedes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "grouping/v1"
+    },
+    "target": {
+      "$ref": "#/$defs/identifier"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "authors",
+          "url",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/identifier"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "authors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://[^\\s]+$",
+            "maxLength": 300
+          },
+          "source": {
+            "description": "the held source (targets/<id>/sources/<sha256>/) the anchors resolve against, or null: the document is cited only, anchored by section and page, never quoted (F35-R11)",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/sha256"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "kind",
+          "parent",
+          "members",
+          "anchor",
+          "formalized"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/identifier"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "kind": {
+            "enum": [
+              "paper-item",
+              "cited-result",
+              "definitions",
+              "plumbing",
+              "agent-proposed"
+            ]
+          },
+          "parent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/identifier"
+              }
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "node"
+                  ],
+                  "properties": {
+                    "node": {
+                      "$ref": "#/$defs/identifier"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "import",
+                    "declaration"
+                  ],
+                  "properties": {
+                    "import": {
+                      "$ref": "#/$defs/identifier"
+                    },
+                    "declaration": {
+                      "$ref": "#/$defs/lean_name"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "import",
+                    "modules"
+                  ],
+                  "properties": {
+                    "import": {
+                      "$ref": "#/$defs/identifier"
+                    },
+                    "modules": {
+                      "description": "a module prefix: every declaration of that module and of those beneath it",
+                      "$ref": "#/$defs/module"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "anchor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "document"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "label"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "lines"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "section"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "page"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "document": {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  "label": {
+                    "description": "a \\label of the held source",
+                    "type": "string",
+                    "pattern": "^[^\\s{}\\\\]+$",
+                    "maxLength": 100
+                  },
+                  "lines": {
+                    "description": "a line range of the held source's main file, first to last, from 1",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "section": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "quote": {
+                    "description": "a short phrase of the held source at the anchor, verbatim",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                }
+              }
+            ]
+          },
+          "formalized": {
+            "description": "false: the document states this and the Lean does not prove it; such a group may have no members",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "differences": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "group",
+          "member",
+          "document_says",
+          "lean_says",
+          "relation"
+        ],
+        "properties": {
+          "group": {
+            "$ref": "#/$defs/identifier"
+          },
+          "member": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "node"
+                    ],
+                    "properties": {
+                      "node": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "import",
+                      "declaration"
+                    ],
+                    "properties": {
+                      "import": {
+                        "$ref": "#/$defs/identifier"
+                      },
+                      "declaration": {
+                        "$ref": "#/$defs/lean_name"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "import",
+                      "modules"
+                    ],
+                    "properties": {
+                      "import": {
+                        "$ref": "#/$defs/identifier"
+                      },
+                      "modules": {
+                        "description": "a module prefix: every declaration of that module and of those beneath it",
+                        "$ref": "#/$defs/module"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "document_says": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "lean_says": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "relation": {
+            "description": "the Lean's statement relative to the document's",
+            "enum": [
+              "equal",
+              "stronger",
+              "weaker",
+              "more-general",
+              "different-definition",
+              "partial"
+            ]
+          }
+        }
+      }
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "drafted_with": {
+      "description": "the model that drafted it, or null (D-23)",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      ]
+    },
+    "date": {
+      "$ref": "#/$defs/day"
+    },
+    "supersedes": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/sha256"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 100
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$",
+      "maxLength": 300
+    },
+    "lean_name": {
+      "type": "string",
+      "pattern": "^[^\\s.]+(\\.[^\\s.]+)*$",
+      "maxLength": 300
+    }
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openproof.network/schemas/import-attestation/v1.json",
+  "title": "import-attestation/v1",
+  "description": "targets/<id>/imports/<name>/attestation.json (D-38 v3.53; F35-R4): what the import-build job found when it built the vendored tree at the target's pin and replayed every module through the kernel. Names the tree, the pin, each module's compiled hash, each entry theorem's axioms, and the resources used. A node's proof may rest on the import only while an attestation for the node's pin verifies (D-4 v3.53). Written by the job alone; signed by the gate's key in one step. Versioned, never edited (D-34).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "import",
+    "tree_sha256",
+    "lean_toolchain",
+    "mathlib_sha",
+    "image_digest",
+    "network_commit",
+    "graph_commit",
+    "modules",
+    "entry_theorems",
+    "wall_s",
+    "peak_memory_mib",
+    "runner",
+    "signature"
+  ],
+  "properties": {
+    "schema": {
+      "const": "import-attestation/v1"
+    },
+    "target": {
+      "$ref": "#/$defs/identifier"
+    },
+    "import": {
+      "$ref": "#/$defs/identifier"
+    },
+    "tree_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "lean_toolchain": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "mathlib_sha": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      ]
+    },
+    "image_digest": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      ]
+    },
+    "network_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "graph_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "module",
+          "olean_sha256"
+        ],
+        "properties": {
+          "module": {
+            "$ref": "#/$defs/module"
+          },
+          "olean_sha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "entry_theorems": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "axioms"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/lean_name"
+          },
+          "axioms": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/lean_name"
+            }
+          }
+        }
+      }
+    },
+    "wall_s": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "peak_memory_mib": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "runner": {
+      "enum": [
+        "hosted",
+        "local"
+      ]
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "key_id",
+        "value",
+        "timestamp"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "gate",
+            "none"
+          ]
+        },
+        "key_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "value": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "timestamp": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 100
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$",
+      "maxLength": 300
+    },
+    "lean_name": {
+      "type": "string",
+      "pattern": "^[^\\s.]+(\\.[^\\s.]+)*$",
+      "maxLength": 300
+    }
+  }
+}

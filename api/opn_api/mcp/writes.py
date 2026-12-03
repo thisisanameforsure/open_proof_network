@@ -341,6 +341,32 @@ async def submit_candidate(call: Call, args: dict[str, Any]) -> dict[str, Any]:
     return await forward(call, "POST", f"/reviews/{args['target_id']}/candidates", body)
 
 
+async def submit_grouping(call: Call, args: dict[str, Any]) -> dict[str, Any]:
+    """F35-T8 (D-28, D-37 v3.53): ``POST /groupings``, body for body; the route writes the
+    record's author from the bearer's identity, so there is none to send."""
+    body = present("submit_grouping", args, *GROUPING_FIELDS)
+    return await forward(call, "POST", "/groupings", body)
+
+
+async def sign_grouping(call: Call, args: dict[str, Any]) -> dict[str, Any]:
+    """F35-T8 (D-32, D-37 v3.53): ``POST /groupings/signatures``, body for body; the route signs
+    as the bearer's GitHub login, so the identity must be one proved with GitHub."""
+    body = present("sign_grouping", args, "target_id", "grouping")
+    return await forward(call, "POST", "/groupings/signatures", body)
+
+
+#: What ``POST /groupings`` reads (``opn_api.groupings.FIELDS``), sent under their names.
+GROUPING_FIELDS: tuple[str, ...] = (
+    "target_id",
+    "title",
+    "documents",
+    "groups",
+    "differences",
+    "drafted_with",
+    "supersedes",
+)
+
+
 async def submit_explanation(call: Call, args: dict[str, Any]) -> dict[str, Any]:
     """F38-R5 (D-35 v3.54): ``POST /explanations``, body for body. There is no signing tool: a
     signature says a person watched the video, so it is ``POST /approvals`` on a web session."""
@@ -1350,6 +1376,87 @@ TOOLS: tuple[Tool, ...] = (
         ),
         submit_candidate,
         write=True,
+    ),
+    # F35-T8 (D-28, D-35, D-37 v3.53): a grouping of a target, and a steward's or curator's
+    # signature on one.
+    Tool(
+        "submit_grouping",
+        "Submit a grouping of a target: one reading of its Lean against a paper, as ordered "
+        "groups (nestable by `parent`) of the target's nodes and of an import's declarations, "
+        "each optionally anchored to a place in a document, with the differences between what "
+        "the document and the Lean say. Commentary (D-37): never evidence, it earns nothing, "
+        "and it is unverified until a steward or curator signs it. The service writes schema, "
+        "target, author (you) and date. get_schema grouping/v1 has every field; take member "
+        "names from the import's declarations.json (get_node's context.imports). Refused before "
+        "anything opens with the gate's grouping-* code (grouping-member-unknown, "
+        "grouping-member-twice, grouping-anchor-unresolved, grouping-quote-unresolved and the "
+        "rest; grouping-superseded is 409). Groupings coexist; a correction names the old one "
+        'in `supersedes`. More: the guide\'s "Groupings and imported proofs".',
+        params(
+            {
+                "target_id": ID_PARAM,
+                "title": {
+                    "type": "string",
+                    "description": "What this reading is, at most 200 characters.",
+                },
+                "documents": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "The documents anchored to: {id, title, authors, url, "
+                    "source}; source is the held text's sha256, or null (cited only).",
+                },
+                "groups": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "In reading order: {id, title, summary, kind, parent, "
+                    "members, anchor, formalized}. A member is {node}, {import, declaration} "
+                    "or {import, modules}; no members means formalized: false.",
+                },
+                "differences": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "{group, member, document_says, lean_says, relation}: "
+                    "where the Lean says something other than the document.",
+                },
+                "drafted_with": {
+                    "type": ["string", "null"],
+                    "description": "The model that helped draft it, named; null for none.",
+                },
+                "supersedes": {
+                    "type": ["string", "null"],
+                    "description": "The SHA-256 of the grouping this one corrects, or null.",
+                },
+            },
+            ("target_id", "title", "groups"),
+        ),
+        submit_grouping,
+        write=True,
+        keywords=("paper", "mapping", "correspondence", "groups", "declarations", "outline"),
+    ),
+    Tool(
+        "sign_grouping",
+        "Sign a grouping as an active steward of its target or a listed curator (D-32, D-37 "
+        "v3.53): you stand behind that reading of the Lean against the paper. The service "
+        "writes a grouping-signature/v1 record as your GitHub login, signed with the network's "
+        "approval key; a signed grouping is the one shown. Your token must be one proved with "
+        "GitHub (403 github-login-required otherwise); anyone else is 403 "
+        "not-steward-or-curator; a grouping not on the record is 404 grouping-absent; nothing "
+        "opens on a refusal.",
+        params(
+            {
+                "target_id": ID_PARAM,
+                "grouping": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The grouping's SHA-256, its file name "
+                    "(targets/<id>/groupings.json lists them).",
+                },
+            },
+            ("target_id", "grouping"),
+        ),
+        sign_grouping,
+        write=True,
+        keywords=("approve", "confirm", "verify", "steward", "curator"),
     ),
     # F38-T3 (D-3, D-35 v3.54): the script of an explanation video, filed; no tool signs one.
     Tool(

@@ -29,6 +29,7 @@ ACCEPTED_SCHEMAS: tuple[str, ...] = (
     "attestation/v6",
     "attestation/v7",  # F25-R3: automation
     "attestation/v8",  # F32-R5: carried_by
+    "attestation/v9",  # F35-R6: imports
 )
 
 MARKER = "opn-precheck-attestation"
