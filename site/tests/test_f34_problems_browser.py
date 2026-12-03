@@ -137,6 +137,34 @@ def test_sort_by_name_reorders_the_rows(site_url: str, browser: Browser) -> None
     page.close()
 
 
+def _worked(page: Any) -> list[str]:
+    return list(
+        page.evaluate(
+            """() => [...document.querySelectorAll('[data-section=worked] [data-id]')]
+                 .filter(r => !r.hidden).map(r => r.getAttribute('data-id'))"""
+        )
+    )
+
+
+def test_the_default_sort_is_most_work_and_writes_no_parameter(
+    site_url: str, browser: Browser
+) -> None:
+    """F34-T59: with no ``sort`` the script keeps the HTML's most-work order and the URL clean;
+    ``?sort=recent`` still puts the newest activity first."""
+    page = open_page(browser, site_url + "/problems/")
+    assert page.input_value('[name="sort"]') == "work"
+    first = _worked(page)
+    page.select_option('[name="sort"]', "recent")
+    assert "sort=recent" in page.url
+    recent = _worked(page)
+    lasts = [page.get_attribute(f'[data-id="{t}"]', "data-last") or "" for t in recent]
+    dated = [x for x in lasts if x]
+    assert dated == sorted(dated, reverse=True)
+    page.select_option('[name="sort"]', "work")
+    assert "sort=" not in page.url and _worked(page) == first
+    page.close()
+
+
 @pytest.mark.parametrize(
     ("old", "check"),
     [

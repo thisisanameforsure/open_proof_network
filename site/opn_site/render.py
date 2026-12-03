@@ -2550,7 +2550,16 @@ class Renderer:
         targets = [tv for _tid, tv in sorted(self.site.targets.items())]
         worked = [tv for tv in targets if self.has_work(tv)]
         waiting = [tv for tv in targets if not self.has_work(tv)]
-        worked.sort(key=lambda tv: self.activity(tv)[1] or "", reverse=True)
+        # F34-T59 (Q36): most work first — contributions, then statements proved, then newest
+        # activity — so the page opens on the problems with something to see; the same order
+        # ``problems.js`` calls "work", its default. Ties fall to the name, ascending.
+        worked.sort(key=lambda tv: tv.target_id)
+
+        def most_work(tv: TargetView) -> tuple[int, int, str]:
+            n, last = self.activity(tv)
+            return (n, self.proved_count(tv), last or "")
+
+        worked.sort(key=most_work, reverse=True)
         areas: dict[str, int] = {}
         for tv in targets:
             areas[topic_of(tv.record)] = areas.get(topic_of(tv.record), 0) + 1
@@ -2652,6 +2661,8 @@ class Renderer:
             "steward": self.row_steward(tv),
             "area": topic_of(tv.record),
             "open": str(self.open_count(tv)),
+            "proved": str(self.proved_count(tv)),
+            "contribs": str(self.activity(tv)[0]),
             "words": "" if tv.words_needed is None else str(len(tv.words_needed)),
             "last": last,
         }
