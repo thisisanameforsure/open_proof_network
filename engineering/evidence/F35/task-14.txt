@@ -89,6 +89,33 @@ ledger file). Fixed in the driver and the test, not in the gate.
 - pull requests are branches and merge commits in the clone; no host, no ruleset, no merge actor,
   no deploy key, no post-merge workflow file (its commands, in its order, run from the driver)
 
+== round 1 on Mathlib: import-rehearsal run 46985078676, a0ceba1c, 2026-12-02 22:27Z to 23:46Z
+pull request #154 (draft, against f35-t1-decisions) carries the workflow. Three jobs, one per
+options map; hosted runners (4 cpu, 16 GiB); the image built in the runner in about 5 minutes; the
+live graph cloned in the runner. Every job: pass 14, fail 1, not-attempted 2. The rows, with the
+seconds of lean-defaults / synth-depth-only / source-options:
+  pass  prepare the clone                                               1 / 2 / 5
+  pass  fetch the sources at their pinned commits                       25 / 28 / 31
+  pass  with no grant the import is refused: import-unlicensed
+  pass  vendor the import
+  pass  intake import-proof, classified as an intake                    65 / 68 / 119
+  pass  merge the intake
+  pass  products after the intake                                       238 / 239 / 325
+  pass  the import pull request with no grant is refused: import-unlicensed
+  pass  the import pull request, classified in mode import
+  pass  merge the import
+  pass  products after the import                                       115 / 116 / 148
+  FAIL  import-build: build, replay, judge, index                       2201 / 2192 / 3043
+  pass  node eberhard-every-rational: a proposal, admitted              56 / 52 / 82
+  pass  merge node eberhard-every-rational
+  pass  products after node eberhard-every-rational                     122 / 122 / 162
+  n/a   the proofs; the drafted grouping
+The failure and its fix are T16's (task-16.txt): the main module's checker killed at the memory
+cap, reported as a kernel rejection. Shown by this round, for the first time anywhere: admission
+on Mathlib of an imported target's root and of its further node with a `resolves` relation proof;
+the products of this branch's gate over the whole live graph with the new target in it; all 592
+modules compiling in the sandbox under each options map (Q31).
+
 == not shown yet (the Mathlib run is CI's; this file is completed from its report)
 - anything on Mathlib; anything in the real sandbox; the three options maps (Q31)
 - `source fetch-arxiv` against arXiv; the grouping against a real index

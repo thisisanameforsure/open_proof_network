@@ -251,6 +251,7 @@ class CacheServer:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(str(cert), str(key))
         server.socket = context.wrap_socket(server.socket, server_side=True)
+        self.port = int(server.server_address[1])  # the port the system gave, when asked for 0
         self._server = server
         threading.Thread(target=server.serve_forever, daemon=True).start()
 

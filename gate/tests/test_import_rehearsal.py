@@ -5,7 +5,8 @@ step as pass, fail or not attempted. The first real use of it is Erdős 964 on M
 (``.github/workflows/import-rehearsal.yml``); here the same driver runs on the three-module
 fixture: without a toolchain up to the import's pull request in the fast tier, and with the
 real one through the build, the proofs, the gate, the post-merge record and the render in the
-lean tier, the step-3 sandbox stood in by the local toolchain.
+lean tier, the step-3 sandbox stood in by the local toolchain and the olean cache served
+over https from the test.
 """
 
 from __future__ import annotations
@@ -22,7 +23,6 @@ import pytest
 import yaml
 from conftest import FIXTURE_NETWORK_PIN
 from import_build_support import ENTRY, NAME
-from import_proof_support import CACHE_URL
 from test_intake_import_proof import (
     CURATOR,
     ROOT,
@@ -39,8 +39,7 @@ from test_intake_import_proof import (
     stage_import,
 )
 
-from opn_gate import cache, cli, sandbox, schemas, toolchain
-from opn_gate.objectstore import MemoryStore
+from opn_gate import cli, sandbox, schemas, toolchain
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 
@@ -235,23 +234,6 @@ def test_without_the_flag_an_unlicensed_import_stops_the_rehearsal_there(
 # --- lean tier: the whole flow on the real toolchain ---------------------------------------------
 
 
-class StoreCache:
-    """The rehearsal's cache over the test's memory store: what the https server is in CI."""
-
-    url = CACHE_URL
-    bundle = None
-
-    def __init__(self, store: MemoryStore) -> None:
-        self.store = store
-
-    def publish(self, packed: Path, prefix: str) -> list[str]:
-        names = []
-        for item in sorted(packed.iterdir()):
-            self.store.put(f"{prefix}/{item.name}", item.read_bytes(), content_type="x")
-            names.append(f"{prefix}/{item.name}")
-        return names
-
-
 @pytest.mark.lean
 def test_real_rehearsal_of_the_fixture_import_passes_every_step(
     tmp_path: Path,
@@ -264,8 +246,11 @@ def test_real_rehearsal_of_the_fixture_import_passes_every_step(
     re-derived, signed, rendered and credited: every row passes, and the rendered state is the
     one an import should leave."""
     tool = load_tool()
-    store = MemoryStore()
-    monkeypatch.setattr(cache, "open_store", lambda _url: store)
+    # The cache is the rehearsal's own: a directory served over https from this process with a
+    # certificate made here, read back through the gate's unchanged `HttpStore`.
+    served = tool.CacheServer(tmp_path / "served", tmp_path / "tls", 0)
+    served.start()
+    monkeypatch.setenv("SSL_CERT_FILE", str(served.bundle))
     seam = toolchain.LocalToolchain(real_toolchain.elan, lean_pkg)
     monkeypatch.setattr(toolchain.LocalToolchain, "from_settings", classmethod(lambda _c, _s: seam))
 
@@ -289,17 +274,22 @@ def test_real_rehearsal_of_the_fixture_import_passes_every_step(
         tmp_path / "work",
         sandbox=False,
         image=None,
-        cache=StoreCache(store),
+        cache=served,
         placeholder_grant=False,
         staged_import=stage_import(tmp_path),
         # conftest tells every in-process run it runs, clean, at the fixtures' pin (F07-T65); a
         # reproduction is identical only from the commit the target's spec pins.
         network_commit=FIXTURE_NETWORK_PIN,
     )
-    report = rehearsal.run()
+    try:
+        report = rehearsal.run()
+    finally:
+        served.stop()
     bad = {name: status for name, status in rows(report).items() if status != "pass"}
     assert not bad, said(report)
     assert report["ready"] is True and report["verdict"] == "READY"
+    published = next(r for r in report["steps"] if r["step"].startswith("publish the oleans"))
+    assert published["url"].startswith("https://localhost:") and published["objects"]
     state = next(r for r in report["steps"] if r["step"].startswith("the rendered state"))
     assert state["statuses"] == {ROOT: "proved", SECOND: "proved"}
     assert state["origin"] == "imported"
