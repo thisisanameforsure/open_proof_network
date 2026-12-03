@@ -1,18 +1,19 @@
 """The claim overlay (F05-R9; D-25, D-35): ``GET /frontier.json`` and ``GET /claims.json``.
 
 ``committed`` fetches a file at the graph's ``main`` through the ``GitHost`` seam, reusing it
-for ``frontier_max_stale_s`` seconds and revalidating by ETag after that; a fetch failure
-serves the last good copy with a warning, or 503 when there is none (C7). All entries share
-one freshness generation keyed on ``info.json``'s ETag (``generation``). ``registry`` turns
-the claims table into the per-node ``{active, history_count}`` shape, treating a claim past
-its expiry, or on a node its target's ``graph.json`` calls proved, as released on every read
-(R8: no background job, no write).
+for ``frontier_max_stale_s`` seconds and revalidating by ETag after that, or not at all while
+``main`` is at the commit it was read at (``fresh``, F14-T38); a fetch failure serves the last
+good copy with a warning, or 503 when there is none (C7). All entries share one freshness
+generation keyed on ``info.json``'s ETag (``generation``). ``registry`` turns the claims table into
+the per-node ``{active, history_count}`` shape, treating a claim past its expiry, or on a node its
+target's ``graph.json`` calls proved, as released on every read (R8: no background job, no write).
 """
 
 from __future__ import annotations
 
 import contextlib
 import functools
+import hashlib
 import json
 import logging
 import time
@@ -24,7 +25,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from opn_api import clock as clockmod
-from opn_api.app import ApiError, CachedClaims, CachedFile
+from opn_api.app import ApiError, CachedClaims, CachedFile, CachedTree
 from opn_api.githost import GitHostError
 from opn_api.store import Claim
 from opn_gate import schemas
@@ -95,7 +96,8 @@ def pin_head(ctx: Context) -> None:
 
 def expire(ctx: Context) -> None:
     """Age the head check and every entry past the window, relative to now (tests, and any
-    caller that knows the graph just moved)."""
+    caller that knows the graph just moved). An entry read at the commit the head check finds
+    ``main`` still at is fresh all the same (``fresh``)."""
     now = time.monotonic()
     ctx.head_checked_at = now - (ctx.settings.frontier_max_stale_s + 1)
     stale_all_but(ctx, "", now)
@@ -114,6 +116,61 @@ def stale_all_but(ctx: Context, keep: str, now: float) -> None:
         ctx.tree.fetched_at = min(ctx.tree.fetched_at, aged)
 
 
+def blob_sha(body: bytes) -> str:
+    """The id git gives a file of these bytes, as a tree entry names it."""
+    return hashlib.sha1(b"blob %d\0" % len(body) + body, usedforsecurity=False).hexdigest()
+
+
+def fresh(ctx: Context, entry: CachedFile, now: float) -> bool:
+    """Whether ``entry``'s body may be served without asking the host (F14-T38). With ``main``'s
+    head known, files are read at that commit and a raw URL at a commit is immutable, so a body
+    read there is fresh however old it is; and a body read at an earlier head is fresh when the
+    tree held for this head (``tree``) gives the path the blob sha of those bytes. It costs no host
+    call. With the head unknown the entry ages on the window, as it always did (C7)."""
+    if entry.body is None:
+        return False
+    head = ctx.head
+    if head is None:
+        return now - entry.fetched_at < ctx.settings.frontier_max_stale_s
+    if entry.ref == head:
+        return True
+    held = ctx.tree
+    if held is None or held.ref != head or held.dirs is None:
+        return False
+    parent, _, name = entry.path.rpartition("/")
+    if held.dirs.get(parent, {}).get(name) != blob_sha(entry.body):
+        return False
+    entry.fetched_at, entry.ref = now, head
+    return True
+
+
+def tree(ctx: Context, ref: str, now: float) -> dict[str, dict[str, str]] | None:
+    """F14-T33: the graph's files by directory at ``ref``, each with its blob sha, from one
+    recursive tree read kept for the head as a listing is; ``None`` when the tree cannot serve, so
+    the caller lists the one directory, or revalidates each file. A walk over every target
+    (``GET /session``'s roles) is then one host call, where one Contents call per directory outgrew
+    the gateway's window at 443 targets. A tree the host truncated, a held budget or a failed read
+    all fall back to that."""
+    from opn_api import pending  # noqa: PLC0415 — pending imports this module
+
+    kept = ctx.tree
+    if (
+        kept is not None
+        and kept.ref == ref
+        and (ctx.head is not None or now - kept.fetched_at < ctx.settings.frontier_max_stale_s)
+    ):
+        return kept.dirs
+    if pending.budget_hold(ctx) is not None:
+        return None
+    try:
+        dirs = ctx.githost.list_tree(ctx.settings.graph_repo, ref)
+    except GitHostError as exc:
+        log.warning("the graph's tree at %s could not be read, doing without it: %s", ref, exc)
+        return None
+    ctx.tree = CachedTree(ref, dirs, now)
+    return dirs
+
+
 def committed(ctx: Context, path: str) -> bytes:
     if path != INFO_PATH:
         generation(ctx)
@@ -121,11 +178,12 @@ def committed(ctx: Context, path: str) -> bytes:
         pin_head(ctx)
     cached = ctx.files.setdefault(path, CachedFile(path))
     now = time.monotonic()
-    if cached.body is not None and now - cached.fetched_at < ctx.settings.frontier_max_stale_s:
+    head = ctx.head  # the commit this read is of, whatever another thread learns meanwhile
+    if cached.body is not None and fresh(ctx, cached, now):
         return cached.body
     try:
         got = ctx.githost.fetch_raw(
-            ctx.settings.graph_repo, ctx.head or ctx.settings.graph_branch, path, etag=cached.etag
+            ctx.settings.graph_repo, head or ctx.settings.graph_branch, path, etag=cached.etag
         )
     except GitHostError as exc:
         got = None
@@ -134,8 +192,9 @@ def committed(ctx: Context, path: str) -> bytes:
         if path == INFO_PATH and got.etag != cached.etag:
             stale_all_but(ctx, INFO_PATH, now)
         cached.body, cached.etag, cached.fetched_at = got.body, got.etag, now
+        cached.ref = head
     elif got is not None and got.status == 304 and cached.body is not None:
-        cached.fetched_at = now
+        cached.fetched_at, cached.ref = now, head
     elif got is not None:
         log.warning("%s: graph returned %d", path, got.status)
     if cached.body is None:
@@ -146,6 +205,10 @@ def committed(ctx: Context, path: str) -> bytes:
 #: How many committed files ``prefetch`` reads at once. The raw host opens one HTTPS connection
 #: per file, about 65 ms each from the Lambda; 443 targets read in series were 29 s (2026-11-24).
 PREFETCH_WORKERS = 16
+#: F14-T38: how many held files must await revalidation before ``prefetch`` reads the whole tree
+#: to learn which of them changed. The tree is one call of about 11 MB (38,000 entries, two
+#: seconds, 2026-12-03); below this many, two rounds of the pool's conditional GETs are cheaper.
+TREE_MIN_FILES = 2 * PREFETCH_WORKERS
 
 
 def prefetch(ctx: Context, paths: Iterable[str]) -> None:
@@ -153,17 +216,24 @@ def prefetch(ctx: Context, paths: Iterable[str]) -> None:
     one through ``committed`` finds it fresh (graph-doc-serial, 2026-11-24: after the bulk load,
     a cold ``graph_doc`` was 443 reads in series and every ``POST /check`` timed out).
 
+    F14-T38: when ``main`` moved and many held files await revalidation, one tree read at the new
+    head settles the unchanged ones and only the rest are fetched: at 821 targets a conditional GET
+    each, all answered 304, outran the 29 s again. Without a tree each is revalidated as before.
+
     The generation is settled once, before any thread starts, so the threads only read files.
     A file that cannot be read is left alone here: the caller's own ``committed`` read reports
     it, exactly as it would have without the prefetch (C7)."""
     generation(ctx)
     now = time.monotonic()
-    window = ctx.settings.frontier_max_stale_s
-    wanted = []
-    for path in dict.fromkeys(paths):
+
+    def stale(path: str) -> bool:
         entry = ctx.files.get(path)
-        if entry is None or entry.body is None or now - entry.fetched_at >= window:
-            wanted.append(path)
+        return entry is None or not fresh(ctx, entry, now)
+
+    wanted = [path for path in dict.fromkeys(paths) if stale(path)]
+    held = sum(1 for p in wanted if p in ctx.files and ctx.files[p].body is not None)
+    if ctx.head is not None and held >= TREE_MIN_FILES and tree(ctx, ctx.head, now) is not None:
+        wanted = [path for path in wanted if stale(path)]
     if len(wanted) < 2:  # one file needs no pool
         return
 

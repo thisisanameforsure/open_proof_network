@@ -20,6 +20,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
@@ -28,7 +29,7 @@ import yaml
 
 from opn_api import duplicates, frontier, pending, precheck, requests, reviews, session
 from opn_api import glosses as glossroutes
-from opn_api.app import ApiError, CachedDir, CachedFile, CachedTree
+from opn_api.app import ApiError, CachedDir, CachedFile
 from opn_api.githost import GitHostError
 from opn_api.mcp import auth as mcpauth
 from opn_api.mcp import demarcate, results
@@ -79,7 +80,7 @@ FRONT_MATTER_RE = re.compile(r"\A---[ \t]*\r?\n(?P<yaml>.*?)\r?\n---[ \t]*\r?\n"
 
 
 def committed(ctx: Context, path: str, *, optional: bool = False) -> bytes | None:
-    """A file at ``main`` through the seam, reused for ``frontier_max_stale_s`` and then
+    """A file at ``main`` through the seam, reused while ``frontier.fresh`` and then
     revalidated by ETag — ``frontier.committed``'s rule, with one addition: a file the graph
     does not have answers ``None`` when ``optional`` and a not-found error otherwise, instead
     of being mistaken for an outage. It follows the same freshness generation first, so a
@@ -87,11 +88,12 @@ def committed(ctx: Context, path: str, *, optional: bool = False) -> bytes | Non
     frontier.generation(ctx)
     cached = ctx.files.setdefault(path, CachedFile(path))
     now = time.monotonic()
-    if cached.body is not None and now - cached.fetched_at < ctx.settings.frontier_max_stale_s:
+    head = ctx.head  # the commit this read is of, whatever another thread learns meanwhile
+    if cached.body is not None and frontier.fresh(ctx, cached, now):
         return cached.body
     try:
         got = ctx.githost.fetch_raw(
-            ctx.settings.graph_repo, ctx.head or ctx.settings.graph_branch, path, etag=cached.etag
+            ctx.settings.graph_repo, head or ctx.settings.graph_branch, path, etag=cached.etag
         )
     except GitHostError as exc:
         if cached.body is not None:
@@ -101,9 +103,10 @@ def committed(ctx: Context, path: str, *, optional: bool = False) -> bytes | Non
         ) from exc
     if got.status == 200 and got.body is not None:
         cached.body, cached.etag, cached.fetched_at = got.body, got.etag, now
+        cached.ref = head
         return got.body
     if got.status == 304 and cached.body is not None:
-        cached.fetched_at = now
+        cached.fetched_at, cached.ref = now, head
         return cached.body
     if got.status == 404:
         ctx.files.pop(path, None)
@@ -131,7 +134,7 @@ def listing(ctx: Context, path: str) -> list[str]:
         and (ctx.head is not None or now - cached.fetched_at < ctx.settings.frontier_max_stale_s)
     ):
         return _names(cached.names)
-    dirs = _tree(ctx, ref, now)
+    dirs = frontier.tree(ctx, ref, now)
     if dirs is not None:
         return _names(dirs.get(path.strip("/")))
     hold = pending.budget_hold(ctx)
@@ -151,31 +154,7 @@ def listing(ctx: Context, path: str) -> list[str]:
     return _names(names)
 
 
-def _tree(ctx: Context, ref: str, now: float) -> dict[str, list[str]] | None:
-    """F14-T33: the graph's files by directory at ``ref``, from one recursive tree read kept
-    for the head as a listing is; ``None`` when the tree cannot serve, so the caller lists the
-    one directory. A walk over every target (``GET /session``'s roles) is then one host call,
-    where one Contents call per directory outgrew the gateway's window at 443 targets. A tree
-    the host truncated, a held budget or a failed read all fall back to the directory walk."""
-    kept = ctx.tree
-    if (
-        kept is not None
-        and kept.ref == ref
-        and (ctx.head is not None or now - kept.fetched_at < ctx.settings.frontier_max_stale_s)
-    ):
-        return kept.dirs
-    if pending.budget_hold(ctx) is not None:
-        return None
-    try:
-        dirs = ctx.githost.list_tree(ctx.settings.graph_repo, ref)
-    except GitHostError as exc:
-        log.warning("the graph's tree at %s could not be read, listing by directory: %s", ref, exc)
-        return None
-    ctx.tree = CachedTree(ref, dirs, now)
-    return dirs
-
-
-def _names(names: list[str] | None) -> list[str]:
+def _names(names: Iterable[str] | None) -> list[str]:
     return [n for n in (names or []) if n != ".gitkeep"]
 
 
@@ -535,7 +514,7 @@ def reviewed_targets(ctx: Context, targets: list[str]) -> list[str]:
     cannot serve, each target is asked in parallel (``frontier.PREFETCH_WORKERS``), an absent
     file answering ``None`` and an unreadable one an error, never a silent absence (C7)."""
     frontier.pin_head(ctx)
-    dirs = _tree(ctx, ctx.head or ctx.settings.graph_branch, time.monotonic())
+    dirs = frontier.tree(ctx, ctx.head or ctx.settings.graph_branch, time.monotonic())
     if dirs is not None:
         return [t for t in targets if "review.yaml" in (dirs.get(reviews.review_dir(t)) or [])]
     frontier.generation(ctx)  # settled once, before the threads (frontier.prefetch's rule)

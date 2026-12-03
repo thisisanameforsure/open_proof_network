@@ -1,0 +1,21 @@
+F14-T39: a cold MCP handshake reads one target's graph
+2026-12-03, branch f14-tree-fresh, on T38
+
+== Where the tutorial node is (graph origin/main 847edd61b21) ==
+git grep '"tutorial": true' -- 'targets/*/graph.json'          -> targets/tutorial/graph.json, and no other
+git grep '^tutorial: true' -- 'targets/*/nodes/*/META.yaml'    -> targets/tutorial/nodes/tutorial-and-swap/META.yaml, and no other
+
+== Who used precheck.tutorial_nodes ==
+auth.tutorial_phrase alone (the instructions, and the unauthenticated refusal's message). Nothing decides
+authorization by it: a route reads the node's own row (facts_of -> tutorial). The function is unchanged and
+is now the fallback.
+
+== Cold initialize at 824 targets (fake host), raw reads ==
+tutorial_nodes (T38):        826
+named_tutorial_nodes (T39):  3 (info.json, targets/index.json, targets/tutorial/graph.json)
+
+== Red: task-39-red.txt, 2 failed, 4 passed: 51 graphs read where one is wanted ==
+
+== Green ==
+the new file and eight neighbouring ones: 74 passed, 2 warnings in 1.41s; ruff and mypy api clean
+The full fast suite is the pre-commit hook's run, with OPN_GRAPH_CHECKOUT as task-38.txt says.

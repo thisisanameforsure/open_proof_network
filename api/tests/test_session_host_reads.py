@@ -99,7 +99,7 @@ def test_a_failed_tree_read_falls_back_to_listing_each_directory(h: Harness) -> 
     """The tree read failing is no outage: the directory walk answers, as it did before."""
     original = h.githost.list_tree
 
-    def failing(repo: str, ref: str) -> dict[str, list[str]] | None:
+    def failing(repo: str, ref: str) -> dict[str, dict[str, str]] | None:
         h.githost.unreachable = True
         try:
             return original(repo, ref)

@@ -81,12 +81,16 @@ class ApiError(Exception):
 
 @dataclass
 class CachedFile:
-    """A committed file fetched from the graph, reused until ``max_stale_s`` then revalidated."""
+    """A committed file fetched from the graph, reused until ``max_stale_s`` then revalidated;
+    while ``main`` is at ``ref`` it needs no revalidation at all (``frontier.fresh``)."""
 
     path: str
     body: bytes | None = None
     etag: str | None = None
     fetched_at: float = 0.0
+    #: F14-T38: the commit this body is known to be the file at; ``None`` when it was read at the
+    #: branch name, because the head was not known.
+    ref: str | None = None
 
 
 @dataclass
@@ -127,11 +131,11 @@ class CachedDir:
 @dataclass
 class CachedTree:
     """The whole graph's file listing at ``ref`` from one recursive tree read (F14-T33), by
-    directory; ``dirs`` is ``None`` when the host truncated the tree, so listings fall back to
-    one Contents call per directory for that head."""
+    directory, each name with its blob sha (F14-T38); ``dirs`` is ``None`` when the host truncated
+    the tree, so listings fall back to one Contents call per directory for that head."""
 
     ref: str
-    dirs: dict[str, list[str]] | None
+    dirs: dict[str, dict[str, str]] | None
     fetched_at: float
 
 
@@ -203,7 +207,8 @@ class Context:
     render_ancestry: dict[tuple[str, str], bool] = field(default_factory=dict)
     # F07-T68: the MCP adapter's directory listings, by path, at the head they were read for.
     listings: dict[str, CachedDir] = field(default_factory=dict)
-    # F14-T33: every listing above answered from one recursive tree read per head.
+    # F14-T33: every listing above answered from one recursive tree read per head; F14-T38: and
+    # which committed files a moved head changed.
     tree: CachedTree | None = None
     # F05-T20: the claims table as the registry last scanned it, with the holders' pseudonyms;
     # ``None`` until scanned, and again after a claim or a release through this process.

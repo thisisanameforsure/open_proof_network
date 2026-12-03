@@ -1,0 +1,59 @@
+F14-T38: a committed file is asked for again only when it may have changed
+2026-12-03, branch f14-tree-fresh on origin/main 2119a9e5
+
+== The symptom (api-deploy run 47071375163, attempt 1, gh run view --log-failed) ==
+08:59:33 list_frontier ok; list_targets prints 821 ids; 09:02:22 get_target: 500 from /mcp, Lambda timeout (29 s)
+smoke_mcp opens one MCP session per target: initialize, then read(get_target).
+get_target itself reads one graph.json, the approaches listing and its records. initialize reads
+all of them: server.LiveServer -> auth.tutorial_phrase -> precheck.tutorial_nodes -> graph_doc.
+That is inferred from the code (no other path from that session reaches graph_doc); the SDK traceback
+does not say which of the two POSTs failed.
+
+== The raw host, from a laptop, through HttpxGitHost.fetch_raw ==
+16 threads:
+sha nobody read (CDN miss)         824 files wall  36.9s cpu  1.0s median 666ms p90 785ms {200: 824}
+same sha, conditional              824 files wall  17.9s cpu  0.5s median 333ms p90 340ms {304: 824}
+new sha, conditional (head moved)  824 files wall  36.1s cpu  0.6s median 671ms p90 757ms {304: 824}
+32 threads:
+sha nobody read (CDN miss)         824 files wall  18.8s cpu  0.8s median 668ms p90 795ms {200: 823, 404: 1}
+same sha, conditional              824 files wall   9.0s cpu  0.6s median 332ms p90 341ms {304: 823, 404: 1}
+new sha, conditional (head moved)  824 files wall  17.8s cpu  0.7s median 663ms p90 735ms {304: 823, 404: 1}
+So a 304 at a new sha costs what a 200 does: a CDN miss, not CPU (about 1 s of CPU for the 824).
+The whole graph as one codeload archive: 12,401,608 bytes in 2.2 s.
+GraphQL, 100 blobs a call: 3.7 s; 400 or 824 blobs: 502.
+
+== The live graph's recursive tree at d18eb30d0457f240aadba10fac88cc336674c929 ==
+1.9 s, truncated: false, 38,310 entries, 11.0 MB (2026-11-24: 22,982 entries, 6.6 MB)
+blob_sha against the live tree: 27345 files, 0 differ
+hash 824 graph.json: 2 ms cpu
+parse them once (graph_doc): 10 ms cpu
+
+== Host reads of one graph_doc at 824 targets (fake host) ==
+before (origin/main 2119a9e5):
+cold: 826 raw reads, 0 tree, 1 head
+window expired, same head: 826 raw reads, 0 tree, 1 head
+head moved, one file changed: 826 raw reads, 0 tree, 1 head
+after:
+cold: 826 raw reads, 0 tree, 1 head
+window expired, same head: 0 raw reads, 0 tree, 1 head
+head moved, one file changed: 3 raw reads, 1 tree, 1 head
+
+== Live initialize, before the fix is deployed (connect is the laptop's path) ==
+live initialize 1: 200 total 27.392223s connect 19.159527s
+live initialize 2: 200 total 0.821603s connect 0.194463s
+live initialize 3: 200 total 0.730212s connect 0.150694s
+
+== Red: task-38-red.txt (6 failed, 6 passed on origin/main's code; then the smoke's walk, 3 failed) ==
+One test was restated after the red run: a removed file is one file left to read, which prefetch
+leaves to its caller, so the caller's reads are what is counted.
+
+== Green ==
+api fast tier, before the smoke change: 2796 passed, 2 warnings in 170.32s
+the two new files and the neighbouring tests, after it: 38 passed, 2 warnings in 6.35s
+ruff clean, mypy clean (517, 332 and 192 files).
+the full fast suite, at the first commit attempt, with OPN_GRAPH_CHECKOUT at a detached worktree of graph
+origin/main 180ecce14a: 1 failed, 8816 passed, 93 skipped, 295 deselected in 795.33s
+the one failure is test_walkthrough's guide copy: network main 2119a9e5 changed the guide (F35) and graph
+origin/main does not carry that copy yet; this task touches no guide. For the commit the copy was put,
+uncommitted and unpushed, in that scratch worktree (the 2026-10-15 recipe), so the hook's pass says nothing
+about the live graph's copy, which is still owed.
