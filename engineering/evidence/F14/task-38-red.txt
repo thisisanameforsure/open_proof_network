@@ -1,0 +1,193 @@
+FFFF....F.F.                                                             [100%]
+=================================== FAILURES ===================================
+______________ test_a_moved_head_reads_only_the_file_that_changed ______________
+
+warm = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10c7197f0>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_a_moved_head_reads_only_the_file_that_changed(warm: Harness) -> None:
+        move(warm)
+        doc = precheck.graph_doc(warm.context)
+        assert doc[CHANGED][0]["status"] == "proved"
+        assert len(doc) == TARGETS
+>       assert graph_reads(warm) == [graph_path(CHANGED)]
+E       AssertionError: assert ['targets/bul...ph.json', ...] == ['targets/bul...7/graph.json']
+E         
+E         At index 0 diff: 'targets/bulk-000/graph.json' != 'targets/bulk-007/graph.json'
+E         Left contains 49 more items, first extra item: 'targets/bulk-001/graph.json'
+E         Use -v to get more diff
+
+api/tests/test_finding_graph_revalidation.py:76: AssertionError
+_________ test_an_expired_window_at_the_same_head_reads_nothing_again __________
+
+warm = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10c717610>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_an_expired_window_at_the_same_head_reads_nothing_again(warm: Harness) -> None:
+        frontier.expire(warm.context)
+        assert len(precheck.graph_doc(warm.context)) == TARGETS
+>       assert warm.githost.fetches == []
+E       assert [('info.json'...-a74f"'), ...] == []
+E         
+E         Left contains 52 more items, first extra item: ('info.json', '"2346-4a8e"')
+E         Use -v to get more diff
+
+api/tests/test_finding_graph_revalidation.py:84: AssertionError
+_____ test_the_mcp_handshake_after_a_move_reads_only_the_file_that_changed _____
+
+warm = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10c62e990>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_the_mcp_handshake_after_a_move_reads_only_the_file_that_changed(warm: Harness) -> None:
+        """The call that timed out: a client's ``initialize`` and then ``get_target``."""
+        move(warm)
+        McpClient(warm).ok("server_info")
+>       assert graph_reads(warm) == [graph_path(CHANGED)]
+E       AssertionError: assert ['targets/bul...ph.json', ...] == ['targets/bul...7/graph.json']
+E         
+E         At index 0 diff: 'targets/bulk-000/graph.json' != 'targets/bulk-007/graph.json'
+E         Left contains 49 more items, first extra item: 'targets/bulk-001/graph.json'
+E         Use -v to get more diff
+
+api/tests/test_finding_graph_revalidation.py:92: AssertionError
+______________ test_a_second_answer_at_the_new_head_reads_nothing ______________
+
+warm = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10c5fe520>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_a_second_answer_at_the_new_head_reads_nothing(warm: Harness) -> None:
+        move(warm)
+        precheck.graph_doc(warm.context)
+        reset(warm)
+        frontier.expire(warm.context)
+        precheck.graph_doc(warm.context)
+>       assert warm.githost.fetches == []
+E       assert [('info.json'...-bb9a"'), ...] == []
+E         
+E         Left contains 52 more items, first extra item: ('info.json', '"2346-4a8e"')
+E         Use -v to get more diff
+
+api/tests/test_finding_graph_revalidation.py:102: AssertionError
+___________ test_a_file_the_new_head_removed_is_not_served_as_fresh ____________
+
+warm = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10c5f0550>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_a_file_the_new_head_removed_is_not_served_as_fresh(warm: Harness) -> None:
+        """The tree lacks the path, so the host is asked, and an optional read answers None."""
+        path = graph_path("bulk-003")
+        del warm.githost.files[path]
+        warm.githost.head = NEW
+        frontier.expire(warm.context)
+        frontier.prefetch(warm.context, doc_paths())
+>       assert graph_reads(warm) == [path]
+E       AssertionError: assert ['targets/bul...ph.json', ...] == ['targets/bul...3/graph.json']
+E         
+E         At index 0 diff: 'targets/bulk-000/graph.json' != 'targets/bulk-003/graph.json'
+E         Left contains 49 more items, first extra item: 'targets/bulk-001/graph.json'
+E         Use -v to get more diff
+
+api/tests/test_finding_graph_revalidation.py:161: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  opn_api.frontier:frontier.py:140 targets/bulk-003/graph.json: graph returned 404
+__________ test_every_committed_reader_reuses_a_file_at_the_same_head __________
+
+warm = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10c5775c0>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_every_committed_reader_reuses_a_file_at_the_same_head(warm: Harness) -> None:
+        path = graph_path("bulk-001")
+        for read in (frontier.committed, mcp_reads.committed, pending.optional_committed):
+            frontier.expire(warm.context)
+            assert read(warm.context, path) is not None
+>       assert warm.githost.fetches == []
+E       assert [('info.json'... '"55-568b"')] == []
+E         
+E         Left contains 6 more items, first extra item: ('info.json', '"2346-4a8e"')
+E         Use -v to get more diff
+
+api/tests/test_finding_graph_revalidation.py:187: AssertionError
+=============================== warnings summary ===============================
+api/tests/api_fakes.py:32
+  /Users/mikehiggins/Desktop/repos/opn-f14-fresh/api/tests/api_fakes.py:32: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/mikehiggins/Desktop/repos/opn-f14-fresh/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED api/tests/test_finding_graph_revalidation.py::test_a_moved_head_reads_only_the_file_that_changed
+FAILED api/tests/test_finding_graph_revalidation.py::test_an_expired_window_at_the_same_head_reads_nothing_again
+FAILED api/tests/test_finding_graph_revalidation.py::test_the_mcp_handshake_after_a_move_reads_only_the_file_that_changed
+FAILED api/tests/test_finding_graph_revalidation.py::test_a_second_answer_at_the_new_head_reads_nothing
+FAILED api/tests/test_finding_graph_revalidation.py::test_a_file_the_new_head_removed_is_not_served_as_fresh
+FAILED api/tests/test_finding_graph_revalidation.py::test_every_committed_reader_reuses_a_file_at_the_same_head
+6 failed, 6 passed, 2 warnings in 1.10s
+
+== the smoke's walk, red, with find_tutorial extracted at today's behaviour ==
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+______________ test_the_smoke_asks_for_the_tutorial_target_alone _______________
+
+harness = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10bd24980>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_the_smoke_asks_for_the_tutorial_target_alone(harness: Harness) -> None:
+        ids = graphs(harness, tutorial=11)
+        instructions = str(McpClient(harness).initialize().instructions)
+        found, problems, client = find(harness, ids, instructions)
+        assert (found, problems) == ("lesson-11", [])
+>       assert client.calls == [("get_target", {"target_id": ids[11]})]
+E       AssertionError: assert [('get_target...k-005'}), ...] == [('get_target... 'bulk-011'})]
+E         
+E         At index 0 diff: ('get_target', {'target_id': 'bulk-000'}) != ('get_target', {'target_id': 'bulk-011'})
+E         Left contains 39 more items, first extra item: ('get_target', {'target_id': 'bulk-001'})
+E         Use -v to get more diff
+
+api/tests/test_finding_smoke_tutorial_walk.py:59: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  opn_api.frontier:frontier.py:89 the graph's head could not be read, serving the branch: no head configured
+____________ test_a_named_node_its_graph_does_not_mark_is_a_problem ____________
+
+harness = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10bd69e50>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_a_named_node_its_graph_does_not_mark_is_a_problem(harness: Harness) -> None:
+        ids = graphs(harness, tutorial=None)
+        phrase = f"the tutorial node `lesson-11` (target `{ids[11]}`)"
+        found, problems, _ = find(harness, ids, server.instructions(phrase))
+        assert found is None
+>       assert any("lesson-11" in p for p in problems), problems
+E       AssertionError: ['no target marks a tutorial node']
+E       assert False
+E        +  where False = any(<generator object test_a_named_node_its_graph_does_not_mark_is_a_problem.<locals>.<genexpr> at 0x109296330>)
+
+api/tests/test_finding_smoke_tutorial_walk.py:67: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  opn_api.frontier:frontier.py:89 the graph's head could not be read, serving the branch: no head configured
+__________ test_instructions_that_name_no_tutorial_node_are_a_problem __________
+
+harness = Harness(settings=Settings(store='memory', table_identities=None, table_tokens=None, table_claims=None, parameter_prefi...=<starlette.applications.Starlette object at 0x10bd68cd0>, axle=FakeAxle(calls=[], replies=[], hosted=['lean-4.33.0']))
+
+    def test_instructions_that_name_no_tutorial_node_are_a_problem(harness: Harness) -> None:
+        ids = graphs(harness, tutorial=None)
+        found, problems, client = find(harness, ids, server.instructions(auth.TUTORIAL_UNNAMED))
+        assert found is None
+        assert problems
+>       assert len(client.calls) == 0
+E       AssertionError: assert 40 == 0
+E        +  where 40 = len([('get_target', {'target_id': 'bulk-000'}), ('get_target', {'target_id': 'bulk-001'}), ('get_target', {'target_id': 'b... {'target_id': 'bulk-003'}), ('get_target', {'target_id': 'bulk-004'}), ('get_target', {'target_id': 'bulk-005'}), ...])
+E        +    where [('get_target', {'target_id': 'bulk-000'}), ('get_target', {'target_id': 'bulk-001'}), ('get_target', {'target_id': 'b... {'target_id': 'bulk-003'}), ('get_target', {'target_id': 'bulk-004'}), ('get_target', {'target_id': 'bulk-005'}), ...] = <api.tests.test_finding_smoke_tutorial_walk.Counting object at 0x10be65090>.calls
+
+api/tests/test_finding_smoke_tutorial_walk.py:75: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  opn_api.frontier:frontier.py:89 the graph's head could not be read, serving the branch: no head configured
+=============================== warnings summary ===============================
+api/tests/api_fakes.py:33
+  /Users/mikehiggins/Desktop/repos/opn-f14-fresh/api/tests/api_fakes.py:33: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/mikehiggins/Desktop/repos/opn-f14-fresh/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED api/tests/test_finding_smoke_tutorial_walk.py::test_the_smoke_asks_for_the_tutorial_target_alone
+FAILED api/tests/test_finding_smoke_tutorial_walk.py::test_a_named_node_its_graph_does_not_mark_is_a_problem
+FAILED api/tests/test_finding_smoke_tutorial_walk.py::test_instructions_that_name_no_tutorial_node_are_a_problem
+3 failed, 2 warnings in 1.04s

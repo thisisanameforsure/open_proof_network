@@ -614,20 +614,22 @@ def optional_committed(ctx: Context, path: str) -> bytes | None:
     frontier.generation(ctx)
     cached = ctx.files.setdefault(path, CachedFile(path))
     now = time.monotonic()
-    if cached.body is not None and now - cached.fetched_at < ctx.settings.frontier_max_stale_s:
+    head = ctx.head  # the commit this read is of, whatever another thread learns meanwhile
+    if cached.body is not None and frontier.fresh(ctx, cached, now):
         return cached.body
     try:
         got = ctx.githost.fetch_raw(  # F05-T30: at main's sha, as frontier.committed reads
-            ctx.settings.graph_repo, ctx.head or ctx.settings.graph_branch, path, etag=cached.etag
+            ctx.settings.graph_repo, head or ctx.settings.graph_branch, path, etag=cached.etag
         )
     except GitHostError as exc:
         log.warning("%s: %s", path, exc)
         got = None
     if got is not None and got.status == 200 and got.body is not None:
         cached.body, cached.etag, cached.fetched_at = got.body, got.etag, now
+        cached.ref = head
         return got.body
     if got is not None and got.status == 304 and cached.body is not None:
-        cached.fetched_at = now
+        cached.fetched_at, cached.ref = now, head
         return cached.body
     if got is not None and got.status == 404:
         ctx.files.pop(path, None)
