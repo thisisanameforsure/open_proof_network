@@ -47,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from smoke import call  # the guarded caller the F05 smoke tool uses
 
-from opn_api.mcp import demarcate, results
+from opn_api.mcp import demarcate, reads, results
 from opn_api.mcp.auth import UNAUTHORIZED, UNAUTHORIZED_STATUS
 from opn_api.mcp.server import BY_NAME, MCP_PATH, TOOLS
 from opn_gate import schemas
@@ -112,6 +112,43 @@ class Client:
         return doc
 
 
+#: How often an operation is compared with its plain path before a difference is a defect.
+COMPARE_TRIES = 4
+
+
+def both(
+    client: Client, base: str, name: str, arguments: dict[str, Any], path: str
+) -> tuple[dict[str, Any], int, Any]:
+    """An operation's answer and its plain path's, asked again while they differ: on a busy graph
+    the two requests read two heads (F09-T84), and only a difference that lasts is a defect."""
+    for attempt in range(1, COMPARE_TRIES + 1):
+        doc = client.call(name, arguments)
+        failed = doc.pop("__is_error__")
+        status, plain = call(f"{base}{path}")
+        if (not failed and doc == plain) or attempt == COMPARE_TRIES:
+            break
+    return doc, status, plain
+
+
+def target_ids(client: Client, problems: list[str]) -> list[str]:
+    """Every target, a page at a time: the whole index outgrew one answer (F09-T84)."""
+    ids: list[str] = []
+    cursor: str | None = None
+    while True:
+        asked = {"fields": ["track"], "limit": reads.TARGETS_LIMIT[1]}
+        doc = client.call("list_targets", asked | ({"cursor": cursor} if cursor else {}))
+        if doc.pop("__is_error__"):
+            problems.append(f"list_targets is an error: {doc}")
+            return ids
+        ids += [t["target_id"] for t in doc["targets"]]
+        cursor = doc.get("next")
+        if not cursor:
+            break
+    if len(ids) != doc["count"]:
+        problems.append(f"list_targets paged to {len(ids)} targets and counts {doc['count']}")
+    return ids
+
+
 def read_only(  # noqa: PLR0915 — a checklist: one branch per thing the run asserts
     base: str, client: Client, problems: list[str]
 ) -> dict[str, Any]:
@@ -133,15 +170,12 @@ def read_only(  # noqa: PLR0915 — a checklist: one branch per thing the run as
     if indexed != wanted:
         problems.append(f"search indexes {indexed}, not D-28's rows")
 
-    info = client.call("server_info")
-    status, plain = call(f"{base}/info.json")
+    info, status, plain = both(client, base, "server_info", {}, "/info.json")
     print(f"server_info -> protocol {info.get('protocol_version')}; GET /info.json {status}")
-    if info.pop("__is_error__") or info != plain:
+    if info != plain:
         problems.append("server_info differs from GET /info.json")
 
-    frontier = client.call("list_frontier", {"full": True})
-    status, plain = call(f"{base}/frontier.json")
-    frontier.pop("__is_error__")
+    frontier, status, plain = both(client, base, "list_frontier", {"full": True}, "/frontier.json")
     entries = frontier.get("entries", [])
     print(f"list_frontier(full) -> {len(entries)} entries; GET /frontier.json {status}")
     if frontier != plain:
@@ -150,10 +184,8 @@ def read_only(  # noqa: PLR0915 — a checklist: one branch per thing the run as
         problems.append(f"list_frontier does not validate against {frontier.get('schema')}")
     compact_frontier(client, entries, problems)
 
-    targets = client.call("list_targets", {"full": True})
-    targets.pop("__is_error__")
-    ids = [t["target_id"] for t in targets.get("targets", [])]
-    print(f"list_targets -> {ids}")
+    ids = target_ids(client, problems)
+    print(f"list_targets -> {len(ids)} targets")
     tutorial = find_tutorial(client, str(init.instructions), ids, problems)
     if tutorial is None:
         return {"entries": entries}
