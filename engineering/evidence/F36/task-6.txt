@@ -1,0 +1,30 @@
+F36-T6 — the re-pin, the source and the grouping live (2026-12-03, times UTC)
+
+1. Network: #157 merged as 26f4b1c9, #156 as 06f2fc5c (both fully green, Lean tier included). Tag
+   gate-36c61b98, image-publish 47101780815:
+     plain    ghcr.io/thisisanameforsure/opn-gate@sha256:41dbb0d57242ed35a2ff04404cbf5bd8a2b1a5a07c811beff60d8ed0a2621281
+     mathlib  ghcr.io/thisisanameforsure/opn-gate@sha256:aaea608e8dc7d715cc3c4c0f49980efe4e995c58e8953df1cd9bb3c919f6917b
+
+2. Before the push: pregate.sh on tutorial / tutorial-and-swap at the committed pins, verdict pass.
+
+3. Graph re-pin 5822ab1edcf439646f09df37ccecf45a17b8751b, pushed 14:45:27: 945 targets (944 Mathlib, the tutorial
+   plain) and the devcontainer; 14 schemas published; the D-35 guide copy. Its gate run: success.
+   Post-merge jobs in flight at the push dispatched replays. At 15:23 every merge from #2780 was credited
+   but #2916, merged a minute before. Targets still at the old pin: 0.
+
+4. Source record: graph PR #2894, classified "source" with no problems by the gate it was pinned to,
+   merged b3b79868 at 14:47:34 when the host called it clean.
+
+5. Grouping: POST /groupings as opn-studio, 201, graph PR #2900, grouping
+   6bdb9094f27fca5d1ef63dae003ef22acf4c2ee450e099236630efbbbc5fbf47, merged by the merge actor at 14:53:07.
+
+6. Render under 36c61b98: run 47130448868 was refused six times by a busy main and gave up (15:09); run
+   47135036041 published at 15:18:52. info.json protocol_version 3.55; targets/erdos-753/groupings.json shows 6bdb9094.
+
+7. Site: run 47136036710 (15:13) refused to deploy, contributors/ linking to nodes the stale products did not
+   hold; run 47137064825 success. https://openproofnetwork.org/problems/erdos-753/paper/ 200 at 15:22.
+
+8. The live page in Chromium, 1440 and 390 px: no sideways scroll (scrollWidth equals the viewport), 826
+   formulas, 0 KaTeX errors, 0 console errors, 0 failed requests, no raw TeX outside a formula, no dead
+   anchor among 178 links, all 24 distinct site pages linked answer 200, one link from the problem page.
+   The screenshots hold the paper's text and stay out of this repository.
