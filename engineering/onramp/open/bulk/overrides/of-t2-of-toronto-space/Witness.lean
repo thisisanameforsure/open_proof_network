@@ -1,4 +1,4 @@
-/-! Non-vacuity witness (D-4 step 7): the natural numbers with the discrete topology form a Hausdorff Toronto space (every subspace of the same cardinality is an infinite discrete space, hence homeomorphic to it). -/
+/-! Non-vacuity witness (D-4 step 7): the one-point space `PUnit` is Hausdorff and, being finite, a Toronto space (`Finite.torontoSpace`). -/
 
-theorem witness : ∃ (X : Type) (_ : TopologicalSpace X) (_ : T2Space X), TorontoSpace X :=
-  ⟨ℕ, inferInstance, inferInstance, inferInstance⟩
+theorem witness.{u_1} : ∃ (X : Type u_1) (inst : TopologicalSpace X) (inst_1 : TorontoSpace X), T2Space X :=
+  ⟨PUnit, inferInstance, inferInstance, inferInstance⟩

@@ -1,0 +1,130 @@
+1023 1023 43 changed
+OLD - `erdos:1109` → `erdos-1109/` (hand: Witness.lean) (port: CombinatoricsAPBasic Local)
+NEW - `erdos:1109` → `erdos-1109/` (hand: Witness.lean) (port: AnalysisAsymptoticsBasic CombinatoricsAPBasic Local)
+
+OLD - `erdos:1178` → `erdos-1178/` (hand: Witness.lean; hazards.yaml) (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsHypergraphBasic CombinatoricsHypergraphExtremal CombinatoricsHypergraphFinite CombinatoricsSetFamilyPropertyB)
+NEW - `erdos:1178` → `erdos-1178/` (hand: Witness.lean; hazards.yaml) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphExtremal CombinatoricsHypergraphFinite CombinatoricsSetFamilyPropertyB)
+
+OLD - `erdos:14` → `erdos-14/` (hand: Witness.lean) (port: CombinatoricsAPBasic CombinatoricsBasic Local)
+NEW - `erdos:14` → `erdos-14/` (hand: Witness.lean) (port: AnalysisAsymptoticsBasic CombinatoricsAPBasic CombinatoricsBasic Local)
+
+OLD - `erdos:162` → `erdos-162/` (hand: Witness.lean) (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic Local)
+NEW - `erdos:162` → `erdos-162/` (hand: Witness.lean) (port: CombinatoricsAPBasic Local)
+
+OLD - `erdos:413` → `erdos-413/` (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `erdos:413` → `erdos-413/` (port: Local)
+
+OLD - `erdos:600` → `erdos-600/` (hand: Witness.lean; hazards.yaml) (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic CombinatoricsSimpleGraphClique Local)
+NEW - `erdos:600` → `erdos-600/` (hand: Witness.lean; hazards.yaml) (port: CombinatoricsAPBasic CombinatoricsSimpleGraphClique Local)
+
+OLD - `erdos:642` → `erdos-642/` (port: AlgebraOrderGroupPointwiseInterval AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic CombinatoricsAdditiveVCDim CombinatoricsSetFamilyVCDim CombinatoricsSimpleGraphCycle DataSetDensity DataSetInterval Local OrderIntervalFinsetBasic OrderIntervalFinsetNat)
+NEW - `erdos:642` → `erdos-642/` (port: AlgebraOrderGroupPointwiseInterval CombinatoricsAPBasic CombinatoricsAdditiveVCDim CombinatoricsSetFamilyVCDim CombinatoricsSimpleGraphCycle DataSetDensity DataSetInterval Local OrderIntervalFinsetBasic OrderIntervalFinsetNat)
+
+OLD - `erdos:665` → `erdos-665/` (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsSetFamilyPropertyB)
+NEW - `erdos:665` → `erdos-665/` (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsSetFamilyPropertyB)
+
+OLD - `erdos:668` → `erdos-668/` (hand: Witness.lean) (port: DataSetTriplewise DataSymSym2 Geometry2d GeometryMetric LogicEquivFinRotate ProblemErdosProblems90)
+NEW - `erdos:668` → `erdos-668/` (hand: Witness.lean) (port: CombinatoricsAPBasic DataSetTriplewise DataSymSym2 Geometry2d GeometryMetric LogicEquivFinRotate ProblemErdosProblems90)
+
+OLD - `erdos:734` → `erdos-734/` (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsSetFamilyPropertyB)
+NEW - `erdos:734` → `erdos-734/` (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsSetFamilyPropertyB)
+
+OLD - `erdos:749` → `erdos-749/` (hand: Witness.lean) (port: AlgebraGroupIndicator AlgebraOrderGroupPointwiseInterval CombinatoricsAdditiveConvolution DataSetDensity DataSetInterval OrderIntervalFinsetBasic OrderIntervalFinsetNat)
+NEW - `erdos:749` → `erdos-749/` (hand: Witness.lean) (port: AlgebraGroupIndicator AlgebraOrderGroupPointwiseInterval AnalysisAsymptoticsBasic CombinatoricsAdditiveConvolution DataSetDensity DataSetInterval OrderIntervalFinsetBasic OrderIntervalFinsetNat)
+
+OLD - `erdos:78` → `erdos-78/` (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsSimpleGraphEdgeColouring ComputabilityBitstringEncoding ComputabilityComplexity Local)
+NEW - `erdos:78` → `erdos-78/` (port: CombinatoricsSimpleGraphEdgeColouring ComputabilityBitstringEncoding ComputabilityComplexity Local)
+
+OLD - `fc:FormalConjectures/Arxiv/1609.08688/sIncreasingrTuples.lean#maximalLength_le_strong` → `maximal-length-le-strong/` (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic CombinatoricsSimpleGraphCycle FieldTheoryAbsoluteGaloisGroup Local)
+NEW - `fc:FormalConjectures/Arxiv/1609.08688/sIncreasingrTuples.lean#maximalLength_le_strong` → `maximal-length-le-strong/` (port: CombinatoricsAPBasic CombinatoricsSimpleGraphCycle FieldTheoryAbsoluteGaloisGroup Local)
+
+OLD - `fc:FormalConjectures/Arxiv/2607.06396/AlonTarsi.lean#alon_tarsi_short_cycle_cover` → `alon-tarsi-short-cycle-cover/` (hand: Witness.lean) (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic CombinatoricsSimpleGraphCycle FieldTheoryAbsoluteGaloisGroup Local)
+NEW - `fc:FormalConjectures/Arxiv/2607.06396/AlonTarsi.lean#alon_tarsi_short_cycle_cover` → `alon-tarsi-short-cycle-cover/` (hand: Witness.lean) (port: CombinatoricsAPBasic CombinatoricsSimpleGraphCycle FieldTheoryAbsoluteGaloisGroup Local)
+
+OLD - `fc:FormalConjectures/Arxiv/2607.08630/BalisterGyoriSchelp.lean#balister_gyori_schelp_conjecture` → `balister-gyori-schelp-conjecture/` (hand: Witness.lean; hazards.yaml) (port: AnalysisSpecialFunctionsAdditiveCharacter DataZModFp)
+NEW - `fc:FormalConjectures/Arxiv/2607.08630/BalisterGyoriSchelp.lean#balister_gyori_schelp_conjecture` → `balister-gyori-schelp-conjecture/` (hand: Witness.lean; hazards.yaml) (port: DataZModFp)
+
+OLD - `fc:FormalConjectures/Books/BugeaudDistributionModuloOne/Problem10_6.lean#problem_10_6_variant_1` → `problem-10-6-variant-1/` (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic Local ModelTheoryEncoding ModelTheoryReal)
+NEW - `fc:FormalConjectures/Books/BugeaudDistributionModuloOne/Problem10_6.lean#problem_10_6_variant_1` → `problem-10-6-variant-1/` (port: CombinatoricsAPBasic Local ModelTheoryEncoding ModelTheoryReal)
+
+OLD - `fc:FormalConjectures/GreensOpenProblems/18.lean#green_18` → `green-18/` (hand: Witness.lean) (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic Local)
+NEW - `fc:FormalConjectures/GreensOpenProblems/18.lean#green_18` → `green-18/` (hand: Witness.lean) (port: CombinatoricsAPBasic Local)
+
+OLD - `fc:FormalConjectures/GreensOpenProblems/88.lean#green_88` → `green-88/` (port: ProblemArxiv160908688sIncreasingrTuples)
+NEW - `fc:FormalConjectures/GreensOpenProblems/88.lean#green_88` → `green-88/` (port: CombinatoricsAPBasic CombinatoricsSimpleGraphCycle FieldTheoryAbsoluteGaloisGroup ProblemArxiv160908688sIncreasingrTuples)
+
+OLD - `fc:FormalConjectures/GreensOpenProblems/9.lean#green_9_ii` → `green-9-ii/` (port: CombinatoricsAPBasic Local)
+NEW - `fc:FormalConjectures/GreensOpenProblems/9.lean#green_9_ii` → `green-9-ii/` (port: AnalysisAsymptoticsBasic CombinatoricsAPBasic Local)
+
+OLD - `fc:FormalConjectures/GreensOpenProblems/9.lean#green_9_iii` → `green-9-iii/` (port: CombinatoricsAPBasic DataZModFp)
+NEW - `fc:FormalConjectures/GreensOpenProblems/9.lean#green_9_iii` → `green-9-iii/` (port: AnalysisAsymptoticsBasic CombinatoricsAPBasic DataZModFp)
+
+OLD - `fc:FormalConjectures/GreensOpenProblems/93.lean#green_93` → `green-93/` (port: AlgebraOrderGroupPointwiseInterval CombinatoricsAPBasic CombinatoricsAdditiveVCDim CombinatoricsSetFamilyVCDim DataSetDensity DataSetInterval Local OrderIntervalFinsetBasic OrderIntervalFinsetNat ProblemMillenniumRiemannHypothesis ProblemWikipediaArtinPrimitiveRootsConjecture)
+NEW - `fc:FormalConjectures/GreensOpenProblems/93.lean#green_93` → `green-93/` (port: AlgebraOrderGroupPointwiseInterval CombinatoricsAPBasic CombinatoricsAdditiveVCDim CombinatoricsBasic CombinatoricsSetFamilyVCDim CombinatoricsSimpleGraphHomogeneous DataNatFactorizationBasic DataNatSquarefree DataSetDensity DataSetInterval DataSetTriplewise DataSymSym2 Geometry2d GeometryMetric Local LogicEquivFinRo
+
+OLD - `fc:FormalConjectures/Mathoverflow/34145.lean#rectangles_cover_unit_square` → `rectangles-cover-unit-square/` (port: DataSetTriplewise DataSymSym2 Geometry2d GeometryMetric Local LogicEquivFinRotate)
+NEW - `fc:FormalConjectures/Mathoverflow/34145.lean#rectangles_cover_unit_square` → `rectangles-cover-unit-square/` (port: Local)
+
+OLD - `fc:FormalConjectures/Mathoverflow/34145.lean#rectangles_pack_unit_square` → `rectangles-pack-unit-square/` (port: DataSetTriplewise DataSymSym2 Geometry2d GeometryMetric Local LogicEquivFinRotate)
+NEW - `fc:FormalConjectures/Mathoverflow/34145.lean#rectangles_pack_unit_square` → `rectangles-pack-unit-square/` (port: Local)
+
+OLD - `fc:FormalConjectures/Paper/EisenbudGreenHarris.lean#eisenbud_green_harris` → `eisenbud-green-harris/` (hand: Witness.lean) (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsSimpleGraphHomogeneous RingTheoryMvPolynomialLexPlusPowers)
+NEW - `fc:FormalConjectures/Paper/EisenbudGreenHarris.lean#eisenbud_green_harris` → `eisenbud-green-harris/` (hand: Witness.lean) (port: CombinatoricsSimpleGraphHomogeneous RingTheoryMvPolynomialLexPlusPowers)
+
+OLD - `fc:FormalConjectures/Paper/Homogenous.lean#countablyMonolithicSpace_card_lt` → `countably-monolithic-space-card-lt/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete TopologyHomogeneous)
+NEW - `fc:FormalConjectures/Paper/Homogenous.lean#countablyMonolithicSpace_card_lt` → `countably-monolithic-space-card-lt/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete)
+
+OLD - `fc:FormalConjectures/Paper/Homogenous.lean#firstCountableTopology_of_countablyMonolithicSpace` → `first-countable-topology-of-countably-monolithic-space/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete TopologyHomogeneous)
+NEW - `fc:FormalConjectures/Paper/Homogenous.lean#firstCountableTopology_of_countablyMonolithicSpace` → `first-countable-topology-of-countably-monolithic-space/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete)
+
+OLD - `fc:FormalConjectures/Paper/Homogenous.lean#homogeneousSpace_exists_inj_tendsto` → `homogeneous-space-exists-inj-tendsto/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete TopologyHomogeneous)
+NEW - `fc:FormalConjectures/Paper/Homogenous.lean#homogeneousSpace_exists_inj_tendsto` → `homogeneous-space-exists-inj-tendsto/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete)
+
+OLD - `fc:FormalConjectures/Paper/Homogenous.lean#homogeneousSpace_exists_surjective` → `homogeneous-space-exists-surjective/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete TopologyHomogeneous)
+NEW - `fc:FormalConjectures/Paper/Homogenous.lean#homogeneousSpace_exists_surjective` → `homogeneous-space-exists-surjective/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete)
+
+OLD - `fc:FormalConjectures/Paper/Homogenous.lean#monolithicSpace_exists_nhds_generated_countable` → `monolithic-space-exists-nhds-generated-countable/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete TopologyHomogeneous)
+NEW - `fc:FormalConjectures/Paper/Homogenous.lean#monolithicSpace_exists_nhds_generated_countable` → `monolithic-space-exists-nhds-generated-countable/` (hand: Witness.lean) (port: CombinatoricsHypergraphBasic CombinatoricsHypergraphFinite CombinatoricsHypergraphUniform CombinatoricsSetFamilyPropertyB Local TopologyCardinalInvariants TopologyDiscrete)
+
+OLD - `fc:FormalConjectures/Wikipedia/BergeFulkersonConjecture.lean#berge_fulkerson_conjecture` → `berge-fulkerson-conjecture/` (hand: Witness.lean) (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic CombinatoricsSimpleGraphCycle Local)
+NEW - `fc:FormalConjectures/Wikipedia/BergeFulkersonConjecture.lean#berge_fulkerson_conjecture` → `berge-fulkerson-conjecture/` (hand: Witness.lean) (port: CombinatoricsAPBasic CombinatoricsSimpleGraphCycle Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/DiophantineTuple.lean#hasUniqueExtension_of_forall` → `has-unique-extension-of-forall/` (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic Local)
+NEW - `fc:FormalConjectures/Wikipedia/DiophantineTuple.lean#hasUniqueExtension_of_forall` → `has-unique-extension-of-forall/` (port: CombinatoricsAPBasic Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/DiophantineTuple.lean#rational_7_tuple` → `rational-7-tuple/` (port: AnalysisSpecialFunctionsAdditiveCharacter CombinatoricsAPBasic Local)
+NEW - `fc:FormalConjectures/Wikipedia/DiophantineTuple.lean#rational_7_tuple` → `rational-7-tuple/` (port: CombinatoricsAPBasic Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/Hall.lean#hall_conjecture` → `hall-conjecture/` (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/Hall.lean#hall_conjecture` → `hall-conjecture/` (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/Hall.lean#weak_hall_conjecture` → `weak-hall-conjecture/` (hand: Witness.lean) (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/Hall.lean#weak_hall_conjecture` → `weak-hall-conjecture/` (hand: Witness.lean) (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/Irrational.lean#algebraicIndependent_e_pi` → `algebraic-independent-e-pi/` (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/Irrational.lean#algebraicIndependent_e_pi` → `algebraic-independent-e-pi/` (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_e_plus_pi` → `irrational-e-plus-pi/` (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_e_plus_pi` → `irrational-e-plus-pi/` (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_e_times_pi` → `irrational-e-times-pi/` (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_e_times_pi` → `irrational-e-times-pi/` (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_e_to_e` → `irrational-e-to-e/` (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_e_to_e` → `irrational-e-to-e/` (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_eulerMascheroniConstant` → `irrational-euler-mascheroni-constant/` (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_eulerMascheroniConstant` → `irrational-euler-mascheroni-constant/` (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_pi_to_e` → `irrational-pi-to-e/` (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/Irrational.lean#irrational_pi_to_e` → `irrational-pi-to-e/` (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/ReconstructionConjecture.lean#edge_reconstruction_conjecture` → `edge-reconstruction-conjecture/` (hand: Witness.lean; hazards.yaml) (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/ReconstructionConjecture.lean#edge_reconstruction_conjecture` → `edge-reconstruction-conjecture/` (hand: Witness.lean; hazards.yaml) (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/ReconstructionConjecture.lean#reconstruction_conjecture` → `reconstruction-conjecture/` (hand: Witness.lean; hazards.yaml) (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/ReconstructionConjecture.lean#reconstruction_conjecture` → `reconstruction-conjecture/` (hand: Witness.lean; hazards.yaml) (port: Local)
+
+OLD - `fc:FormalConjectures/Wikipedia/TuzaConjecture.lean#tuza_conjecture` → `tuza-conjecture/` (hand: Witness.lean) (port: AnalysisSpecialFunctionsAdditiveCharacter Local)
+NEW - `fc:FormalConjectures/Wikipedia/TuzaConjecture.lean#tuza_conjecture` → `tuza-conjecture/` (hand: Witness.lean) (port: Local)
+

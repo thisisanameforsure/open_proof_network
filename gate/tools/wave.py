@@ -187,8 +187,10 @@ _THEOREM_RE = re.compile(
 
 _LIBRARY_NOTATION_RE = re.compile(
     r"^\s*(?:scoped(?:\[[^\]]*\])?\s+|local\s+)?(?:notation3?|infixl?|infixr|prefix|postfix)"
-    r'(?::\d+)?\s*(?:\(.*?\)\s*)?"([^"]+)"'
+    r'(?::\d+)?\s*(?:\(.*?\)\s*)?(?:[^\W\d][\w\']*(?::\d+)?\s+)*"([^"]+)"'
 )
+# A pattern may open with a variable before its first literal: Analysis/Asymptotics/Basic.lean's
+# `notation g " ≪ " f => …` is the registry's Vinogradov notation (F14-T49).
 
 
 @functools.lru_cache(maxsize=4)
@@ -234,7 +236,13 @@ def strip_comments(text: str) -> str:
 
 def _scan_library(
     fc: Path,
-) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, set[str]], dict[str, set[str]]]:
+) -> tuple[
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[tuple[str, str], set[str]],
+]:
     """Every definition the registry's helper library declares, by short name: the namespaces it
     lives in, and the library modules that declare it (F14-T19, for the port); and every notation
     literal the library declares, by the modules declaring it (a notation is not a name the token
@@ -243,6 +251,7 @@ def _scan_library(
     modules: dict[str, set[str]] = {}
     notations: dict[str, set[str]] = {}
     lemmas: dict[str, set[str]] = {}  # a definition's body may cite the library's lemmas (T25)
+    scopes: dict[tuple[str, str], set[str]] = {}  # (literal, module) → its scopes, "" for none
     for path in sorted((fc / HELPER_LIBRARY).rglob("*.lean")):
         module = ".".join(path.relative_to(fc).with_suffix("").parts)
         stack: list[tuple[str, str]] = []
@@ -263,6 +272,15 @@ def _scan_library(
                 # ring over the integers (F14-T48).
                 if literal and literal not in names and not line.lstrip().startswith("local"):
                     notations.setdefault(literal, set()).add(module)
+                    # A scoped notation reaches only a file that opens its scope (F14-T53):
+                    # `scoped[NS]` names it, a bare `scoped` takes the enclosing namespace.
+                    scoped = re.match(r"\s*scoped(?:\[(?P<ns>[^\]]*)\])?\s", line)
+                    in_scope = ""
+                    if scoped is not None:
+                        in_scope = scoped.group("ns") or ".".join(
+                            n for k, n in stack if k == "namespace" and n
+                        )
+                    scopes.setdefault((literal, module), set()).add(in_scope)
                 continue
             t = _THEOREM_RE.match(line)
             if t is not None:
@@ -276,7 +294,7 @@ def _scan_library(
             parts = [n for k, n in stack if k == "namespace" and n] + m.group("name").split(".")
             names.setdefault(parts[-1], set()).add(".".join(parts[:-1]))
             modules.setdefault(parts[-1], set()).add(module)
-    return names, modules, notations, lemmas
+    return names, modules, notations, lemmas, scopes
 
 
 def helper_names(fc: Path) -> dict[str, set[str]]:
@@ -290,9 +308,19 @@ def helper_modules(fc: Path) -> dict[str, set[str]]:
     return _scan_library(fc)[1]
 
 
-def helper_notations(fc: Path) -> dict[str, set[str]]:
-    """The library modules declaring each notation literal (F14-T19)."""
-    return _scan_library(fc)[2]
+def helper_notations(fc: Path, opened: set[str] | None = None) -> dict[str, set[str]]:
+    """The library modules declaring each notation literal (F14-T19). Given the namespaces a file
+    opens, or sits in, a scoped notation counts only where its scope is one of them (F14-T53)."""
+    scan = _scan_library(fc)
+    notations, scopes = scan[2], scan[4]
+    if opened is None:
+        return notations
+    out: dict[str, set[str]] = {}
+    for literal, modules in notations.items():
+        reach = {m for m in modules if scopes[(literal, m)] & ({""} | opened)}
+        if reach:
+            out[literal] = reach
+    return out
 
 
 def helper_lemmas(fc: Path) -> dict[str, set[str]]:
@@ -586,7 +614,10 @@ def port_body(  # noqa: PLR0912, PLR0915 — one branch per line kind
         # library module's stays local: made plain it reaches every importer (F14-T48).
         line = _strip_module_syntax(line)
         if not keep_theorems:
-            line = re.sub(r"^local\s+(notation|infix|prefix|postfix)", r"\1", line)
+            # A `local macro` (green-55's `𝔽ₚⁿ`) and its `syntax`/`macro_rules` likewise (T51).
+            line = re.sub(
+                r"^local\s+(notation|infix|prefix|postfix|macro|syntax|elab)", r"\1", line
+            )
         out.append(line)
         i += 1
     out.extend(p for p in pending if not p.strip())  # trailing blanks only: a docstring with no
@@ -670,8 +701,32 @@ def port_problem_module(
     if re.search(r"\bsorry\b", text):
         msg = f"imports {module}, whose definitions rest on `sorry`"
         raise PortError(msg)
+    # The registry's problem files reach the helper library through the util hub, which the port
+    # collapses into Mathlib: the library names and notations the definitions use are ported and
+    # imported here, as they are for the file being drafted (F14-T50: 90.lean's `Finset ℝ²`).
+    source = path.read_text(encoding="utf-8")
+    stems = [
+        port_library_module(fc, m, out_defs, catalog)
+        for m in library_modules_used(fc, text, source)
+    ]
+    missing = [s for s in dict.fromkeys(stems) if f"import Defs.{s}\n" not in text and s != stem]
+    if missing:
+        head, sep, tail = text.partition("\n/-! Ported mechanically")
+        text = head + "".join(f"import Defs.{s}\n" for s in missing) + sep + tail
     out_defs[stem] = text
     return stem
+
+
+def library_modules_used(fc: Path, body: str, source: str) -> list[str]:
+    """The helper-library modules a ported body uses, by its names (read as a body of definitions,
+    under the namespaces ``source`` opens) and by the library notations it writes."""
+    modules = helper_modules(fc)
+    opened = opened_namespaces(source)
+    names = helpers_used_in_body(body, helper_names(fc), opened, helper_lemmas(fc))
+    notations = helper_notations(fc, opened | file_namespaces(source))
+    wanted = [m for name in names for m in sorted(modules.get(name, ()))]
+    wanted += [m for lit in notations_used(body, notations) for m in sorted(notations[lit])]
+    return list(dict.fromkeys(wanted))
 
 
 def library_stem(module: str) -> str:
@@ -945,6 +1000,16 @@ def drop_namespaces(line: str, names: set[str]) -> str:
     head = words[:2] if len(words) > 1 and words[1] == "scoped" else words[:1]
     kept = [w for w in words[len(head) :] if w not in names]
     return " ".join([*head, *kept]) if kept else ""
+
+
+def file_namespaces(text: str) -> set[str]:
+    """The namespaces a file declares (`namespace Erdos90`): a scoped notation of one of them is
+    in force inside it (F14-T53)."""
+    return {
+        m.group("name")
+        for m in map(_NAMESPACE_RE.match, text.splitlines())
+        if m is not None and m.group("kind") == "namespace" and m.group("name")
+    }
 
 
 def opened_namespaces(text: str) -> set[str]:
@@ -1239,10 +1304,12 @@ def leading_hypotheses(prop: str) -> bool:
 
 
 _NOTATION_RE = re.compile(
-    r"^\s*(?:local\s+|scoped(?:\[\w+\])?\s+)?(?:notation3?|infixl?|infixr|prefix|postfix)"
-    r'(?::\d+)?\s*(?:\(.*?\)\s*)?"([^"]+)"',
+    r"^\s*(?:local\s+|scoped(?:\[\w+\])?\s+)?(?:notation3?|infixl?|infixr|prefix|postfix|macro)"
+    r'(?::\d+)?\s*(?:\(.*?\)\s*)?(?:[^\W\d][\w\']*(?::\d+)?\s+)*"([^"]+)"',
     re.M,
 )
+# A file's `local macro "𝔽ₚⁿ" : term => …` is its notation too, and a pattern may open with a
+# variable (`notation f " ≪ " g`), as the library's do (F14-T49, T51).
 _GROUP_RE = re.compile(r"\(([^()]*)\)")
 
 
@@ -1551,11 +1618,14 @@ def draft_row(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, PLR0917 — a check 
         | {n for n in declared if n in tokens}
         | set(notations)
     )
-    locals_short = {n.rsplit(".", 1)[-1] for n in row.get("local_defs") or []}
+    # A name the file declares is the file's, whatever the library also declares: Homogenous.lean's
+    # own `HomogeneousSpace` beside the library's root one was ported twice and read as ambiguous
+    # (F14-T52); the catalog's list had missed it.
+    locals_short = {n.rsplit(".", 1)[-1] for n in row.get("local_defs") or []} | declared
     used = [n for n in helpers_used(whole, helpers) if n not in locals_short]
     ports: dict[str, str] = {}
     opens_namespaces: list[str] = []
-    lib_notations = helper_notations(fc)
+    lib_notations = helper_notations(fc, opened_namespaces(text) | file_namespaces(text))
     literals = notations_used(whole, lib_notations)
     # F14-T40: another problem file the statement reaches is ported, never left out or refused.
     problems = problem_imports_used(text, whole, fc)

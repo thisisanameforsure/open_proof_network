@@ -1,4 +1,4 @@
-/-! Non-vacuity witness (D-4 step 7): the trivial group is a finite group. (The statement's `IsRealizable` is not among the ported definitions.) -/
+/-! Non-vacuity witness (D-4 step 7): the trivial group `PUnit` is a finite group. -/
 
-theorem witness : ∃ (G : Type) (_ : Fintype G) (_ : Group G), True :=
-  ⟨Unit, inferInstance, inferInstance, trivial⟩
+theorem witness.{u_1} : ∃ (G : Type u_1) (inst : Fintype G) (inst : Group G), True :=
+  ⟨PUnit, inferInstance, inferInstance, trivial⟩

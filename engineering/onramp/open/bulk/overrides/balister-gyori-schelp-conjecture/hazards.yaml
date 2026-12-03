@@ -1,0 +1,6 @@
+- checker: nat-sub
+  location: 's - 1'
+  justification: 's - 1 cannot truncate: the hypothesis hs : 2 ≤ s gives s - 1 ≥ 1, matching the source''s list length 2^{s-1}.'
+- checker: off-by-one-range
+  location: '2 ≤ s'
+  justification: '''2 ≤ s'' is the conjecture''s own range: the registry docstring says ''for s ≥ 2, every zero-sum list of 2^{s-1} nonzero vectors'' (inclusive).'
