@@ -178,6 +178,22 @@ import_ready true. All three options maps therefore carry the whole import (Q31)
 (the spread is the runners': the same job's renders and gate runs are slower in the same ratio;
 gate runs per proof 49 to 90 s, reproductions identical in all three)
 
+== round 3 on Mathlib: import-rehearsal run 47024053104, caf5478d, 2026-12-03 02:59Z to 04:11Z
+With T17 in and `grouping_drop: [gpy-not-imported]` in rehearsal.yaml.
+  job source-options     143972520807   READY   36 pass, 0 fail, 0 not attempted   (GitHub: success)
+  job synth-depth-only   143972520978   READY   36 pass, 0 fail, 0 not attempted   (GitHub: success)
+  job lean-defaults      143972520528   READY   36 pass, 0 fail, 0 not attempted   (GitHub: success)
+The run's conclusion: success. import-build under no options: 3127 s, build peak 8000 MiB.
+Every row of round 2 passes again, and the last one with it:
+  pass  the drafted grouping against the real declaration index: 32 groups (one dropped by name),
+        no problem of any code; the index loaded
+  import-build 2565 s / 2609 s (compiled at 1424 / 1458 s, peak 7199 / 8282 MiB; replay done at
+  2516 / 2560 s, peak 6548 / 6382 MiB; 3805 declarations, 0 unprinted; 3 entry theorems)
+  first render after the intake 143 / 139 s (round 2's long first renders were the live graph
+  ahead of its products that hour)
+  each proof: precheck, gate, re-derivation, signature, ledger, reproduction identical (50 to 53 s)
+  the whole rehearsal step: 65 to 66 minutes; the job, with the image build, 72 minutes
+
 == the real import, once the grants exist: the commands, in order
 (what the rehearsal ran, with its stand-ins taken out; G is a clone of the graph, N the network
 checkout at the commit the graph pins, I = engineering/onramp/imported/erdos-964 in N)
@@ -253,4 +269,4 @@ checkout at the commit the graph pins, I = engineering/onramp/imported/erdos-964
 - The target's id, the two theorem names and the grouping's final text (Q29, Q34, Q36).
 
 == not shown
-- the stood-in things above; a READY verdict (round 3, with the unvendored group dropped by name)
+- the stood-in things above, and nothing else: round 3 is READY

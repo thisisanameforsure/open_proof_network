@@ -618,7 +618,7 @@ one licence file, 4,368,635 bytes, refused <code>import-unlicensed</code> with n
 <code>engineering/evidence/F35/task-13.txt</code>; Q30) &middot; <strong>T15 &#10003; 2026-12-03</strong> (the
 replay runs the caps&rsquo; cpu checkers at a time; 4 tests red first, one of them on an answer lost to a
 missing newline; <code>engineering/evidence/F35/task-15.txt</code>; Q32) &middot; <strong>T14 built
-2026-12-03, lean tier on the fixture; the Mathlib run is CI&rsquo;s</strong>
+2026-12-03, lean tier on the fixture first</strong>
 (<code>gate/tools/import_rehearsal.py</code> plays an import on a clone as the graph&rsquo;s workflows
 would and reports each step pass, fail or not attempted; the inputs of Erd&#337;s 964 in
 <code>engineering/onramp/imported/erdos-964/</code>; <code>.github/workflows/import-rehearsal.yml</code>;
@@ -647,7 +647,16 @@ the S3 upload and CloudFront fetch, the graph&rsquo;s import-build workflow (Q20
 the ruleset and the merge actor, a real reviewer for step 9 on the root &middot; <strong>T17 &#10003; 2026-12-03</strong> (CI&rsquo;s docker
 tier, run 46999399385, failed the one sandboxed import-build test on T15&rsquo;s temp directory; the
 replay&rsquo;s answers go to a directory the caller mounts; 2 tests red first;
-<code>engineering/evidence/F35/task-17.txt</code>; Q37; the docker tier itself is CI&rsquo;s to show)</div>
+<code>engineering/evidence/F35/task-17.txt</code>; Q37)
+&middot; round 2 ended the same in all three jobs (each options map carries the whole import) &middot;
+<strong>round 3, run 47024053104 (2026-12-03) on caf5478d: READY in all three jobs</strong>, 36 rows
+each, none failed and none skipped, the drafted grouping among them once the group of unvendored files
+is dropped by name (Q36); the job takes 72 to 86 minutes, of which the import build is 43 to 52
+&middot; <strong>T14 &#10003; 2026-12-03</strong> as a rehearsal: what it stood in for is listed in
+<code>task-14.txt</code> with the ordered commands of the real import; T11 itself waits on the grants,
+the re-pin and the owner&rsquo;s calls &middot; <strong>ci run 47024053091 on caf5478d
+green on all three tiers</strong> (real toolchain and sandbox: 279 passed, 4 skipped in 2 h 51 min; the
+sandboxed import-build test that T15 had broken passes, which is T17 shown in the docker tier)</div>
 
 <h2>Tasks</h2>
 <table>

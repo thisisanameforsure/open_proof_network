@@ -45,5 +45,11 @@ uv run --frozen pytest -q -m lean gate/tests/test_import_build.py gate/tests/tes
 docker tier: CI's (the test that failed above); and round 3 of the rehearsal, whose replay runs
 in the sandbox on Mathlib with the mounted directory
 
-== not shown here
-- The docker tier, until CI reports it.
+== shown in the docker tier and on Mathlib
+ci run 47024053091 on caf5478d, job "make verify-lean (real toolchain + sandbox)" (143972520951):
+  279 passed, 4 skipped, 8855 deselected in 10251.56s (2:50:51)
+  gate/tests/test_import_build.py .......   gate/tests/test_import_proof.py ..
+  gate/tests/test_import_rehearsal.py .
+  (test_import_proof.py's second test is the sandboxed one that failed above)
+import-rehearsal run 47024053104 on the same commit: READY in all three jobs; the replay of 592
+modules ran in the sandbox with the mounted answers directory (task-14.txt).
