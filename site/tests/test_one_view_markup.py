@@ -88,7 +88,9 @@ def test_every_line_of_every_view_is_drawn_once_and_off_route_ones_are_hidden() 
     vs = one_view.views(g, routes.read(g, []))
     want = {f"{s}>{t}" for v in vs.values() for s, t, _k in v.lines}
     assert set(keys) == want
-    assert d.toggle and "1 more" in d.toggle and 'href="#not-on-route"' in d.toggle
+    # F36-T10: the link counts every statement no end of the picker draws, as §2 lists them
+    off = {str(n["node_id"]) for n in g["nodes"]} - d.on_route
+    assert "u" in off and f"{len(off)} more" in d.toggle and 'href="#not-on-route"' in d.toggle
 
 
 def test_no_toggle_when_every_statement_is_on_a_route() -> None:

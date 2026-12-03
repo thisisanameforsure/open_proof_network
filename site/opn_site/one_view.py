@@ -32,7 +32,7 @@ import functools
 import json
 import re
 import textwrap
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from html import escape, unescape
 from typing import Any
@@ -632,8 +632,8 @@ class Drawing:
     #: F34-T12 (R14): the view the page opens on — the selector's leaf for the proving set with
     #: the fewest open statements; ``""`` for a problem with no route (it opens on ``routes``).
     home: str = ""
-    #: F34-T18 (R18): the statements the routes drawing holds (junctions left out); the page
-    #: places every other statement in "Not on a route".
+    #: F34-T18 (R18), F36-T10: the statements some end of the picker draws (``drawn_on_routes``);
+    #: the page places every other statement, ``hidden`` of them, in "Not on a route".
     on_route: frozenset[str] = frozenset()
     #: F34-T41 (REMINDERS item 8): per numbered end, its set's retire controls for the header
     retire: str = ""
@@ -642,7 +642,7 @@ class Drawing:
     outline: tuple[tuple[str, int], ...] = ()
     #: F34-T26 (Q26 closed): draws some statements as a small tree in the drawing's style.
     mini: Callable[[Sequence[str]], str] | None = None
-    #: F27-R14: how many of ``hidden`` lie only on strictly harder routes.
+    #: F27-R14: how many statements lie only on strictly harder routes.
     harder: int = 0
     #: F34-T48 (ROUND-2 D2): the quiet "Show n harder routes" control under the picker; ``""``
     #: when no route is strictly harder.
@@ -1414,7 +1414,8 @@ def _toggle(hidden: int, shelved: int = 0) -> str:
     F34-T55 (the owner, 2026-11-28): a quiet link under the drawing to §2, which lists them —
     it was a full-width button that swapped the selected route for a drawing of every
     statement. The statements only on strictly harder routes (F27-R14) are not counted: they
-    are on a route, behind "Show n harder routes" under the picker, and §2 does not list them."""
+    are on a route, behind "Show n harder routes" under the picker, and §2 does not list them.
+    F36-T10: what it counts is ``off_route``, the rows of §2."""
     if not hidden:
         return ""
     noun = "statement is" if hidden == 1 else "statements are"
@@ -1459,21 +1460,12 @@ def _mark_harder(dom: routes.Dominated, drawn: Sequence[str], titles: dict[str, 
     return {"harder"} if dom.statements & set(drawn) else set()
 
 
-def _hidden_counts(
-    vs: Mapping[str, View],
-    d: routes_view.Drawn,
-    shelved_rows: Mapping[str, Any],
-    dom: routes.Dominated | None = None,
-) -> tuple[int, int, int, int]:
-    """R4, F31-T10: what the toggle counts — statements ``all`` adds to ``routes``, never
-    junctions (a cut route's junction is off ``routes`` too), how many are shelved, and
-    (F27-R14) how many lie only on strictly harder routes (a shelved one counts as shelved)
-    and how many of those are proved."""
-    off_route = [n for n in vs[ALL].nodes if n not in d.junctions and n not in vs[ROUTES].nodes]
-    shelved = [n for n in off_route if n in shelved_rows]
-    harder = [n for n in off_route if dom is not None and n in dom.statements and n not in shelved]
-    proved = [n for n in harder if dom is not None and n in dom.proved]
-    return len(off_route), len(shelved), len(harder), len(proved)
+def _harder_count(
+    vs: Mapping[str, View], rows: Mapping[str, Mapping[str, Any]], dom: routes.Dominated
+) -> int:
+    """F27-R14: how many drawn statements lie only on strictly harder routes (a shelved one is
+    counted as shelved)."""
+    return sum(1 for n in vs[ALL].nodes if n in dom.statements and not rows[n].get("shelved"))
 
 
 def outline_rows(
@@ -1579,6 +1571,31 @@ def whole_routes(vs: Mapping[str, View], sets: Iterable[routes.SufficientSet]) -
         and v.sets[0] in done
         and FOLLOW + k in vs
     )
+
+
+def drawn_on_routes(
+    vs: Mapping[str, View], junctions: Container[str], finished: Container[str]
+) -> frozenset[str]:
+    """F34-T49 (ROUND-2 D7), restated by F36-T10: the statements on a route are those some end of
+    the picker draws, as it is drawn — each numbered end, a strictly harder one included, a
+    ``finished`` one as its ``follow/`` twin (F34-T58); and each finished proof. A problem with no
+    route to pick draws its one layout."""
+    keys = [k for k, v in vs.items() if v.kind == "proof"]
+    if junctions:
+        keys += [
+            FOLLOW + k if k in finished else k
+            for k, v in vs.items()
+            if v.kind == "leaf" and not k.startswith(FOLLOW)
+        ]
+    else:
+        keys.append(ROUTES)
+    return frozenset(n for k in keys for n in vs[k].nodes if n not in junctions)
+
+
+def off_route(ids: Iterable[str], on_route: Container[str]) -> list[str]:
+    """F36-T10: the statements on no route, in the record's order: what "Not on a route" lists
+    and what the figure's link counts, so the two cannot differ."""
+    return [nid for nid in ids if nid not in on_route]
 
 
 def with_folds(
@@ -1705,20 +1722,9 @@ def drawing(  # noqa: PLR0912, PLR0913, PLR0915 — the page's inputs, one drawi
     proved_n = {
         k: sum(1 for n in v.nodes if n in proved) for k, v in vs.items() if v.kind == "leaf"
     }
-    # F34-T49 (ROUND-2 D7): on a route means drawn by a route the picker offers, a harder one
-    # included; a problem with no route to pick draws its one layout
-    picked = {
-        n
-        for k, v in vs.items()
-        if v.kind == "leaf" and not k.startswith(FOLLOW)
-        for n in v.nodes
-        if n not in d.junctions
-    }
-    on_route = frozenset(
-        picked if d.junctions else (n for n in vs[ROUTES].nodes if n not in d.junctions)
-    )
     # F34-T58: a route with nothing open is a finished proof, drawn whole
     finished = whole_routes(vs, whole.sets)
+    on_route = drawn_on_routes(vs, d.junctions, finished) & frozenset(rows)
     for k in finished:  # its count is of what it draws: the proof, not the one proved statement
         drawn_n[k] = sum(1 for n in vs[FOLLOW + k].nodes if n not in d.junctions)
         proved_n[k] = sum(1 for n in vs[FOLLOW + k].nodes if n in proved)
@@ -1788,7 +1794,9 @@ def drawing(  # noqa: PLR0912, PLR0913, PLR0915 — the page's inputs, one drawi
             marks.add(f"relation-{label}")
     if any(n in shelved_rows for n in vs[ALL].nodes):
         marks.add("shelved")  # F31-T10
-    hidden, shelved_hidden, harder_hidden, _harder_proved = _hidden_counts(vs, d, shelved_rows, dom)
+    # F36-T10: the link counts the very rows §2 lists
+    off = off_route(rows, on_route)
+    shelved_off = sum(1 for n in off if rows[n].get("shelved"))
     doc = json.dumps(layouts_document(lays), separators=(",", ":")).replace("</", "<\\/")
     merged_rows = list(merged_nodes(rows.values(), d, root).values())
     crossing = [ln for ln in dag.lines(merged_rows) if (ln[0] in set(band)) != (ln[1] in set(band))]
@@ -1938,17 +1946,17 @@ def drawing(  # noqa: PLR0912, PLR0913, PLR0915 — the page's inputs, one drawi
         else "",
         layouts_json=f'<script type="application/json" id="graph-layouts">{doc}</script>',
         # the general toggle only when something is on no route (F34-R18); then it says all
-        toggle=_toggle(hidden - harder_hidden, shelved_hidden),
+        toggle=_toggle(len(off), shelved_off),
         harder_toggle=_harder_toggle(len(hard)) if harder_selector else "",
         harder_selector=harder_selector,
         marks=frozenset(marks),
         sets=len(result.sets),
-        hidden=hidden,
+        hidden=len(off),
         follow_toggle=_follow_toggle() if result.sets else "",
         band=band_svg,
-        shelved=shelved_hidden,
+        shelved=shelved_off,
         routes=route_rows,
-        harder=harder_hidden,
+        harder=_harder_count(vs, rows, dom),
         home=home,
         on_route=on_route,
         outline=outline_rows(lays[ROUTES], root, d.junctions) if ROUTES in lays else (),

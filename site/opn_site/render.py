@@ -4548,7 +4548,7 @@ class Renderer:
 
     def off_route_places(self, tv: TargetView, on_route: frozenset[str]) -> dict[str, str]:
         """Each statement no route uses, and the key of its group in "Not on a route"."""
-        off = [nid for nid in tv.nodes if nid not in on_route]
+        off = one_view.off_route(tv.nodes, on_route)  # F36-T10: and the figure's link's count
         where = {nid: self.off_route_group(tv.nodes[nid]) for nid in off}
         # A statement no route reaches that an off-route statement rests on (a proposed
         # statement's holes, say) joins that statement's group: the handoff's small trees.

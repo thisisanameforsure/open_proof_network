@@ -20,3 +20,25 @@ GREEN: 4 passed; with the panel, split, reader and golden files 74 passed.
 Restated: test_statement_panel_lean (every panel carries its theorem line, now up to the slot).
 Golden problems/propositional regenerated: two proved panels, nothing else.
 Live: erdos-753 has 21 panels, all proved: Lean blocks ending in sorry 21 -> 0, 21 say so.
+
+Item 18 (T10): one count of what is on no route, nothing in both places
+-----------------------------------------------------------------------
+Cause, two of them. (a) A route with nothing open is drawn as its follow/ twin (F34-T58), but
+`on_route` still read the plain leaf view, which stops at the proved root: nine drawn statements
+were listed in section 2. (b) The figure's link counted `all` minus `routes` (the old all-routes
+layout), so it missed the speculative column (6 related results on erdos-753; no page draws that
+column now), the superseded statements and what only a declared dependency holds.
+Fix: one_view.drawn_on_routes decides from what the picker draws (each numbered end as drawn, a
+finished one as its follow/ twin, the harder ones, each finished proof); one_view.off_route is the
+one list, used by the figure's link (Drawing.hidden) and by section 2 (off_route_places).
+Tests: site/tests/test_f36_section_c_off_route.py
+RED:   11 failed: frozenset({'t'}) == {'t', 't--a', ...}; assert 0 == 4; assert 1 == 3 (link vs rows)
+GREEN: 11 passed.
+Restated (each to "the link counts section 2's rows"): test_f34_round3 (2), test_one_view (3 shelving
+tests), test_one_view_markup (1), test_crux_band (2, one renamed), test_column_rules (1). F34-Q34 (b)
+says the line counts what section 2 lists, so no entry reserved the old count.
+Live (link / section 2 rows / drawn by the picker / in both / in neither / statements):
+  before  erdos-753 5/20/10/9/0/21 · erdos-1094 none/10/98/0/0/108 · euclid-primes none/12/8/7/0/13
+  after   erdos-753 11/11/10/0/0/21 · erdos-1094 10/10/98/0/0/108 · euclid-primes 5/5/8/0/0/13 ·
+          erdos-257 39/39/36/0/0/75 · erdos-849 36/36/68/0/0/104 · erdos-1050 11/11/3/0/0/14 ·
+          erdos-68 and erdos-964: no link, no rows, every statement on a route

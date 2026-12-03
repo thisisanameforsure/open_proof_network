@@ -80,7 +80,11 @@ def test_every_statement_lives_in_exactly_one_place_and_superseded_in_none() -> 
     assert left | column == live, live - (left | column)
     assert OLD not in left | column
     assert f'data-node="{OLD}"' not in d.svg and f'data-node="{OLD}"' not in d.band
-    assert d.hidden == 0 and d.toggle == "", "nothing is left over for a group of its own"
+    # F36-T10: the link counts what §2 lists — the column's statements, the superseded one and the
+    # partial variant (a special case no split uses) — and nothing a route draws.
+    off = column | {OLD, PART}
+    assert d.hidden == len(off), (d.hidden, column)
+    assert not d.on_route & off
 
 
 def test_a_partial_variant_draws_its_relation_line_into_the_root() -> None:
