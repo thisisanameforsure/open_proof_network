@@ -461,7 +461,7 @@ SCHEMAS_FOR_ROLE: dict[Role, tuple[str, ...]] = {
     "operator-record": ("operator/v1",),  # F34-T13 (D-19 v3.51)  # F25-R6 (D-3 v3.37)
     "import-record": ("import/v1",),  # F35-R1 (D-38 v3.53)
     # F35-T7 (D-37 v3.53)
-    "grouping": ("grouping/v1",),
+    "grouping": ("grouping/v2",),
     "grouping-signature": ("grouping-signature/v1",),
     "source-record": ("source/v1",),
 }

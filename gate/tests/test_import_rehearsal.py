@@ -108,7 +108,7 @@ def write_grouping(inputs: Path) -> None:
     build writes, and one over a file the vendored tree does not hold, which rehearsal.yaml
     names to be dropped."""
 
-    def group(gid: str, member: dict[str, str]) -> dict[str, Any]:
+    def group(gid: str, member: dict[str, Any]) -> dict[str, Any]:
         return {
             "id": gid,
             "title": f"The group {gid}",
@@ -117,19 +117,26 @@ def write_grouping(inputs: Path) -> None:
             "parent": None,
             "members": [member],
             "anchor": None,
-            "formalized": True,
+            "coverage": "full",
+            "covered_by": None,
+            "why": None,
+            "route": None,
+            "basis": "read",
+            "short": None,
         }
 
     doc = {
-        "schema": "grouping/v1",
+        "schema": "grouping/v2",
         "target": "some-other-target",
         "title": "The fixture development, grouped",
+        "summary": "The fixture, grouped.",
+        "leads": "some-node",
         "documents": [],
         "groups": [
             group("main", {"import": NAME, "declaration": ENTRY}),
-            group("not-vendored", {"import": NAME, "modules": "Fix.NeverVendored"}),
+            group("not-vendored", {"import": NAME, "modules": ["Fix.NeverVendored"]}),
         ],
-        "differences": [],
+        "comparisons": [],
         "author": CURATOR,
         "drafted_with": None,
         "date": "2026-12-03",

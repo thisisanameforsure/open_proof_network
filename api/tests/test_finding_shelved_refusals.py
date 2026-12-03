@@ -221,7 +221,7 @@ def test_mcp_get_node_carries_the_shelving_through_the_bundle(harness: Harness) 
     seed_node(harness)
     shelve(harness, NODE)
     served = McpClient(harness).ok("get_node", {"node_id": NODE, "include": []})
-    assert served["context"]["schema"] == "context/v12"
+    assert served["context"]["schema"] == "context/v13"
     assert served["context"]["shelved"] == SHELVED
     assert served["context_source"] == "derived"
 

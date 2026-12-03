@@ -408,9 +408,10 @@ EXPLAINER_LABEL = "unverified prose about a kernel-checked proof"
 #: F35-T9 (D-37 v3.53): the one label every grouping is shown under, signed or not. A grouping is
 #: commentary on structure and never evidence; a signature confirms a reading, it checks nothing.
 GROUPING_LABEL = "Commentary, unverified until signed"
-#: A group's kind and a difference's relation in plain words (``grouping/v1``'s two enums).
+#: A group's kind and a difference's relation in plain words (``grouping/v2``'s two enums).
 GROUP_KIND_WORDS = {
-    "paper-item": "item of the paper",
+    "statement": "statement of the paper",
+    "proof-step": "step of a proof in the paper",
     "cited-result": "result the paper cites",
     "definitions": "definitions",
     "plumbing": "plumbing, no counterpart in the paper",
@@ -3758,10 +3759,13 @@ class Renderer:
             return f"<code>{esc(nid)}</code>"
         if "declaration" in member:
             return f"<code>{esc(member['declaration'])}</code>"
+        if "external" in member:
+            return f"<code>{esc(member['external'])}</code>, from outside this target"
         view = tv.groupings
-        n = view.under.get((str(member["import"]), str(member["modules"]))) if view else None
+        prefixes = ", ".join(str(m) for m in member["modules"])
+        n = view.under.get((str(member["import"]), prefixes)) if view else None
         count = f" ({n} declaration{'' if n == 1 else 's'})" if n is not None else ""
-        return f"everything under <code>{esc(member['modules'])}</code>{count}"
+        return f"everything under <code>{esc(prefixes)}</code>{count}"
 
     def grouping_members(self, tv: TargetView, group: dict[str, Any]) -> str:
         members = list(group["members"])
@@ -3836,11 +3840,11 @@ class Renderer:
                 kind = str(g["kind"])
                 missing = (
                     ' <span class="flag-inline g-not">not formalized</span>'
-                    if not g["formalized"]
+                    if g["coverage"] == "none"
                     else ""
                 )
                 items.append(
-                    f'<li class="g-item{"" if g["formalized"] else " g-unformalized"}" '
+                    f'<li class="g-item{"" if g["coverage"] != "none" else " g-unformalized"}" '
                     f'id="group-{esc(gid)}">'
                     f'<p class="g-head"><strong>{math(str(g["title"]))}</strong> '
                     f'<span class="g-kind">{esc(GROUP_KIND_WORDS.get(kind, kind))}</span>'
@@ -3854,7 +3858,7 @@ class Renderer:
         return level(None)
 
     def grouping_differences(self, tv: TargetView, doc: dict[str, Any]) -> str:
-        differences = list(doc["differences"])
+        differences = [c for c in doc["comparisons"] if c["relation"] != "equal"]
         if not differences:
             return (
                 '<p class="g-none">The record lists no difference between the paper and '

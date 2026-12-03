@@ -359,9 +359,11 @@ async def sign_grouping(call: Call, args: dict[str, Any]) -> dict[str, Any]:
 GROUPING_FIELDS: tuple[str, ...] = (
     "target_id",
     "title",
+    "summary",
+    "leads",
     "documents",
     "groups",
-    "differences",
+    "comparisons",
     "drafted_with",
     "supersedes",
 )
@@ -1383,10 +1385,10 @@ TOOLS: tuple[Tool, ...] = (
         "submit_grouping",
         "Submit a grouping of a target: one reading of its Lean against a paper, as ordered "
         "groups (nestable by `parent`) of the target's nodes and of an import's declarations, "
-        "each optionally anchored to a place in a document, with the differences between what "
-        "the document and the Lean say. Commentary (D-37): never evidence, it earns nothing, "
+        "each optionally anchored to a place in a document, with the two "
+        "compared. Commentary (D-37): never evidence, it earns nothing, "
         "and it is unverified until a steward or curator signs it. The service writes schema, "
-        "target, author (you) and date. get_schema grouping/v1 has every field; take member "
+        "target, author (you) and date. get_schema grouping/v2 has every field; take member "
         "names from the import's declarations.json (get_node's context.imports). Refused before "
         "anything opens with the gate's grouping-* code (grouping-member-unknown, "
         "grouping-member-twice, grouping-anchor-unresolved, grouping-quote-unresolved and the "
@@ -1399,6 +1401,15 @@ TOOLS: tuple[Tool, ...] = (
                     "type": "string",
                     "description": "What this reading is, at most 200 characters.",
                 },
+                "summary": {
+                    "type": "string",
+                    "description": "The verdict, briefly: what of the document the Lean proves.",
+                },
+                "leads": {
+                    "type": "string",
+                    "description": "The node whose statement opens the page; one comparison "
+                    "must have it.",
+                },
                 "documents": {
                     "type": "array",
                     "items": {"type": "object"},
@@ -1408,15 +1419,16 @@ TOOLS: tuple[Tool, ...] = (
                 "groups": {
                     "type": "array",
                     "items": {"type": "object"},
-                    "description": "In reading order: {id, title, summary, kind, parent, "
-                    "members, anchor, formalized}. A member is {node}, {import, declaration} "
-                    "or {import, modules}; no members means formalized: false.",
+                    "description": "In reading order: {id, title, short, summary, kind, "
+                    "parent, members, anchor, coverage (full, part, none), covered_by, why, "
+                    "route, basis}. A member is {node}, {import, declaration}, {import, modules: "
+                    "[prefix]} or {external}.",
                 },
-                "differences": {
+                "comparisons": {
                     "type": "array",
                     "items": {"type": "object"},
-                    "description": "{group, member, document_says, lean_says, relation}: "
-                    "where the Lean says something other than the document.",
+                    "description": "{group, member, document_says, lean_says, relation, "
+                    "material, cost}: statements compared, equal ones too.",
                 },
                 "drafted_with": {
                     "type": ["string", "null"],
@@ -1427,7 +1439,7 @@ TOOLS: tuple[Tool, ...] = (
                     "description": "The SHA-256 of the grouping this one corrects, or null.",
                 },
             },
-            ("target_id", "title", "groups"),
+            ("target_id", "title", "summary", "leads", "groups", "comparisons"),
         ),
         submit_grouping,
         write=True,

@@ -35,6 +35,7 @@ from grouping_support import (
     SIGNER,
     STEWARD,
     grouping_doc,
+    leads_comparison,
     make_keys,
     target_dir,
     write_declarations,
@@ -83,7 +84,12 @@ def shown_doc(supersedes: str) -> dict[str, Any]:
             "parent": None,
             "members": [{"import": IMPORT, "declaration": "Erdos753.choiceNumber"}],
             "anchor": {"document": "cited", "section": "1.2", "page": 4},
-            "formalized": True,
+            "coverage": "full",
+            "covered_by": None,
+            "why": None,
+            "route": None,
+            "basis": "read",
+            "short": None,
         }
     )
     return doc
@@ -187,7 +193,7 @@ def unsigned(tmp_path_factory: pytest.TempPathFactory, keys: dict[str, Path]) ->
     tmp = tmp_path_factory.mktemp("grouping-outline-unsigned")
     root = base(tmp, keys)
     shutil.rmtree(target_dir(root) / "imports")
-    doc = grouping_doc(documents=[], differences=[])
+    doc = grouping_doc(documents=[], comparisons=[leads_comparison("upper-bound")])
     doc["groups"] = [{**doc["groups"][0], "members": [{"node": NODE}], "anchor": None}]
     write_grouping(root, doc)
     publish(root)
@@ -255,7 +261,7 @@ def test_the_groups_are_a_nested_outline_in_the_record_s_order(built: Built) -> 
     assert "<ol" in upper and 'id="group-counting"' in upper
     items = group_items(s)
     assert "Proposition 2.1" in items["upper-bound"]
-    assert "item of the paper" in items["upper-bound"]
+    assert "statement of the paper" in items["upper-bound"]
     assert "plumbing" in items["counting"] and "no counterpart in the paper" in items["counting"]
     assert "definitions" in items["defs"]
     assert "The matching lower bound, which the Lean does not prove." in items["lower-bound"]

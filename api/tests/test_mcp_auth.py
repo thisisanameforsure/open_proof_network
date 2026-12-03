@@ -81,7 +81,14 @@ MINIMAL: dict[str, dict[str, Any]] = {
     # is checked; without one, the server's 401 before the endpoint.
     "submit_candidate": {"target_id": "propositional", "lean": "l", "read_others": False},
     # F35-T8: a grouping and a signature on one; without a bearer, the server's 401.
-    "submit_grouping": {"target_id": "propositional", "title": "t", "groups": []},
+    "submit_grouping": {
+        "target_id": "propositional",
+        "title": "t",
+        "summary": "s",
+        "leads": "n",
+        "groups": [],
+        "comparisons": [],
+    },
     "sign_grouping": {"target_id": "propositional", "grouping": "a" * 64},
 }
 

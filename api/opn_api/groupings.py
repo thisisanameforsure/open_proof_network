@@ -45,9 +45,11 @@ log = logging.getLogger(__name__)
 FIELDS: tuple[str, ...] = (
     "target_id",
     "title",
+    "summary",
+    "leads",
     "documents",
     "groups",
-    "differences",
+    "comparisons",
     "drafted_with",
     "supersedes",
 )
@@ -68,9 +70,10 @@ def render(doc: dict[str, Any]) -> str:
 
 
 def _members(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every member the record names, in its groups and its differences."""
+    """Every member the record names, in its groups and its comparisons, and the one that leads."""
     out = [m for g in doc["groups"] for m in g["members"]]
-    out.extend(d["member"] for d in doc["differences"] if d["member"] is not None)
+    out.extend(d["member"] for d in doc["comparisons"] if d["member"] is not None)
+    out.append({"node": doc["leads"]})
     return out
 
 
@@ -117,9 +120,11 @@ def checked_record(fields: dict[str, Any], target_id: str, identity: Identity, d
         "schema": groupings.SCHEMA,
         "target": target_id,
         "title": fields.get("title"),
+        "summary": fields.get("summary"),
+        "leads": fields.get("leads"),
         "documents": fields.get("documents", []),
         "groups": fields.get("groups"),
-        "differences": fields.get("differences", []),
+        "comparisons": fields.get("comparisons"),
         "author": identity.pseudonym,
         "drafted_with": fields.get("drafted_with"),
         "date": date,

@@ -36,6 +36,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "context/v10",  # F08-T44 (D-30 v3.46): relation refutes
         "context/v11",  # F31-T1 (D-14 v3.47): shelved
         "context/v12",  # F35-T8 (D-37, D-38 v3.53): grouping, imports
+        "context/v13",  # F36-T1 (v3.55)
         "context/v2",
         "context/v3",
         "context/v4",  # F22-T13 (a cause on each dep)
@@ -99,6 +100,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "graph/v9",  # F26-T1 (D-9 v3.39): the review's state and open pairs
         "grouping-signature/v1",  # F35-T2 (v3.53)
         "grouping/v1",  # F35-T2 (v3.53)
+        "grouping/v2",  # F36-T1 (v3.55)
         "groupings/v1",  # F35-T7 (D-37 v3.53): the groupings product
         "import-attestation/v1",  # F35-T2 (v3.53)
         "import/v1",  # F35-T2 (v3.53)

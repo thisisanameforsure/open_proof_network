@@ -328,7 +328,7 @@ def review_signatures(h: Harness, key: PrecheckKey) -> Prepared:
 
 def groupings_(h: Harness, key: PrecheckKey) -> Prepared:
     """F35-T8: a grouping, refused before the graph is read."""
-    body = {"target_id": TARGET, "title": "A reading", "groups": [], "differences": []}
+    body = {"target_id": TARGET, "title": "A reading", "groups": [], "comparisons": []}
     return body, h.auth(h.token_for("code_alice", "alice"))
 
 

@@ -3963,16 +3963,25 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     "grouping-group-empty": (
         "gate",
         None,
-        "A group has no members and is not marked formalized: false (F35-R9).",
-        "Give the group the nodes or declarations it holds, or set formalized: false when the "
-        "document states the result and the Lean does not prove it.",
+        "A group has no members, is no other group's parent, names no group that carries it and is "
+        "not marked coverage: none (F35-R9; F36-R2).",
+        "Give the group the nodes or declarations it holds, name the group that carries it in "
+        "covered_by, or set coverage: none with the reason in why.",
     ),
     "grouping-invalid": (
         "gate",
         None,
-        "A grouping is not a readable grouping/v1 record of the target it sits under, or two of "
+        "A grouping is not a readable grouping/v2 record of the target it sits under, or two of "
         "its groups or documents share an id (F35-R8).",
-        "Fix the field the message names; get_schema gives grouping/v1.",
+        "Fix the field the message names; get_schema gives grouping/v2.",
+    ),
+    "grouping-leads-uncompared": (
+        "gate",
+        None,
+        "No comparison of the grouping has as its member the node named in leads, the statement "
+        "that opens the page (F36-R2).",
+        "Compare that statement with the document: add a comparison whose member is the leads "
+        "node, with relation equal when they say the same.",
     ),
     "grouping-member-twice": (
         "gate",

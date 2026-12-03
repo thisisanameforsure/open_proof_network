@@ -19,6 +19,7 @@ from grouping_support import (
     SIGNER,
     STEWARD,
     grouping_doc,
+    leads_comparison,
     make_keys,
     prepared,
     target_dir,
@@ -104,7 +105,7 @@ def test_a_target_without_imports_publishes_no_coverage(root: Path) -> None:
         path.unlink()
     (target_dir(root) / "imports" / IMPORT).rmdir()
     (target_dir(root) / "imports").rmdir()
-    doc = grouping_doc(documents=[], differences=[])
+    doc = grouping_doc(documents=[], comparisons=[leads_comparison("upper-bound")])
     doc["groups"] = [{**doc["groups"][0], "members": [{"node": NODE}], "anchor": None}]
     digest, _ = write_grouping(root, doc)
     out = loads(generate(root), FILE)
@@ -158,6 +159,6 @@ def test_a_grouping_that_does_not_validate_is_passed_over(root: Path) -> None:
     merge, and a reader logs it and moves on."""
     digest, _ = write_grouping(root)
     bad = target_dir(root) / "groupings" / f"{'9' * 64}.yaml"
-    bad.write_text(yaml.safe_dump({"schema": "grouping/v1", "title": "half a record"}))
+    bad.write_text(yaml.safe_dump({"schema": "grouping/v2", "title": "half a record"}))
     doc = loads(generate(root), FILE)
     assert [g["hash"] for g in doc["groupings"]] == [digest]

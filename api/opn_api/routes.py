@@ -598,7 +598,7 @@ PURPOSES: dict[str, str] = {
     "the root or a statement a merged proof uses.",
     "POST /groupings": "Submit a grouping: one reading of a target's Lean against a "
     "paper, as named groups of nodes and of an import's declarations, each anchored to a "
-    "place in a document, with the differences between the two. Commentary, by pull "
+    "place in a document, with the two compared. Commentary, by pull "
     "request; refused first by the gate's own grouping check.",
     "POST /groupings/signatures": "Sign a grouping as a steward of its problem or a "
     "curator, standing behind that reading: signed with the network's approval key, by "

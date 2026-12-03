@@ -661,7 +661,7 @@ class GroupingsView:
     """F35-T9 (D-37 v3.53): a target's ``groupings.json`` and the one grouping it shows.
 
     ``product`` is the validated product. ``shown`` is the shown grouping's own record
-    (``grouping/v1``), read from the tree and held to its content hash, or ``None`` when the
+    (``grouping/v2``), read from the tree and held to its content hash, or ``None`` when the
     product shows none or the file does not read. The rest is what the page links: each valid
     signature's file, each held document's main file, and how many declarations each
     module-prefix member covers (``None`` where the import has no index)."""
@@ -1636,7 +1636,7 @@ def _version(
 #: version the live graph may still carry.
 GROUPINGS_FILE = groupings.PRODUCT_FILE
 GROUPINGS_SCHEMAS: tuple[str, ...] = ("groupings/v1",)
-GROUPING_SCHEMAS: tuple[str, ...] = ("grouping/v1",)
+GROUPING_SCHEMAS: tuple[str, ...] = ("grouping/v2",)
 
 
 def _load_groupings(root: Path, target_dir: Path) -> GroupingsView | None:
@@ -1689,11 +1689,15 @@ def _load_groupings(root: Path, target_dir: Path) -> GroupingsView | None:
             for member in group["members"]:
                 if "modules" not in member:
                     continue
-                name, prefix = str(member["import"]), str(member["modules"])
+                name, prefix = str(member["import"]), ", ".join(member["modules"])
                 if name not in indexes:
                     indexes[name] = groupings.load_index(target_dir, name)
                 index = indexes[name]
-                under[name, prefix] = len(index.under(prefix)) if index is not None else None
+                under[name, prefix] = (
+                    len({d for m in member["modules"] for d in index.under(str(m))})
+                    if index is not None
+                    else None
+                )
     return GroupingsView(
         product=dict(doc),
         shown=dict(shown.doc) if shown is not None else None,

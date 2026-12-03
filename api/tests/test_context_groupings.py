@@ -26,6 +26,7 @@ from grouping_support import (
     SIGNER,
     STEWARD,
     grouping_doc,
+    leads_comparison,
     make_keys,
     prepared,
     target_dir,
@@ -123,8 +124,8 @@ def test_the_bundle_carries_the_shown_grouping_its_documents_and_the_imports(
     digest, _ = write_grouping(root)
     sign(root, digest, keys)
     doc = bundle(rendered(root))
-    assert doc["schema"] == "context/v12" == context.SCHEMA
-    assert schemas.violations(doc, "context/v12") == []
+    assert doc["schema"] == "context/v13" == context.SCHEMA
+    assert schemas.violations(doc, "context/v13") == []
     path = f"targets/{TARGET}/groupings/{digest}.yaml"
     grouping = doc["grouping"]
     assert grouping["hash"] == digest and grouping["path"] == path
@@ -146,18 +147,18 @@ def test_the_bundle_carries_the_shown_grouping_its_documents_and_the_imports(
         {
             "id": "upper-bound",
             "title": demarcate.wrap("Proposition 2.1", path),
-            "kind": "paper-item",
+            "kind": "statement",
             "parent": None,
-            "formalized": True,
+            "coverage": "full",
             "anchor": {"document": "alon", "label": "p21"},
             "members": 2,
         },
         {
             "id": "lower-bound",
             "title": demarcate.wrap("Proposition 3.1", path),
-            "kind": "paper-item",
+            "kind": "statement",
             "parent": None,
-            "formalized": False,
+            "coverage": "none",
             "anchor": {"document": "alon", "lines": [11, 13]},
             "members": 0,
         },
@@ -166,7 +167,7 @@ def test_the_bundle_carries_the_shown_grouping_its_documents_and_the_imports(
             "title": demarcate.wrap("Counting lemmas", path),
             "kind": "plumbing",
             "parent": "upper-bound",
-            "formalized": True,
+            "coverage": "full",
             "anchor": None,
             "members": 1,
         },
@@ -230,7 +231,7 @@ def test_a_target_with_no_grouping_and_no_import_gains_no_key(tmp_path: Path) ->
     """Today's bundle but for the schema string: the new keys are absent, never null."""
     prod = generate(copy_graph(tmp_path, publish=True))
     doc = bundle(prod)
-    assert doc["schema"] == "context/v12"
+    assert doc["schema"] == "context/v13"
     assert NEW_KEYS.isdisjoint(doc)
     v11 = {**doc, "schema": "context/v11"}
     assert schemas.violations(v11, "context/v11") == []
@@ -239,8 +240,9 @@ def test_a_target_with_no_grouping_and_no_import_gains_no_key(tmp_path: Path) ->
 def test_a_large_grouping_stays_inside_the_bundle(root: Path) -> None:
     """Five hundred groups (the record's cap) reach the bundle as a bounded list with the count
     and the record's path, and the bundle still validates under its byte cap."""
-    base = grouping_doc(documents=[], differences=[])
-    group = {**base["groups"][0], "anchor": None, "members": [], "formalized": False}
+    base = grouping_doc(documents=[], comparisons=[leads_comparison("upper-bound")])
+    group = {**base["groups"][0], "anchor": None, "members": []}
+    group |= {"coverage": "none", "why": "Not in the Lean."}
     base["groups"] = [
         {**group, "id": f"g{i}", "title": "T" * 200, "summary": "s"} for i in range(500)
     ]
