@@ -42,3 +42,11 @@ uv run --frozen pytest -q -m "not lean and not docker" gate/tests/test_import_bu
 == not shown
 - Memory with four checkers on Mathlib: each maps the same oleans, so the estimate is that the
   shared pages are counted once; the first CI run of T14 is the measurement.
+
+== afterwards (2026-12-03)
+- This task's plan kept the answers in a `mktemp -d` directory and was verified on the fast and
+  lean tiers only. CI's docker tier then failed the one sandboxed import-build test on it (no
+  temp directory in a sandbox whose mounts sit under /tmp): T17, task-17.txt. The docker tier
+  should have been named under "not shown" above; it was not.
+- Memory with four checkers on Mathlib, measured by the rehearsal's second round: the replay call
+  peaked at 6.6 GiB (task-16.txt).

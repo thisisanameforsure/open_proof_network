@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -145,11 +146,13 @@ class FakeSeam(FakeToolchain):
         *,
         fresh: bool,
         jobs: int = 1,
+        scratch: Path | None = None,
         timeout_s: float | None = None,
     ) -> TreeReplay:
         self._note("replay_each")
         self.replayed.append((tuple(modules), fresh))
         self.replay_jobs = jobs
+        self.replay_scratch = scratch
         done: list[tuple[str, bool, str]] = []
         for module in modules:
             for directory in search_path:
@@ -379,9 +382,13 @@ def test_judging_reads_a_directory_no_build_call_could_write(tmp_path: Path) -> 
     assert set(rw) == {work / "build", work / "logs"}
     assert set(ro) == {work / "src", work / "plan"}
     judged = tmp_path / "work.judge" / "modules"
-    for call in ("replay_each", "declarations", f"axioms:Fix.Main:{ENTRY}"):
+    for call in ("declarations", f"axioms:Fix.Main:{ENTRY}"):
         ro, rw = by_call[call]
         assert rw == () and judged in ro
+    # F35-T17: the replay reads the judging directory and writes one directory of its own, the
+    # checkers' answers, which is empty when the call starts and is nothing the build was handed.
+    ro, rw = by_call["replay_each"]
+    assert judged in ro and rw == (work / "replay",) and seam.replay_scratch == work / "replay"
     handed = [*by_call["build_tree"][0], *by_call["build_tree"][1]]
     assert not any(judged.is_relative_to(p) for p in handed)
     # The graph checkout itself is never mounted: the build has its own copy of the tree.
@@ -688,6 +695,7 @@ def replay_with_fake_elan(
     need: int,
     reject: str = "",
     kill: str = "",
+    scratch: Path | None = None,
 ) -> TreeReplay:
     """``LocalToolchain.replay_each`` over a stand-in ``elan``: the plan is the real one and sh
     runs it; only the checker is not Lean."""
@@ -704,7 +712,13 @@ def replay_with_fake_elan(
     tc = ResolvedToolchain("tc", "4.33.1", "0" * 40, tmp_path / "lib")
     seam = toolchain.LocalToolchain(elan, tmp_path / "bin", tmp_path / "mathlib")
     return seam.replay_each(
-        tc, modules, [tmp_path / "oleans"], tmp_path / "plan", fresh=False, jobs=jobs
+        tc,
+        modules,
+        [tmp_path / "oleans"],
+        tmp_path / "plan",
+        fresh=False,
+        jobs=jobs,
+        scratch=scratch,
     )
 
 
@@ -784,6 +798,40 @@ def test_a_killed_replay_is_refused_as_a_kill_naming_the_cap_not_as_a_rejection(
     assert "killed" in found.message and "rejected" not in found.message
     assert found.details["module"] == "Fix.Order" and found.details["exit_code"] == 137
     assert found.details["memory_mib"] == CAPS.memory_mib
+
+
+# F35-T17: what CI's docker tier found in T15. The plan kept each checker's answer in a
+# `mktemp -d` directory, and a sandbox call has no temp directory it may count on: the sandbox
+# copies its mounts in with their parent directories, so a work directory under /tmp (pytest's,
+# on Linux) leaves /tmp root-owned and unwritable to the call's user. The plan died at its first
+# line and the replay answered for nothing. The rehearsal on Mathlib ran under the runner's own
+# temp directory and never saw it.
+
+
+def test_the_replay_answers_where_the_call_has_no_temp_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With nowhere for ``mktemp`` to make a directory (here: a ``mktemp`` that fails, first on
+    the path), the answers go to the directory the caller names and mounts writable."""
+    shadow = tmp_path / "no-temp"
+    shadow.mkdir()
+    (shadow / "mktemp").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    (shadow / "mktemp").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shadow}{os.pathsep}{os.environ['PATH']}")
+    answers = tmp_path / "answers"
+    done = replay_with_fake_elan(
+        tmp_path, monkeypatch, ["A", "B", "C"], jobs=2, need=1, scratch=answers
+    )
+    assert done.ok, done
+    assert [m for m, _ok, _out in done.replayed] == ["A", "B", "C"]
+    assert sorted(p.name for p in answers.iterdir()) == [
+        "0.code",
+        "0.out",
+        "1.code",
+        "1.out",
+        "2.code",
+        "2.out",
+    ]
 
 
 def test_the_import_build_replays_at_the_caps_cpu(tmp_path: Path) -> None:

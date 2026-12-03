@@ -169,6 +169,15 @@ mathlib-0df444a360ea built in the runner from 365a187b):
 Q10's question (does 7 GiB hold for a one-line proof that loads the import): yes here, four gate
 runs per proof, none killed.
 
+The other two jobs of round 2 ended the same way: 35 pass, the pilot grouping the one failing row,
+import_ready true. All three options maps therefore carry the whole import (Q31).
+  job                options                                  import-build   build peak   replay done
+  source-options     relaxedAutoImplicit=false, depth 3       2526 s         7070 MiB     at 2477 s
+  synth-depth-only   maxSynthPendingDepth 3                   3885 s         7943 MiB     at 3818 s
+  lean-defaults      none                                     4576 s         8435 MiB     at 4509 s
+(the spread is the runners': the same job's renders and gate runs are slower in the same ratio;
+gate runs per proof 49 to 90 s, reproductions identical in all three)
+
 == the real import, once the grants exist: the commands, in order
 (what the rehearsal ran, with its stand-ins taken out; G is a clone of the graph, N the network
 checkout at the commit the graph pins, I = engineering/onramp/imported/erdos-964 in N)

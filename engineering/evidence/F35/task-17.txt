@@ -1,0 +1,49 @@
+F35-T17 — the replay's answers go to a directory the caller mounts, not to a temp directory
+branch f35-rehearsal, 2026-12-03 02:30Z
+
+== what CI found in T15
+ci run 46999399385 on 365a187b, job "make verify-lean (real toolchain + sandbox)", 2 h 9 min:
+  1 failed, 278 passed, 4 skipped
+  FAILED gate/tests/test_import_proof.py::test_sandboxed_one_line_proof_over_a_built_import_passes
+    opn_gate.import_build.ImportBuildError: the kernel replay did not answer for every module
+    replayed = TreeReplay(ok=False, replayed=(), peak_memory_bytes=None, …, exit_codes=())
+It is the one docker-tier test that runs the import build inside the step-3 sandbox on the fixture.
+The plan of T15 keeps each checker's answer in a `mktemp -d` directory. The sandbox copies its
+mounts into the container with their parent directories, as root-owned 0755; pytest's work
+directories on Linux are under /tmp; so /tmp in that container belongs to root, `mktemp` fails for
+the call's user, the plan's first line exits, and no answer is printed. (The log has said it since
+2026-09-08: never count on a path a host directory might occupy.)
+Why the rehearsal on Mathlib did not see it: its work directory is under the runner's own temp
+directory (/home/runner/work/_temp), so the container's /tmp was untouched and `mktemp` worked.
+The first ci run on this branch (46985078431) would have shown it an hour and a half earlier and
+was cancelled by my own push at minute 91 of its lean tier.
+
+== red first (the seam: `scratch` accepted by tree_replay_plan and replay_each, unread)
+uv run --frozen pytest -q -m "not lean and not docker" gate/tests/test_import_build.py -k "no_temp_directory or judging_reads"
+  2 failed
+  test_the_replay_answers_where_the_call_has_no_temp_directory
+      TreeReplay(ok=False, replayed=(), …)   — a `mktemp` that fails, first on PATH: the same empty
+      answer CI got
+  test_judging_reads_a_directory_no_build_call_could_write
+      the replay call's writable mounts: () != (work/replay,)
+(The first draft of the test set TMPDIR to a missing directory; macOS's mktemp falls back to /tmp,
+so it was not red on the defect there. A failing `mktemp` on PATH is red on every platform.)
+
+== built
+gate/opn_gate/toolchain.py    the plan's answers directory is `scratch` where the caller names one,
+                              `mktemp -d` otherwise (a host)
+gate/opn_gate/import_build.py the replay call is handed <work>/replay, emptied first, as its one
+                              writable mount; the judging directory, the plan and the axioms
+                              directory stay read-only; the index and the axioms calls are scoped
+                              after it and still write nothing
+
+== verification, as run
+uv run --frozen pytest -q -m "not lean and not docker" gate/tests/test_import_build.py   52 passed
+uv run --frozen pytest -q -m lean gate/tests/test_import_build.py gate/tests/test_import_rehearsal.py
+  8 passed, 54 deselected in 750.55s (this laptop; the real toolchain, the replay through the
+  mounted directory, the whole fixture rehearsal)
+docker tier: CI's (the test that failed above); and round 3 of the rehearsal, whose replay runs
+in the sandbox on Mathlib with the mounted directory
+
+== not shown here
+- The docker tier, until CI reports it.

@@ -567,6 +567,15 @@ vendored need the same correction by whoever signs it. The other course, vendori
 group stands, means building six modules nobody has built at the pin for the sake of a note that they are
 unused.</p>
 
+<p><strong>F35-Q37 &mdash; The replay has one writable directory, for its answers (T17; amends
+Q19 and F02-T10&rsquo;s reading here).</strong> T15 kept each checker&rsquo;s answer in a temp directory.
+A sandboxed call has none it may count on: the sandbox copies its mounts in with their parent directories,
+so a work directory under <code>/tmp</code> leaves <code>/tmp</code> unwritable to the call&rsquo;s user,
+and CI&rsquo;s docker tier (run 46999399385) got a replay that answered for nothing. The replay call is
+now handed <code>&lt;work&gt;/replay</code> as its one writable mount: empty when the call starts, never
+handed to the build, and read back by nothing but the plan that prints it. The judging directory stays
+read-only to every judging call, and the index and the axioms still write nothing at all.</p>
+
 <h2>10. Status</h2>
 <div class="rule"><strong>status:</strong> approved by the owner 2026-11-29, every question settled but the grants&rsquo; wording (Q13)
 &mdash; written from the owner&rsquo;s brief of 2026-11-28 and two rounds of rulings on 2026-11-29 (landing
@@ -635,7 +644,10 @@ and reproduced identical; both nodes proved and the target resolved in the rende
 paper&rsquo;s source fetched from arXiv and held; <code>engineering/evidence/F35/task-14.txt</code>.
 <em>Stood in</em>, and so still not shown: the grants, the re-pin and a pinned image digest, the gate key,
 the S3 upload and CloudFront fetch, the graph&rsquo;s import-build workflow (Q20), real pull requests with
-the ruleset and the merge actor, a real reviewer for step 9 on the root</div>
+the ruleset and the merge actor, a real reviewer for step 9 on the root &middot; <strong>T17 &#10003; 2026-12-03</strong> (CI&rsquo;s docker
+tier, run 46999399385, failed the one sandboxed import-build test on T15&rsquo;s temp directory; the
+replay&rsquo;s answers go to a directory the caller mounts; 2 tests red first;
+<code>engineering/evidence/F35/task-17.txt</code>; Q37; the docker tier itself is CI&rsquo;s to show)</div>
 
 <h2>Tasks</h2>
 <table>
@@ -710,6 +722,11 @@ the ruleset and the merge actor, a real reviewer for step 9 on the root</div>
     time, and a checker that is killed is not reported as a kernel rejection (R4; Q35).</td>
     <td><code>gate/opn_gate/toolchain.py</code>, <code>import_build.py</code></td><td>T15</td>
     <td><code>uv run pytest gate/tests/test_import_build.py</code>; the rehearsal on Mathlib</td></tr>
+  <tr><td>F35-T17</td><td>The replay&rsquo;s answers are kept in a directory the caller mounts
+    writable, never in a temp directory of the sandbox (Q37).</td>
+    <td><code>gate/opn_gate/toolchain.py</code>, <code>import_build.py</code></td><td>T15</td>
+    <td><code>uv run pytest gate/tests/test_import_build.py</code>, and the docker tier of
+    <code>test_import_proof.py</code></td></tr>
 </table>
 
 <footer>Open Proof Network · F35 · specs are authored in HTML</footer>

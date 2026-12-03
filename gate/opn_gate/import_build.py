@@ -11,7 +11,8 @@ anything but bytes outside the step-3 sandbox. ``run`` does, in order:
    that can write only the build directory (``Toolchain.build_tree``);
 3. **the judging directory** (F02-T10): each module's olean copied by name, regular files only,
    to ``<work>.judge/modules``, which no call that ran the development's code was ever handed.
-   Everything below reads that directory and writes nothing;
+   Everything below reads that directory and writes nothing to it (the replay writes its
+   checkers' answers to a directory of its own, F35-T17);
 4. **the kernel replay**: ``leanchecker`` once per module, one process each (F02-T7), as many
    at a time as the build's jobs;
 5. **the declaration index** (R5): ``opn-declarations``, which reads the oleans as data;
@@ -150,6 +151,7 @@ class ImportSeam(Protocol):
         *,
         fresh: bool,
         jobs: int = 1,
+        scratch: Path | None = None,
         timeout_s: float | None = None,
     ) -> TreeReplay: ...
 
@@ -373,7 +375,7 @@ def image_digest(image: str | None) -> str | None:
     return image.rsplit("@", 1)[1]
 
 
-def run(  # noqa: PLR0913 — one argument per fact the build needs
+def run(  # noqa: PLR0913, PLR0915 — one argument per fact, one statement per act
     graph_root: Path,
     target_id: str,
     name: str,
@@ -415,7 +417,7 @@ def run(  # noqa: PLR0913 — one argument per fact the build needs
     order = [m for level in levels for m in level]
 
     # The build's own copy of the tree: the only thing of the graph a build call is handed.
-    for sub in ("src", "build", "plan", "logs"):
+    for sub in ("src", "build", "plan", "logs", "replay"):
         if (workdir / sub).exists():
             shutil.rmtree(workdir / sub)
     shutil.copytree(src, workdir / "src", symlinks=False)
@@ -449,16 +451,26 @@ def run(  # noqa: PLR0913 — one argument per fact the build needs
         )
         judge = judging.fresh(workdir)
         hashes = _collect(judge, build_dir, order)
-        reader = _confined(seam, read_only=[judge.modules, judge.axioms, plan])
         fresh = mathlib_sha is None
         targets = replay_targets(order, module_imports(src, modules), fresh=fresh)
-        replayed = reader.replay_each(
+        # F35-T17: the replay keeps each checker's answer in a directory of its own, the one
+        # thing this call may write: empty now, never handed to the build, read by nothing but
+        # the plan that prints it. The index and the axioms below still write nothing.
+        answers = workdir / "replay"
+        if answers.exists():
+            shutil.rmtree(answers)
+        answers.mkdir(parents=True)
+        replayer = _confined(
+            seam, read_only=[judge.modules, judge.axioms, plan], read_write=[answers]
+        )
+        replayed = replayer.replay_each(
             tc,
             targets,
             [judge.modules],
             plan,
             fresh=fresh,
             jobs=max(1, int(caps.cpu)),
+            scratch=answers,
             timeout_s=budget.left(),
         )
         log.info(
@@ -469,6 +481,7 @@ def run(  # noqa: PLR0913 — one argument per fact the build needs
             replayed.peak_memory_bytes // (1024 * 1024) if replayed.peak_memory_bytes else "?",
         )
         _require_replayed(replayed, targets, memory_mib=caps.memory_mib)
+        reader = _confined(seam, read_only=[judge.modules, judge.axioms, plan])
         index = reader.declarations(tc, order, judge.modules, timeout_s=budget.left())
         rows = _declaration_rows(index, set(order))
         log.info("import-build: %d declarations indexed at %d s", len(rows), budget.elapsed())

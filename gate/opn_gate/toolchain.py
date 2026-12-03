@@ -570,7 +570,13 @@ def tree_build_plan(
 
 
 def tree_replay_plan(
-    checker: Sequence[str], modules: Sequence[str], *, fresh: bool, cgroup: bool, jobs: int = 1
+    checker: Sequence[str],
+    modules: Sequence[str],
+    *,
+    fresh: bool,
+    cgroup: bool,
+    jobs: int = 1,
+    scratch: Path | None = None,
 ) -> str:
     """The sh plan that runs ``leanchecker`` once per module, each in a process of its own
     (F02-T7), at most ``jobs`` at a time, stopping after the first batch in which one fails.
@@ -587,16 +593,21 @@ def tree_replay_plan(
     subtree with it; each task imports the libraries again, and only the first can map their
     oleans, the rest copy them. Erdős 964's main module, with 174 beneath it on Mathlib, was
     killed at 14 GiB that way. One task at a time holds one environment at a time; the
-    sub-modules are replayed twice (once as themselves), which costs time and no memory."""
+    sub-modules are replayed twice (once as themselves), which costs time and no memory.
+
+    The answers are kept under ``scratch`` where the caller names one (F35-T17): a sandboxed
+    call has no temp directory it may count on, so the caller mounts one writable. With none
+    named (a host), ``mktemp -d``."""
     q = shlex.quote
     width = max(1, jobs)
+    answers = f"T={q(str(scratch))}" if scratch is not None else 'T="$(mktemp -d)" || exit 1'
     lines = [
         "#!/bin/sh",
         "read -r NONCE",
         "LEAN_NUM_THREADS=1; export LEAN_NUM_THREADS",
         "fail=0",
         f"finish() {{ {_peak_line(TREE_REPLAY_TAG, cgroup)}; }}",
-        'T="$(mktemp -d)" || exit 1',
+        answers,
         'one() { i="$1"; shift; ( "$@" </dev/null >"$T/$i.out" 2>&1; echo $? >"$T/$i.code" ) & }',
         "answer() {",
         f'  echo "{TREE_REPLAY_TAG} $NONCE start $1"',
@@ -1384,17 +1395,23 @@ class LocalToolchain:
         *,
         fresh: bool,
         jobs: int = 1,
+        scratch: Path | None = None,
         timeout_s: float | None = None,
     ) -> TreeReplay:
         """``leanchecker`` once for each of ``modules``, each in a process of its own, at most
         ``jobs`` at a time, in one call (F02-T7: never one process asked to hold several
         modules' environments).
+        ``scratch`` is where each checker's answer is kept until its batch is printed: a
+        directory the caller mounts writable (the sandbox has no temp directory to count on).
         ``fresh`` replays each module's whole import closure from an empty environment, as
         :meth:`kernel_replay` does for a graph with no Mathlib; otherwise each module's own
         declarations are replayed against its imports' oleans. ``leanchecker`` reads oleans and
         runs nothing of them, and the caller mounts ``search_path`` and ``plan`` read-only."""
         plan = plan.resolve()
         plan.mkdir(parents=True, exist_ok=True)
+        if scratch is not None:
+            scratch = scratch.resolve()
+            scratch.mkdir(parents=True, exist_ok=True)
         path = plan / "replay.sh"
         script = tree_replay_plan(
             [str(self.elan), "run", tc.name],
@@ -1402,6 +1419,7 @@ class LocalToolchain:
             fresh=fresh,
             cgroup=self.cgroup_accounting,
             jobs=jobs,
+            scratch=scratch,
         )
         path.write_text(script, encoding="utf-8")
         nonce = new_nonce()
