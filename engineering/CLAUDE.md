@@ -2178,3 +2178,15 @@ The law of the project:
   again** (`origin/$b:targets/...`), so a count of 123 "new" pins was 121 old: brace it, and
   distrust a count that comes out all one way.
 
+
+- 2026-12-03 — F36 (the page for a proof beside its paper, decisions v3.55) built on F35: the lead wrote
+  `grouping/v2` and the gate's rules, one agent the TeX converter and the page, another the erdos-753 record.
+  Four things worth keeping. **A finding about someone's paper is a claim until it is traced to where the paper
+  uses it**: two of three "errors" reported from the formalization (a failing inequality, an omitted floor) are
+  harmless where the paper stands, and the video had already published one of them; the record of *every*
+  difference, with `material` and `cost`, is what forced the check. Trace before relaying to an author.
+  **A renamed field makes a dishonest red twice**: put the rename in with the old rules first, then the new
+  rules fail honestly. **A test fixture written while reading a paper echoes it**: scan the diff for six-word runs
+  of the source before any push, since the permission covers the record and not the test suite. **Check the
+  owner of a VM process before ending it**: a hung Docker left a `com.apple.Virtualization` process that was the
+  Claude app's, seen by `lsof`, not by its name.
