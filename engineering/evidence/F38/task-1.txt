@@ -1,0 +1,4 @@
+F38-T0/T1 — 2026-12-02T18:11:07Z
+$ uv run --frozen pytest gate/tests/test_schemas.py gate/tests/test_products.py gate/tests/test_finding_protocol_version.py
+.........                                                                [100%]
+153 passed in 12.73s

@@ -1,7 +1,7 @@
 {
   "errors_url": null,
   "guide_url": null,
-  "protocol_version": "3.53",
+  "protocol_version": "3.54",
   "rate_limit_policy": null,
   "rendered_from": "5555555555555555555555555555555555555555",
   "schema": "info/v2",
@@ -80,6 +80,12 @@
       1,
       2,
       3
+    ],
+    "explanation": [
+      1
+    ],
+    "explanation-signature": [
+      1
     ],
     "fidelity": [
       1,

@@ -35,6 +35,7 @@ MINIMAL: dict[str, dict[str, Any]] = {
     "submit_postmortem": {"node_id": NODE, "yaml": {}},
     "submit_informal_annex": {"node_id": NODE, "text": "t", "licence": "CC-BY-4.0"},
     "submit_approach_record": {"target_id": "propositional", "record": {}},
+    "submit_explanation": {"target_id": "propositional", "record": {}},  # F38-T3
     "submit_gloss": {
         "subject": {"kind": "statement", "node_id": NODE},
         "text": "t",

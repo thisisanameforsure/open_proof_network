@@ -285,6 +285,13 @@ TABLE: tuple[Row, ...] = (
         ("POST /groupings/signatures",),
         "groupings: submit_grouping, sign_grouping (v3.53)",
     ),
+    # F38-T3 (D-3, D-35 v3.54): D-35's row "explanations", its one tool; no tool signs.
+    Row(
+        "submit_explanation",
+        "write",
+        ("POST /explanations",),
+        "explanations: submit_explanation (v3.54)",
+    ),
 )
 
 BY_TOOL: dict[str, Row] = {row.tool: row for row in TABLE}

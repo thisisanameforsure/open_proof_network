@@ -82,6 +82,7 @@ WRITES = {
     "submit_candidate",  # F26-T10: D-9, D-35 v3.39, the reviews row's one tool
     "submit_grouping",  # F35-T8: D-35, D-37 v3.53, the groupings row
     "sign_grouping",  # F35-T8: idem
+    "submit_explanation",  # F38-T3: D-35 v3.54, the explanations row's one tool (none signs)
 }
 
 
@@ -203,6 +204,7 @@ def test_results_match_schemas(harness: Harness, tmp_path: Path) -> None:
         "list_open_pairs": {"target_id": TARGET},
         "list_sufficient_sets": {"target_id": TARGET},
         "submit_candidate": {"target_id": TARGET, "lean": "theorem x : True := trivial\n"},
+        "submit_explanation": {"target_id": TARGET, "record": "schema: explanation/v1\n"},
         "register_target": {
             "target_id": TARGET,
             "registry": "palomar",

@@ -3326,6 +3326,7 @@ field an argument becomes.
 | `propose_speculative_node`, `propose_variant` | `POST /proposals/speculative`, `/proposals/variant` | `stmt` → `statement` |
 | `propose_witness` | `POST /proposals/witness` | |
 | `submit_gloss`, `withdraw_gloss` | `POST /glosses`, `/glosses/withdrawals` | |
+| `submit_explanation(target_id, record)` | `POST /explanations` (needs your token; `author` must be your own pseudonym) | |
 | `withdraw_submission(submission_id)` | `DELETE /submissions/<id>` | |
 | `submit_grouping(target_id, title, groups, documents?, differences?, drafted_with?, supersedes?)` | `POST /groupings` | |
 | `sign_grouping(target_id, grouping)` | `POST /groupings/signatures` (a steward of the target or a curator, by GitHub login) | |

@@ -299,7 +299,14 @@ APPEND_CHECKS: dict[str, str] = {
     ),
     "approval": (
         "its path, its schema, its signature under the graph's approval key, and that the version "
-        "and sections it approves exist (F23-R10, R11)"
+        "and sections it approves exist (F23-R10, R11); an explanation's, that it names the head "
+        "version and repeats its video and manifest hashes (F38-R4)"
+    ),
+    # F38-R1 to R3 (D-3 v3.54): the script of an explanation video, under the target.
+    "explanation": (
+        "its path and content hash, its schema, that the target's root is proved, that every "
+        "statement a part names is the target's at its statement hash, and that it supersedes "
+        "the head of the target's chain (F38-R1 to R3)"
     ),
     # D-25 v3.35 (F05-T29, F23-T12): a proposal is unsigned; a confirmation is signed.
     "literature record": (

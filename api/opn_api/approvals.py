@@ -12,6 +12,12 @@ The version and its sections are checked against the graph at the current commit
 scratch tree by the gloss routes' own reader (``glosses.materialise``), so a version that is not
 there, or a section it does not have, is refused before anything opens. Whether the signature
 counts — the key against ``keys/approval.pub``, the signer's role — is the gate's at the merge.
+
+F38-R5 (D-3 v3.54): ``kind: explanation`` signs the head version of a target's explanation video
+(``node`` null, no ``sections``): ``explanation-signature/v1`` repeating the version's video and
+manifest hashes, at the gate's own ``explanation/signed/<hash>-<n>.yaml``
+(``opn_api.explanations.signature_for``). A superseded version is refused 409
+``version-superseded``.
 """
 
 from __future__ import annotations
@@ -26,10 +32,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from opn_api import appends, ratelimit, session, stewards, submissions
+from opn_api import explanations as explanationroutes
 from opn_api import glosses as glossroutes
 from opn_api import identity as identitymod
 from opn_api.app import ApiError
-from opn_gate import explainers, glosses
+from opn_gate import explainers, explanations, glosses
 from opn_gate import sections as sectionsmod
 
 if TYPE_CHECKING:
@@ -38,7 +45,12 @@ if TYPE_CHECKING:
 
 GLOSS = "gloss"
 EXPLAINER = "explainer"
-SCHEMAS: dict[str, str] = {GLOSS: "gloss-signature/v3", EXPLAINER: "explainer-signature/v3"}
+EXPLANATION = "explanation"  # F38-R5: a target's explanation video, its head version
+SCHEMAS: dict[str, str] = {
+    GLOSS: "gloss-signature/v3",
+    EXPLAINER: "explainer-signature/v3",
+    EXPLANATION: explanations.SIGNATURE_SCHEMA,
+}
 FIELDS: tuple[str, ...] = ("target", "node", "kind", "version", "sections")
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 IDENTIFIER_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -55,13 +67,17 @@ def checked(fields: dict[str, Any]) -> tuple[str, str | None, str, str, list[str
         raise bad("node is a node id, or null for a definition module's gloss", field="node")
     kind = fields.get("kind")
     if kind not in SCHEMAS:
-        raise bad(f"kind is {GLOSS!r} or {EXPLAINER!r}", field="kind")
+        raise bad(f"kind is {GLOSS!r}, {EXPLAINER!r} or {EXPLANATION!r}", field="kind")
+    if kind == EXPLANATION and node is not None:
+        raise bad("an explanation is of the whole target: node is null", field="node")
     if kind == EXPLAINER and node is None:
         raise bad("an explainer is of a node's proof: node is required", field="node")
     version = fields.get("version")
     if not isinstance(version, str) or not HASH_RE.match(version):
         raise bad("version is the version's SHA-256, its file name", field="version")
     raw = fields.get("sections")
+    if kind == EXPLANATION and raw is not None:
+        raise bad("an explanation is signed whole: sections is null", field="sections")
     if raw is None:
         return target, node, str(kind), version, None
     if (
@@ -152,19 +168,24 @@ async def post_approvals(ctx: Context, request: Request) -> Response:
         _, found = appends.node_target(ctx, {"node_id": node_id})
         if found != target_id:
             raise stewards.bad(f"{node_id} is a node of {found}, not {target_id}", field="node")
-    path = signature_path(ctx, target_id, node_id, kind=kind, version=version, sections=sections)
-    doc: dict[str, Any] = {
-        "schema": SCHEMAS[kind],
-        "target": target_id,
-        "node": node_id,
-        kind: version,
-        "affirmation": glosses.AFFIRMATION if kind == GLOSS else explainers.AFFIRMATION,
-        "signer": login,
-        "date": ctx.clock.now().strftime("%Y-%m-%d"),
-        "via": stewards.VIA,
-    }
-    if sections is not None:
-        doc["sections"] = sections
+    if kind == EXPLANATION:
+        path, doc = explanationroutes.signature_for(ctx, target_id, version, login)
+    else:
+        path = signature_path(
+            ctx, target_id, node_id, kind=kind, version=version, sections=sections
+        )
+        doc = {
+            "schema": SCHEMAS[kind],
+            "target": target_id,
+            "node": node_id,
+            kind: version,
+            "affirmation": glosses.AFFIRMATION if kind == GLOSS else explainers.AFFIRMATION,
+            "signer": login,
+            "date": ctx.clock.now().strftime("%Y-%m-%d"),
+            "via": stewards.VIA,
+        }
+        if sections is not None:
+            doc["sections"] = sections
     doc = stewards.sign_record(doc, private, public)
     appends.validated(doc, SCHEMAS[kind])
     body = appends.append_pr(

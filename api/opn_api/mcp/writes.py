@@ -367,6 +367,13 @@ GROUPING_FIELDS: tuple[str, ...] = (
 )
 
 
+async def submit_explanation(call: Call, args: dict[str, Any]) -> dict[str, Any]:
+    """F38-R5 (D-35 v3.54): ``POST /explanations``, body for body. There is no signing tool: a
+    signature says a person watched the video, so it is ``POST /approvals`` on a web session."""
+    body = present("submit_explanation", args, "target_id", "record")
+    return await forward(call, "POST", "/explanations", body)
+
+
 #: What ``POST /registrations`` reads (``opn_api.registrations.FIELDS``), sent under their names.
 REGISTRATION_FIELDS: tuple[str, ...] = (
     "target_id",
@@ -1450,5 +1457,28 @@ TOOLS: tuple[Tool, ...] = (
         sign_grouping,
         write=True,
         keywords=("approve", "confirm", "verify", "steward", "curator"),
+    ),
+    # F38-T3 (D-3, D-35 v3.54): the script of an explanation video, filed; no tool signs one.
+    Tool(
+        "submit_explanation",
+        "File the script of an explanation video of a settled target (D-3 v3.54) as your "
+        "identity: an explanation/v1 record, landing as targets/<id>/explanation/<sha256>.yaml, "
+        "named for the bytes you send. `author` must be your pseudonym (403 author-not-bearer). "
+        "Refused, nothing opened: 400 record-invalid, 409 explanation-root-unproved, 400 "
+        "explanation-statement-unknown, 409 explanation-hash-differs (against graph.json), 409 "
+        "record-not-head (supersedes is not the chain's head; null starts one). No tool signs.",
+        params(
+            {
+                "target_id": ID_PARAM,
+                "record": {
+                    **RECORD_PARAM,
+                    "description": "The explanation/v1 record: its YAML text, written byte for "
+                    "byte, or an object.",
+                },
+            },
+            ("target_id", "record"),
+        ),
+        submit_explanation,
+        write=True,
     ),
 )

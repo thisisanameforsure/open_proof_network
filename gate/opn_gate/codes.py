@@ -1841,6 +1841,65 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "the steward's or curator's own key (via: ssh) or made through the site (via: "
         "approval-key).",
     ),
+    # F38 (D-3 v3.54): explanations of a settled proof and their signatures.
+    "explanation-absent": (
+        "gate",
+        None,
+        "The explanation signature names a version that is not under the target's explanation/.",
+        "Sign a version that has merged, or file the version in the same pull request.",
+    ),
+    "explanation-media-differs": (
+        "gate",
+        None,
+        "The explanation signature repeats a video or manifest hash other than the version's.",
+        "Sign the version whose video you watched; a new render is a new version (F38-Q1).",
+    ),
+    "explanation-target": (
+        "gate",
+        None,
+        "The explanation or its signature names a different target from the one it sits under.",
+        "File it under targets/<id>/explanation/ of the target its `target` field names.",
+    ),
+    "explanation-root-open": (
+        "gate",
+        None,
+        "The target's root is not proved in the tree the explanation would merge into.",
+        "An explanation is of a settled proof; file it once the root is proved (D-3 v3.54).",
+    ),
+    "explanation-statement-unknown": (
+        "both",
+        None,
+        "A part of the explanation names a statement the target does not hold.",
+        "Name the target's own node ids, as graph.json lists them.",
+    ),
+    "explanation-statement-hash": (
+        "gate",
+        None,
+        "A part names a statement with a hash other than its statement_hash: the script was "
+        "drafted against another statement.",
+        "Redraft from the current record (graph.json's statement_hash) and file a new version.",
+    ),
+    "explanation-structure": (
+        "both",
+        None,
+        "The explanation's part or row ids repeat, a row's id does not begin with its part's, a "
+        "part names no statement, or a steward's words name one.",
+        "Number parts p1, p2, ... and their rows p1r1, p1r2, ...; a part names the statements "
+        "it explains, a steward-words part names none (F38-R3).",
+    ),
+    "explanation-fork": (
+        "gate",
+        None,
+        "The explanation's supersedes is not the head of the target's chain (null only when "
+        "the target has no explanation yet).",
+        "Set supersedes to the hash of the current head version; a target has one chain.",
+    ),
+    "explanation-not-head": (
+        "gate",
+        None,
+        "The signature is on a version that a later version supersedes.",
+        "Watch and sign the head version, the one the page plays (F38-R4).",
+    ),
     "shelving-node": (
         "gate",
         None,
@@ -2556,11 +2615,12 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Fix the field the message names; get_schema gives the record's shape.",
     ),
     "record-not-head": (
-        "gate",
+        "both",
         None,
         "A gloss or explainer supersedes a version that is not the current head of a chain of "
         "its own subject: one already superseded, withdrawn, of another file or proof, or not "
-        "on the record (F20-R6, F21-R13, D-3 v3.31).",
+        "on the record (F20-R6, F21-R13, D-3 v3.31); or an explanation's supersedes is not the "
+        "head of its target's chain, null exactly when the chain is empty (F38-R3, D-3 v3.54).",
         "Supersede the head the message names (opn-gate gloss revise writes it), or set "
         "supersedes to null to start a chain of your own.",
     ),
@@ -4199,6 +4259,43 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "target's defs/ alone; only a proof may name an import.",
         "State the theorem over Mathlib and the target's own definitions, and remove the "
         "import; the proof is where the development's theorem is named.",
+    ),
+    # --- F38-T3: POST /explanations and explanation approvals (R5; D-3, D-35 v3.54) -----------
+    "author-not-bearer": (
+        "api",
+        None,
+        "An explanation record's author is not the pseudonym of the token that sent it; the "
+        "service files a record for the identity that sends it and no other (F38-R5).",
+        "Set author to your own pseudonym (the message names it), or send the record with the "
+        "author's own token.",
+    ),
+    "explanation-target-differs": (
+        "api",
+        None,
+        "An explanation record names a target other than the one it is filed under (F38-R2).",
+        "Send target_id equal to the record's target, or correct the record's target.",
+    ),
+    "explanation-root-unproved": (
+        "api",
+        None,
+        "The target's root is not proved in the published graph.json; an explanation is of a "
+        "settled proof (F38-R2, D-3 v3.54).",
+        "File the explanation once the root is proved; graph.json's root and its status say when.",
+    ),
+    "explanation-hash-differs": (
+        "api",
+        None,
+        "A part of an explanation names a statement at a hash other than the statement_hash the "
+        "target's graph.json publishes: it was drafted against another statement (F38-R2).",
+        "Redraft the part from the graph as it stands, with the hash in details.published, and "
+        "re-render if what the part says changed.",
+    ),
+    "version-superseded": (
+        "api",
+        None,
+        "An approval names an explanation version that a later version supersedes; a signature "
+        "names the head of the chain (F38-R4).",
+        "Watch the head version the message names (details.head) and sign that one.",
     ),
 }
 
