@@ -1396,20 +1396,33 @@ FIGURE_CAPTION = (
     "nothing open, which is drawn whole. Select a statement to read it in the panel."
 )
 PLAIN_CAPTION = "Select a statement to see its record."
+#: F36-T11: a problem with one route: there is nothing to choose, so nothing says to.
+ONE_ROUTE_CUE = (
+    "The problem is taken apart into the Lean statements below, which together would settle it. "
+    "Select any statement to read it in the panel."
+)
+ONE_ROUTE_CAPTION = FIGURE_CAPTION.replace("The selected route as a tree", "The route as a tree")
 
 
-def picker_hint(*, refutes: bool) -> str:
+def picker_hint(*, refutes: bool, proofs: bool = False) -> str:
     """F34-T53: the one line under the picker's tree. The colours are named only when a route
-    of the other colour is there to tell apart."""
+    of the other colour is there to tell apart, and (F36-T11) the ends marked P when there is
+    a finished proof."""
     sides = (
         ' <strong>Black</strong>: proves the problem. <strong class="hint-rust">Rust</strong>: '
         "would disprove it, through a counterexample statement."
         if refutes
         else ""
     )
+    ends_p = (
+        " An end marked <strong>P</strong> is a finished proof: it draws the statements that "
+        "proof&rsquo;s Lean term rests on."
+        if proofs
+        else ""
+    )
     return (
         '<p class="picker-hint"><span class="hint-ends">Each numbered end is a route; click one '
-        f"to draw it below.</span>{sides}</p>"
+        f"to draw it below.</span>{ends_p}{sides}</p>"
     )
 
 
@@ -1985,10 +1998,12 @@ class Renderer:
         # proof" or "not needed"; an unmeasured closure is said in the proof's note.
         return (*line_keys, *pointed)
 
-    def proof_notes(self, tv: TargetView) -> str:
+    def proof_notes(self, tv: TargetView, picture: one_view.Drawing | None = None) -> str:
         """F18-T2 (R3), restated by F30 (Q4): one note per way the problem is proved, each
         keyed by its proof view and shown when that leaf of the selector is selected; nothing
-        for a problem nobody has proved."""
+        for a problem nobody has proved. F36-T11: ``picture`` is given where the picker is not
+        shown: the notes stand in the figure, and a proof that draws other statements than the
+        page opened on has a link that draws it."""
         proofs = target_proofs(tv)
         if not proofs:
             return ""
@@ -2010,9 +2025,17 @@ class Renderer:
                 f' <a href="{esc(self.reading_path(tv.target_id, p))}">Read proof {k + 1}, '
                 "dependencies first, every step beside its Lean →</a>"
             )
-            notes.append(
-                f'<p class="proof-note" data-view="proof/{k}" hidden>{esc(words)}{read}</p>'
+            if picture is None:
+                notes.append(
+                    f'<p class="proof-note" data-view="proof/{k}" hidden>{esc(words)}{read}</p>'
+                )
+                continue
+            draw = (
+                ""
+                if f"proof/{k}" in picture.proofs_at_home
+                else f' · <a class="route-ref" href="#view=proof/{k}">Draw it in Figure 1</a>'
             )
+            notes.append(f'<p class="figure-proof">{esc(words)}{read}{draw}</p>')
         return "".join(notes)
 
     @staticmethod
@@ -3458,8 +3481,12 @@ class Renderer:
             if opening
             else ""
         )
+        # F36-T11 (item 19): with one route at most there is nothing to pick. The picker stays in
+        # the page, hidden: graph.js reads each end's name, counts and view from it.
+        choice = picture.route_ends > (1 if opening else 0)
         figure_cap = (
-            '<p class="figure-cap"><span class="figure-n">Figure 1 · the selected route</span> '
+            '<p class="figure-cap"><span class="figure-n">Figure 1 · '
+            f"the {'selected ' if choice else ''}route</span> "
             f"<strong>{esc(opening[0])} · {esc(opening[1])}</strong></p>"
             if opening
             else ""
@@ -3480,9 +3507,11 @@ class Renderer:
             +
             # F34-T38 (REMINDERS item 21): the phone's one line of help under the selector
             '<p class="sel-tap">Tap a numbered end to draw that route below.</p>'
-            f"{self.proof_notes(tv)}"
+            f"{self.proof_notes(tv) if choice else ''}"
             '<p class="sel-tip" hidden></p></div>'
-            + picker_hint(refutes="side-refutes" in picture.table)
+            + picker_hint(
+                refutes="side-refutes" in picture.table, proofs="kind-proof" in picture.selector
+            )
             if picture.selector
             else ""
         )
@@ -3500,7 +3529,8 @@ class Renderer:
         # the harder routes' quiet control (F34-T48) and "Drawn below" close it.
         if picture.selector:
             selector_block = (
-                '<div class="picker-card card"><div class="picker-head">'
+                f'<div class="picker-card card"{"" if choice else " hidden"}>'
+                '<div class="picker-head">'
                 '<h3 class="picker-title">Routes</h3>'
                 f"{ROUTE_TABS if picture.table else ''}</div>"
                 f'<div id="sets-tree">{selector_block}</div>'
@@ -3565,14 +3595,17 @@ class Renderer:
             calibration=self.calibration_label(tv),
             registrations=self.registration_lines(tv),
             steward_card=self.steward_card(tv),
-            cue=ROUTES_CUE
-            if picture.selector
+            cue=(ROUTES_CUE if choice else ONE_ROUTE_CUE)
+            if picture.route_ends
             else esc(f"{n} statement{'' if n == 1 else 's'}") + ". " + PLAIN_CUE,
-            dag_caption=FIGURE_CAPTION if picture.selector else PLAIN_CAPTION,
+            dag_caption=(FIGURE_CAPTION if choice else ONE_ROUTE_CAPTION)
+            if picture.route_ends
+            else PLAIN_CAPTION,
             legend=self.graph_legend(tv, picture, toggle=False),
             # F34-T21: beside the folded key, never inside it; F27-R14 the harder toggle beside
             view_toggle=picture.toggle,
-            figure_cap=figure_cap,  # F34-T33
+            # F34-T33; F36-T11: and, with no picker, the finished proofs in words
+            figure_cap=figure_cap + ("" if choice else self.proof_notes(tv, picture)),
             # F34-T55 (the owner, 2026-11-28): one row under the heading — the fold control
             # (T47) and "Retire this route…" (T41) — and nothing else above the drawing
             figure_acts=f'<div class="figure-acts">{figure_folds}{picture.retire}</div>'

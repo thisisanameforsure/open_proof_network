@@ -42,3 +42,32 @@ Live (link / section 2 rows / drawn by the picker / in both / in neither / state
   after   erdos-753 11/11/10/0/0/21 · erdos-1094 10/10/98/0/0/108 · euclid-primes 5/5/8/0/0/13 ·
           erdos-257 39/39/36/0/0/75 · erdos-849 36/36/68/0/0/104 · erdos-1050 11/11/3/0/0/14 ·
           erdos-68 and erdos-964: no link, no rows, every statement on a route
+
+Item 19 (T11): Figure 1 of a problem with one route
+---------------------------------------------------
+Causes. Grey box: F30's `fill-opacity: .22` on a proved pill outlived F34-T32's ink fill, so the
+selected proved root was grey with white text. "Row of dots": the bottom of the label "Statements no
+line joins to the rest", drawn at y=0 in every view with no such group, because the layouts write
+`group_y: 0` for "none" and graph.js read 0 as a place. "P": a finished proof; its view draws the
+statements that proof's Lean term rests on.
+Fix: site.css (fill-opacity 1); graph.js placeGroup; with one route at most the picker, its Tree/List
+switch and its hint are not shown (the markup stays, hidden: graph.js reads names, counts and views
+from it) and each finished proof is said in the figure, with a "Draw it in Figure 1" link when it
+draws other statements than the opening view. Where the picker stays its hint explains P.
+Tests: site/tests/test_f36_section_c_figure.py (7, three in a browser)
+RED:   assert '0.22' == '1' ({'fill': 'rgb(27, 27, 26)', 'opacity': '0.22', ...})
+       assert ['block', 'inline'] == ['none', 'none']   (the group's label and line, no group)
+       assert 'Each numbered end' not in '§1 Proof Th...'; the P sentence missing from the figure and
+       from the picker's hint
+       The click-to-draw browser test first failed on a mistake in the test (a context manager used
+       as an iterator), so it was never seen red on the defect itself.
+GREEN: 7 passed.
+Restated: test_one_view (the link says 3, section 2's rows; T10's, only a browser run reaches it),
+test_one_view_markup and test_proof_selector (2) (proof notes stand in the figure when no route is
+numbered), test_shelving_controls (one route: the figure's "Retire this route...", the List's own
+control stays driven by test_shelving_progress).
+Red before and after, not this work: test_finding_lemma_edge::test_measured_in_a_browser shoots
+`.dag-legend`, which stands in a closed fold; it fails at 234c0185 in a detached worktree too.
+Live: erdos-753 (1440, 390), erdos-1050 (1440) and erdos-1094 (1440) looked at: black box, white
+text, no stray marks; the picker hidden on 753 and 1050 (one route), kept on 1094 (4 routes and 42
+harder); scrollWidth equals the viewport on all three at both widths.

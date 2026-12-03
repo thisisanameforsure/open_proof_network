@@ -637,6 +637,12 @@ class Drawing:
     on_route: frozenset[str] = frozenset()
     #: F34-T41 (REMINDERS item 8): per numbered end, its set's retire controls for the header
     retire: str = ""
+    #: F36-T11: how many routes the picker numbers (a strictly harder one counts); with one at most
+    #: there is nothing to pick.
+    route_ends: int = 0
+    #: F36-T11: the finished proofs (their view's key) that draw the same statements as the opening
+    #: view, so a link to draw one would change nothing.
+    proofs_at_home: frozenset[str] = frozenset()
     #: F34-T17 (R17): the routes drawing as an outline for a phone — each statement on a route
     #: once, top to bottom from the problem, with its depth (a route's junction adds none).
     outline: tuple[tuple[str, int], ...] = ()
@@ -1776,6 +1782,8 @@ def drawing(  # noqa: PLR0912, PLR0913, PLR0915 — the page's inputs, one drawi
     if home:
         svg = svg.replace('<svg class="dag" ', f'<svg class="dag" data-home="{escape(home)}" ', 1)
     finished = tuple(k for k in finished if k in vs)
+    at_home = FOLLOW + home if home in finished else home or ROUTES
+    opened = {n for n in vs[at_home].nodes if n not in d.junctions}
     if finished:  # F34-T58: graph.js draws each of these as its follow/ twin
         svg = svg.replace(
             '<svg class="dag" ', f'<svg class="dag" data-whole="{escape(" ".join(finished))}" ', 1
@@ -1956,6 +1964,10 @@ def drawing(  # noqa: PLR0912, PLR0913, PLR0915 — the page's inputs, one drawi
         band=band_svg,
         shelved=shelved_off,
         routes=route_rows,
+        route_ends=len(facts),
+        proofs_at_home=frozenset(
+            k for k, v in vs.items() if v.kind == "proof" and set(v.nodes) == opened
+        ),
         harder=_harder_count(vs, rows, dom),
         home=home,
         on_route=on_route,

@@ -773,7 +773,7 @@ def test_every_statement_is_drawn_at_its_bookmark_and_nothing_on_the_page_swaps_
         pg.locator(f'svg.selector g.kind-leaf[data-view="{other}"]').click()
         pg.mouse.move(5, 5)
         link = pg.locator(".off-route-line a")
-        assert link.is_visible() and "1 more statement is not on a route" in link.inner_text()
+        assert link.is_visible() and "3 more statements are not on a route" in link.inner_text()
         link.click()
         pg.wait_for_timeout(400)
         after = pg.evaluate(SNAPSHOT)
