@@ -1907,6 +1907,40 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "The signature is on a version that a later version supersedes.",
         "Watch and sign the head version, the one the page plays (F38-R4).",
     ),
+    "answer-structure": (
+        "gate",
+        None,
+        "The answer's row ids repeat, or the row it is pinned to is not a row of the part it "
+        "names.",
+        "Number the rows r1, r2, ...; pin the answer to a part and a row of that part, such as "
+        "p4 and p4r3 (F39-R2).",
+    ),
+    "answer-explanation-absent": (
+        "gate",
+        None,
+        "The answer is pinned to a version of the explanation that is not under the target's "
+        "explanation/.",
+        "Set at.explanation to the hash of a merged version, usually the current one (F39-R2).",
+    ),
+    "answer-row-unknown": (
+        "gate",
+        None,
+        "The answer is pinned to a row the named version of the explanation does not have in "
+        "the named part.",
+        "Pin it to a part id and row id as that version's record spells them (F39-R2).",
+    ),
+    "answer-supersedes-unknown": (
+        "gate",
+        None,
+        "The answer supersedes an answer that is not under the target's explanation/answers/.",
+        "Set supersedes to the hash of a merged answer, or to null for a new answer (F39-R2).",
+    ),
+    "answer-fork": (
+        "gate",
+        None,
+        "The answer supersedes an answer that another answer already supersedes.",
+        "Supersede the newer answer, the one nothing has replaced (F39-R2).",
+    ),
     "shelving-node": (
         "gate",
         None,
