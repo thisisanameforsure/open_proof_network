@@ -459,6 +459,25 @@ def test_at_the_month_s_ceiling_no_job_starts_until_the_next_month(
         assert post(h, DRAFTS, alice, body).status_code == 202
 
 
+def test_a_started_job_counts_against_the_month_before_anyone_reads_it(
+    store: Store, tree: Path, head: str
+) -> None:
+    """R1: a job's dollars are recorded only when a steward's page collects its result, so on a
+    problem nobody is looking after the ceiling would never be reached. Each start therefore
+    counts as one dollar from the moment it starts, replaced by what the job reports when it is
+    collected. With a ceiling of two dollars and nothing collected, the third ask starts nothing."""
+    for h in over(store, tree, {"OPN_API_STUDIO_MONTH_CEILING_USD": "2"}):
+        carol = sign_in(h, "code_carol")
+        first = ask(h, carol, text="Why can the two colours be swapped here?")
+        second = ask(h, carol, text="Does the order of the swap matter?")
+        assert (first.json()["drafting"], second.json()["drafting"]) == (True, True)
+        third = ask(h, carol, text="What if the path closes into a cycle?")
+        assert (third.status_code, third.json()["drafting"]) == (201, False), third.text
+        assert len(h.githost.dispatches) == 2
+        alice = sign_in(h, "code_alice")
+        assert board(h, alice).json()["spend"] == {"month": 2.0, "ceiling": 2.0}
+
+
 # --- AC2: collecting the result -----------------------------------------------------------------
 
 
@@ -673,7 +692,8 @@ def test_the_board_lists_the_questions_with_their_drafts_and_the_merged_answers(
         assert r.json() == {
             "target_id": TARGET,
             "explanation": head,
-            "spend": {"month": 0.0, "ceiling": 100.0},
+            # two jobs started and none collected: a dollar each until they report (R1)
+            "spend": {"month": 2.0, "ceiling": 100.0},
             "drafts_today": 2,
             "drafts_per_day": 10,
             "questions": [

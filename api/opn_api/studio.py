@@ -86,6 +86,11 @@ REASON_MAX = 1000
 WARNINGS_MAX = 50
 #: §5: the dollars one job may spend.
 BUDGET = {"model": 4.0, "voice": 0.5}
+#: What a started job counts as against the month's ceiling until its result is collected and
+#: says what it spent (R1). A job's dollars are known only when a steward's page reads the draft,
+#: so without this a problem nobody looks after would never reach the ceiling. Measured drafts
+#: cost $0.25 to $0.70; one dollar leans high, and a failed run that reports nothing keeps it.
+START_ESTIMATE_USD = 1.0
 DAY = timedelta(hours=24)
 
 DRAFTER = "drafter"
@@ -204,7 +209,8 @@ def starts_in_last_day(ctx: Context, target_id: str) -> int:
 
 
 def month_spend(ctx: Context) -> float:
-    """The dollars the jobs started this calendar month reported spending, as collected."""
+    """The dollars of the jobs started this calendar month: what each reported when it was
+    collected, and ``START_ESTIMATE_USD`` for one not collected yet."""
     spent = ctx.store.entries(month_key(ctx.clock.now())).values()
     return float(round(sum(float(v) for v in spent if isinstance(v, (int, float))), 6))
 
@@ -370,6 +376,8 @@ def start_job(
         request=request,
     )
     branch = branch_of(job_id)
+    # counted before it runs; ``collect`` replaces this with what the job reports, by job id
+    ctx.store.set_entry(month_key(now), job_id, START_ESTIMATE_USD, None)
     try:
         ctx.githost.push_branch(
             settings.studio_repo,
@@ -386,6 +394,7 @@ def start_job(
         # the studio repository clears old job branches, and one more call could fail too (C7).
         log.warning("draft job %s could not be started: %s", job_id, exc)
         ctx.store.drop_entry(day_key(question.target_id, now), job_id)
+        ctx.store.drop_entry(month_key(now), job_id)
         if isinstance(exc, RateLimitError):
             raise host_budget_refusal(ctx, exc) from exc
         raise not_started(

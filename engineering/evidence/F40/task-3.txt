@@ -110,3 +110,25 @@ AC6  no module of api/ imports a model client; the Studio's modules import no HT
 No live host, no real DynamoDB table, no real drafting job: the host is the suite's fake, the
 table is the strict fake of test_store_seam.py, and a job's result is what the tests write.
 POST /studio/drafts/publish answers 409 until a draft is publishable and 501 after: T4.
+
+--- at the merge (lead, 2026-12-04): a started job counts against the month (F40-Q14) ---
+Reading the merged code: the month's ceiling counted only what collected jobs reported, and a
+result is collected only when a steward's page reads the draft. On a problem with no steward
+(erdos-753 today) nothing would ever be collected, so the ceiling could not be reached.
+
+Red (the behaviour, not a missing name):
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_drafts.py -k counts_against_the_month
+E   AssertionError: {... "text":"What if the path closes into a cycle?" ...,"drafting":true}
+E   assert (201, True) == (201, False)
+2 failed (memory, dynamodb)
+
+Fix: studio.START_ESTIMATE_USD = 1.0 is entered in the month's ledger under the job's id when it
+starts, dropped if the start fails, and replaced by the job's reported dollars at collection.
+One existing test restated: the board with two started jobs reads spend.month 2.0, not 0.0.
+
+Green:
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_drafts.py \
+    api/tests/test_studio_versions.py api/tests/test_studio_publish.py \
+    api/tests/test_studio_session.py api/tests/test_store_seam.py
+277 passed, 2 warnings in 16.45s
+$ make lint -> exit 0 ; make types -> Success: no issues found in 209 source files

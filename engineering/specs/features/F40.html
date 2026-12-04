@@ -319,10 +319,42 @@ someone else filed has no route yet.</td></tr>
 <tr><td>F40-Q13</td><td><strong>The job's role lives in the site stack</strong>, beside the bucket it writes and
 the cache-upload role it copies, not in the service's stack as T8's row first said: no bucket name to keep in step
 between two stacks.</td></tr>
+<tr><td>F40-Q14</td><td><strong>A started job counts as one dollar against the month until it is collected.</strong>
+A job's dollars are known only when a steward's page reads the draft (Q2), so on a problem nobody looks after the
+ceiling of R1 would never have been reached. The estimate leans high (measured drafts cost $0.25 to $0.70) and is
+replaced by the job's own report; a run that reports nothing keeps it. Found by the lead reading the merged
+code; red first.</td></tr>
+<tr><td>F40-Q15</td><td><strong>A published draft is one submission of two files</strong>, of the kind
+<code>explanation-answer</code>: the answer and, beside it, its signature. A signature filed alone on someone
+else's answer would need its own kind and its own route; neither exists.</td></tr>
+<tr><td>F40-Q16</td><td><strong>The public list gives a question's answer only once that answer is merged</strong>;
+the Studio shows the stored hash at once. A page has no clip to show before the merge, and F39's meaning of
+<code>answer</code> (a merged answer the page can jump to) is kept.</td></tr>
+<tr><td>F40-Q17</td><td><strong>A change that failed or was declined leaves the draft ready</strong> at the version
+it had, with a reason that begins &ldquo;The change was not made.&rdquo; Only a first draft becomes failed or
+declined.</td></tr>
+<tr><td>F40-Q18</td><td><strong>Refusals beyond §5.</strong> <code>draft-busy</code> also answers a words change or
+a restore while a job is pending; a hand start with no studio repository is 502 <code>dispatch-failed</code>;
+drafting switched off is 429 <code>drafts-capped</code> with <code>details.cap</code> <code>off</code> (and
+<code>day</code> or <code>month</code> for the two limits); the host's budget held is 503
+<code>host-budget-exhausted</code>; an <code>also</code> list that is malformed or names an answered question is
+400 <code>draft-invalid</code>, and one naming an unknown or hidden question is 404
+<code>question-unknown</code>.</td></tr>
+<tr><td>F40-Q19</td><td><strong>A version is rendered when its rows are the rows its clip was built from</strong>
+and its scene's hash is the render's. Changing only the question or the written answer keeps a version rendered;
+restoring a rendered version restores its clip.</td></tr>
+<tr><td>F40-Q20</td><td><strong>A draft's state on the board lags its job</strong>, because a result is collected
+only when a page reads that draft (Q2). The Studio reads each pending draft when the board loads; the count of
+drafts to read on <code>/me/</code> is right once someone has opened the Studio.</td></tr>
+<tr><td>F40-Q21</td><td><strong>The session's two lists read the questions of every target that has any</strong>
+(one store read each, R21), counting over a target's 200 newest. One target has questions today; a per-person
+index is the fix if that grows.</td></tr>
+<tr><td>F40-Q22</td><td><strong>When a question was answered is recorded from now on.</strong> R21's thirty days
+needs a time; a question marked answered before this feature is dated by when it was asked.</td></tr>
 </table>
 
 <h2>11. Status</h2>
-<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T8 in part (the job's role in the site stack, the service's four settings as stack parameters, the three C8 entries, 6 tests red then green, both templates validated by CloudFormation; <code>engineering/evidence/F40/task-8.txt</code>; the smoke's Studio check waits for T3, the change sets for T9) · T2 ✓ (gate: the role, the check with eleven refusals, three new codes, the reader <code>answers.signatures</code>; an answer and its signature pass in one pull request, in both file orders; 21 tests, red 15 on a seam, 15 of 15 mutants killed; <code>task-2.txt</code>) · T3–T7 building, T9 todo</p>
+<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T8 in part (the job's role in the site stack, the service's four settings as stack parameters, the three C8 entries, 6 tests red then green, both templates validated by CloudFormation; <code>engineering/evidence/F40/task-8.txt</code>; the smoke's Studio check waits for T3, the change sets for T9) · T2 ✓ (gate: the role, the check with eleven refusals, three new codes, the reader <code>answers.signatures</code>; an answer and its signature pass in one pull request, in both file orders; 21 tests, red 15 on a seam, 15 of 15 mutants killed; <code>task-2.txt</code>) · T3 ✓ (service: drafts and versions in both stores, the job started as a pushed branch and a dispatch and collected on a steward's read, the automatic start with the day's cap and the month's ceiling, eight routes; 135 tests, red 131; <code>task-3.txt</code>) · T4 ✓ (publish as one pull request of the answer and its signature, checked by the gate's own classify and check in both file orders; the two session lists with no host read added; 44 tests, red 42, 8 mutants caught; <code>task-4.txt</code>) · T5–T7 building, T9 todo</p>
 
 <h2>Tasks</h2>
 <table>
