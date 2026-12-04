@@ -19,15 +19,18 @@ the same two rules hold it.
   target's explanation chain and its ``answers/`` as the host holds them, so the service and the
   gate cannot disagree about a record. The gate checks it all again at the merge.
 
-An answer carries no signature in this version (F39-Q7), so there is nothing here to sign. What
-a viewer asks on the page is not here either: that is the service's soft state
-(``opn_api.questions``), and no record carries a viewer's own text.
+An answer sent here carries no signature (F39-Q7), so there is nothing here to sign. A steward
+publishing a draft from the Studio (F40-R18, ``studio_drafts.post_publish``) files an answer
+through the same checks (``checked``) and the same pull request (``filed``), with their
+signature beside it in the same commit. What a viewer asks on the page is not here either: that
+is the service's soft state (``opn_api.questions``), and no record carries a viewer's own text.
 """
 
 from __future__ import annotations
 
 import hashlib
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -121,12 +124,10 @@ def check_chain(doc: dict[str, Any], target_dir: Path) -> None:
         raise ApiError(409, "answer-fork", problem.message, details=details)
 
 
-async def post_answers(ctx: Context, request: Request) -> Response:
-    """R4: one answer, appended by pull request for the bearer, or refused with nothing opened."""
-    identity: Identity = request.state.identity
-    fields, _ = await identitymod.body_fields(request, FIELDS)
-    target_id = appends.known_target(ctx, fields.get("target_id"))
-    content = explanationroutes.record_text(fields.get("record"), answers.SCHEMA)
+def checked(ctx: Context, identity: Identity, target_id: str, content: str) -> dict[str, Any]:
+    """The record ``content`` is, once everything this route refuses of an answer has been
+    looked for: the one set of checks for whoever files an answer, the bearer here and a steward
+    publishing a draft (F40-R18), so the two cannot refuse differently."""
     doc = parsed(content)
     check_structure(doc)
     check_target(doc, target_id)
@@ -138,12 +139,35 @@ async def post_answers(ctx: Context, request: Request) -> Response:
         glossroutes.check_own_name(identity, root, target_id, glossroutes.HostVerifier())
         check_pin(doc, target_dir)
         check_chain(doc, target_dir)
-    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    directory = f"targets/{target_id}/{explanations.EXPLANATION_DIR}/{answers.ANSWERS_DIR}"
+    return doc
+
+
+def digest_of(content: str) -> str:
+    """An answer's name: the SHA-256 of the file's bytes."""
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def directory_of(target_id: str) -> str:
+    return f"targets/{target_id}/{explanations.EXPLANATION_DIR}/{answers.ANSWERS_DIR}"
+
+
+def filed(  # noqa: PLR0913 — one pull request, described
+    ctx: Context,
+    identity: Identity,
+    target_id: str,
+    content: str,
+    doc: dict[str, Any],
+    *,
+    beside: Mapping[str, str] | None = None,
+    extra_body: str = "",
+) -> dict[str, Any]:
+    """One pull request adding the checked answer at the path its bytes name, with ``beside``
+    in the same commit (F40-Q5: its signature); the receipt, with the answer's ``hash``."""
+    digest = digest_of(content)
     body = appends.append_pr(
         ctx,
         identity,
-        path=f"{directory}/{digest}.yaml",
+        path=f"{directory_of(target_id)}/{digest}.yaml",
         content=content,
         subject=f"explanation answer: {target_id} at {doc['at']['row']}",
         what=WHAT,
@@ -151,5 +175,17 @@ async def post_answers(ctx: Context, request: Request) -> Response:
         target_id=target_id,
         node_id=None,
         written=content,
+        beside=beside,
+        extra_body=extra_body,
     )
-    return JSONResponse(body | {"hash": digest}, status_code=201)
+    return body | {"hash": digest}
+
+
+async def post_answers(ctx: Context, request: Request) -> Response:
+    """R4: one answer, appended by pull request for the bearer, or refused with nothing opened."""
+    identity: Identity = request.state.identity
+    fields, _ = await identitymod.body_fields(request, FIELDS)
+    target_id = appends.known_target(ctx, fields.get("target_id"))
+    content = explanationroutes.record_text(fields.get("record"), answers.SCHEMA)
+    doc = checked(ctx, identity, target_id, content)
+    return JSONResponse(filed(ctx, identity, target_id, content, doc), status_code=201)

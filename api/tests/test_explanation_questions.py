@@ -20,6 +20,7 @@ no MCP operation reads or writes one (R7, AC5). Synthetic words only.
 from __future__ import annotations
 
 import ast
+import json
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -660,11 +661,12 @@ def test_the_new_refusals_are_in_the_catalog() -> None:
         assert codes.CATALOG[code].source == "api", code
 
 
-# --- AC5: no question reaches a model or the MCP --------------------------------------------------
+# --- AC5, restated by F40-R3: a question reaches one drafting job, no model here, no MCP ---------
 
 #: Everything ``opn_api.questions`` may import: the standard library, the web framework, the
-#: service's own session, store and graph-reading modules, and the gate's two readers of the
-#: explanation's records. No model client, no hosted checker, no HTTP client, no MCP.
+#: service's own session, store and graph-reading modules, the gate's two readers of the
+#: explanation's records, and (F40-R1) the Studio module that starts a question's draft. No model
+#: client, no hosted checker, no HTTP client, no MCP.
 ALLOWED_IMPORTS = frozenset(
     {
         "__future__",
@@ -693,8 +695,21 @@ ALLOWED_IMPORTS = frozenset(
 )
 #: What ``from opn_api import …`` and ``from opn_gate import …`` may name.
 ALLOWED_NAMES = frozenset(
-    {"appends", "auth", "identity", "pending", "ratelimit", "session", "answers", "explanations"}
+    {
+        "appends",
+        "auth",
+        "identity",
+        "pending",
+        "ratelimit",
+        "session",
+        "studio",
+        "answers",
+        "explanations",
+    }
 )
+
+#: The repository the drafting job runs in, as this test configures it.
+STUDIO_REPO = "example/opn-studio"
 
 
 def imports_of(path: Path) -> tuple[set[str], set[str]]:
@@ -726,13 +741,17 @@ FORBIDDEN_ORIGINS = (
 
 
 def test_no_question_reaches_a_model_or_the_mcp(
-    answered_h: tuple[Harness, str], monkeypatch: pytest.MonkeyPatch
+    store: Store, tree: Path, head: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """AC5 (R7). Three facts. The module's own imports are an allow-list with no model client,
-    no hosted checker, no HTTP client and nothing of the MCP in it, and no name it holds comes
-    from one. No MCP operation names a question route. And with all six routes driven, the
-    gate's model client (the only one in the repository) was never built or called, the hosted
-    checker was never called and no pull request was opened."""
+    """F39-AC5 as F40-R3 restates it (F40-AC6). Three facts. The module's own imports are an
+    allow-list with no model client, no hosted checker, no HTTP client and nothing of the MCP in
+    it, and no name it holds comes from one; the one name F40 added is the Studio module that
+    starts a question's draft. No MCP operation names a question route. And with all six routes
+    driven on a service that may start drafting jobs, the gate's model client (the only one in
+    the repository) was never built or called, the hosted checker was never called, no pull
+    request was opened, and the only thing the host was sent is the one job's input: a
+    ``draft/`` branch of the studio repository holding ``job/input.json``, which carries the
+    viewer's words and not who asked them."""
     source = Path(questions.__file__)
     modules, names = imports_of(source)
     assert modules <= ALLOWED_IMPORTS, sorted(modules - ALLOWED_IMPORTS)
@@ -758,17 +777,31 @@ def test_no_question_reaches_a_model_or_the_mcp(
     for module in sorted(mcp_dir.glob("*.py")):
         assert ROUTE not in module.read_text(encoding="utf-8"), module.name
 
-    h, merged = answered_h
-    bob, alice = sign_in(h, "code_bob"), sign_in(h, "code_alice")
-    q = asked(h, bob)
-    one = {"target_id": TARGET, "id": q["id"]}
-    assert post(h, SAME, alice, one).status_code == 200
-    answered = {"target_id": TARGET, "ids": [q["id"]], "answer": merged}
-    assert post(h, ANSWERED, alice, answered).status_code == 200
-    verdict = {"target_id": TARGET, "answer": merged, "helped": True}
-    assert post(h, VERDICT, bob, verdict).status_code == 200
-    assert len(listing(h, bob)["questions"]) == 1
-    assert post(h, HIDE, alice, one).status_code == 200
+    merged = put_answer(tree, answer(tree, head))
+    h = harness_on(store, {"OPN_API_STUDIO_REPO": STUDIO_REPO})
+    h.githost.head = "c" * 40  # the commit a job's input names; unknown, no job starts
+    publish(h, tree)
+    with h.client:
+        bob, alice = sign_in(h, "code_bob"), sign_in(h, "code_alice")
+        said = ask(h, bob)
+        assert said.status_code == 201 and said.json()["drafting"] is True
+        q = said.json()["question"]
+        one = {"target_id": TARGET, "id": q["id"]}
+        assert post(h, SAME, alice, one).status_code == 200
+        answered = {"target_id": TARGET, "ids": [q["id"]], "answer": merged}
+        assert post(h, ANSWERED, alice, answered).status_code == 200
+        verdict = {"target_id": TARGET, "answer": merged, "helped": True}
+        assert post(h, VERDICT, bob, verdict).status_code == 200
+        assert len(listing(h, bob)["questions"]) == 1
+        assert post(h, HIDE, alice, one).status_code == 200
     assert modelled == []
     assert h.axle.calls == []
-    assert h.githost.pushes == [] and h.githost.pulls == []
+    assert h.githost.pulls == []
+    (push,) = h.githost.pushes
+    assert push.repo == STUDIO_REPO and push.branch.startswith("draft/")
+    assert list(push.files) == ["job/input.json"]
+    sent = json.loads(push.files["job/input.json"])
+    assert sent["question"] == {"text": TEXT, "part": q["part"], "row": ROW, "t": 12.5}
+    assert "bob" not in push.files["job/input.json"] and "bob" not in push.message
+    (dispatch,) = h.githost.dispatches
+    assert dispatch.repo == STUDIO_REPO and dispatch.inputs == {"job_id": sent["id"]}

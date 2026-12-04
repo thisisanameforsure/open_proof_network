@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -400,6 +400,7 @@ def append_pr(  # noqa: PLR0913 — one pull request, described
     extra_body: str = "",
     branch_prefix: str = submissions.APPEND_BRANCH_PREFIX,
     hold_name: bool = True,
+    beside: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """One appended file, one branch, one pull request (R11, R2), recorded as ``kind`` so its
     state can be watched through ``GET /submissions/{id}`` (F07-T16). F07-T35: an append
@@ -414,8 +415,12 @@ def append_pr(  # noqa: PLR0913 — one pull request, described
     (``names/<pseudonym>.yaml``, F25-R6) turns it off. Testers 2026-10-27 F-D9: the submission
     records the file it adds (``path_print``), which is what holds the path while it is open,
     and the in-flight name hold is given back once it is recorded, so a withdrawn submission
-    lets its path go at once."""
+    lets its path go at once. ``beside`` (F40-R18, F40-Q5) is any file that travels in the same
+    commit as the appended one, by path: an answer's signature beside the answer. The submission
+    is still one, of ``kind``, named for ``path``; it records each such file's path as it does
+    the appended one's, so each is held while the pull request is open."""
     owner = node_id or target_id
+    others = dict(beside or {})
     prints = duplicates.check_append(ctx, kind, owner, written or content)
     append_id = identitymod.new_ulid(ctx.clock.now())
     slots = [duplicates.slot(kind, owner, fp) for fp in prints] + list(subject_slots)
@@ -425,7 +430,7 @@ def append_pr(  # noqa: PLR0913 — one pull request, described
             ctx,
             identity,
             branch=branch_prefix + append_id,
-            files={path: content},
+            files={path: content, **others},
             subject=subject,
             title=subject,
             body=pr_body(what, identity.pseudonym, path) + extra_body,
@@ -442,7 +447,7 @@ def append_pr(  # noqa: PLR0913 — one pull request, described
         target_id=target_id,
         node_id=node_id,
         pr=pr,
-        fingerprints=[*prints, *subject_prints, path_print(path)],
+        fingerprints=[*prints, *subject_prints, path_print(path), *map(path_print, others)],
         defect_class=defect_class,
     )
     release_name(ctx, held_name)  # the open record holds the path now (``path_holder``)
