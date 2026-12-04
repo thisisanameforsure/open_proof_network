@@ -4353,6 +4353,65 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "names the head of the chain (F38-R4).",
         "Watch the head version the message names (details.head) and sign that one.",
     ),
+    # F39-T3: viewers' questions on an explanation, the service's soft state.
+    "not-signed-in": (
+        "api",
+        None,
+        "A route for a person signed in on the site was called without a web session: no "
+        "session cookie, a session that has ended, or a request that did not come from the "
+        "site's own page.",
+        "Sign in with GitHub on the site and try again. A write token is not a sign-in: these "
+        "routes are for people on the site, and no agent tool asks a question.",
+    ),
+    "question-invalid": (
+        "api",
+        None,
+        "A question about an explanation breaks a rule of asking: its text is 10 to 300 "
+        "characters on one line with no control characters, t is a second of the video from 0 "
+        "to its length, and row is a line's id. The message says which rule; details.field "
+        "names the field.",
+        "Correct the field the message names and ask again.",
+    ),
+    "question-unknown": (
+        "api",
+        None,
+        "The id names no question of this target, or one that has been hidden.",
+        "Read the list again (GET /explanations/questions?target_id=) and use an id from it.",
+    ),
+    "row-unknown": (
+        "api",
+        None,
+        "A question names a line that is not in the current version of the target's explanation.",
+        "Read the current explanation (details.explanation is its hash) and ask at one of its "
+        "lines.",
+    ),
+    "no-explanation": (
+        "api",
+        None,
+        "The target has no explanation video on the record, so there is no line to ask about.",
+        "Nothing to do until an explanation is merged for the target.",
+    ),
+    "answer-unknown": (
+        "api",
+        None,
+        "A hash names no merged answer of this target: the answer a question follows up, the "
+        "answer recorded as answering questions, or the answer a verdict is about.",
+        "Use the hash of an answer on the target's record: the name of a file under "
+        "targets/<id>/explanation/answers/.",
+    ),
+    "not-yours": (
+        "api",
+        None,
+        "Only the person who asked a question, a steward of the target or a curator can hide it.",
+        "Sign in as the person who asked it, or ask a steward of the problem or a curator.",
+    ),
+    "not-a-steward": (
+        "api",
+        None,
+        "Only a steward of the target or a curator can record which answer answers a question.",
+        "Ask a steward of the problem or a curator; GET /session says which roles the person "
+        "signed in holds.",
+    ),
 }
 
 CATALOG: dict[str, Code] = {code: Code(*row) for code, row in _ROWS.items()}

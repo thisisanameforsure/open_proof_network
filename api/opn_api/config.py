@@ -134,6 +134,9 @@ Variables (prefix ``OPN_API_``):
 ``OPN_API_STEWARDS_PER_DAY`` / ``OPN_API_APPROVALS_PER_HOUR``
     ``POST /stewards`` per GitHub login per day and ``POST /approvals`` per login per hour
     (F23 §6). Defaults ``5`` / ``60``.
+``OPN_API_QUESTIONS_PER_HOUR`` / ``OPN_API_QUESTIONS_PER_DAY``
+    Questions on an explanation one GitHub login may ask per hour and per day
+    (``POST /explanations/questions``, F39-R5). Defaults ``10`` / ``30``.
 ``OPN_API_APPROVAL_SIGNING_KEY``
     **Secret.** The network's approval key (C8; D-32 v3.33): the OpenSSH ed25519 private key
     text that signs a steward record or a words approval made through the site, and nothing
@@ -258,6 +261,8 @@ OPTIONAL_SECRET_FIELDS: tuple[str, ...] = ("approval_signing_key",)
 DEFAULT_WEB_SESSION_TTL_S = 8 * 3600  # F23-R3
 DEFAULT_STEWARDS_PER_DAY = 5  # F23 §6
 DEFAULT_APPROVALS_PER_HOUR = 60  # F23 §6
+DEFAULT_QUESTIONS_PER_HOUR = 10  # F39 §6
+DEFAULT_QUESTIONS_PER_DAY = 30  # F39 §6
 TABLE_FIELDS: tuple[str, ...] = ("table_identities", "table_tokens", "table_claims")
 
 
@@ -335,6 +340,9 @@ class Settings:
     stewards_per_day: int = DEFAULT_STEWARDS_PER_DAY
     approvals_per_hour: int = DEFAULT_APPROVALS_PER_HOUR
     approval_signing_key: str | None = field(default=None, repr=False)
+    # --- F39 ---
+    questions_per_hour: int = DEFAULT_QUESTIONS_PER_HOUR
+    questions_per_day: int = DEFAULT_QUESTIONS_PER_DAY
 
     def __repr__(self) -> str:  # secrets never appear in a repr or a log (C8)
         parts = []
@@ -529,6 +537,9 @@ def load(environ: Mapping[str, str] | None = None) -> Settings:
         stewards_per_day=_int(env, "OPN_API_STEWARDS_PER_DAY", DEFAULT_STEWARDS_PER_DAY),
         approvals_per_hour=_int(env, "OPN_API_APPROVALS_PER_HOUR", DEFAULT_APPROVALS_PER_HOUR),
         approval_signing_key=env.get("OPN_API_APPROVAL_SIGNING_KEY") or None,
+        # --- F39 ---
+        questions_per_hour=_int(env, "OPN_API_QUESTIONS_PER_HOUR", DEFAULT_QUESTIONS_PER_HOUR),
+        questions_per_day=_int(env, "OPN_API_QUESTIONS_PER_DAY", DEFAULT_QUESTIONS_PER_DAY),
         # --- audit 2026-10-04 (F07-T68, F05-T20) ---
         precheck_poll_min_s=_count(env, "OPN_API_PRECHECK_POLL_MIN_S", DEFAULT_PRECHECK_POLL_MIN_S),
         verdict_retry_s=_count(env, "OPN_API_VERDICT_RETRY_S", DEFAULT_VERDICT_RETRY_S),

@@ -117,8 +117,9 @@ class FakeTable:
     def update_item(self, **kwargs: Any) -> dict[str, Any]:
         self._fail("update_item", kwargs)
         expression = kwargs["UpdateExpression"]
-        if expression in ("ADD #ids :one", "DELETE #ids :one"):
-            return self._set_update(expression.split()[0], kwargs)
+        if expression in ("ADD #ids :one", "DELETE #ids :one", "SET #a = :v"):
+            one = self._put_attribute if expression.startswith("SET") else self._set_update
+            return one(expression.split()[0], kwargs)
         if expression == "SET revoked = :yes, renewed = :at":  # F05-T27: renew_token, guarded
             assert kwargs["ConditionExpression"] == (
                 "attribute_exists(#k) AND (attribute_not_exists(revoked) OR revoked = :no)"
@@ -165,6 +166,17 @@ class FakeTable:
         item.setdefault("expires_at", values[":exp"])
         assert kwargs["ReturnValues"] == "UPDATED_NEW"
         return {"Attributes": {counter: item[counter]}}
+
+    def _put_attribute(self, action: str, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """A page of viewers' questions or an answer's verdicts (F39-T3): ``SET`` of one named
+        attribute, as DynamoDB does it — an absent item is created, and the value comes back
+        as boto3 hands it back."""
+        assert action == "SET"
+        name = kwargs["ExpressionAttributeNames"]["#a"]
+        key = str(kwargs["Key"][self.key])
+        item = self.items.setdefault(key, {self.key: key})
+        item[name] = through_dynamo(kwargs["ExpressionAttributeValues"])[":v"]
+        return {}
 
     def _set_update(self, action: str, kwargs: dict[str, Any]) -> dict[str, Any]:
         """The submissions index (F07-T16): ``ADD``/``DELETE`` on a string set, as DynamoDB does

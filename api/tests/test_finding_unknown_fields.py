@@ -348,6 +348,16 @@ def explanation_answers(h: Harness, key: PrecheckKey) -> Prepared:
     return {"target_id": TARGET, "record": {}}, h.auth(h.token_for("code_alice", "alice"))
 
 
+def question_write(body: dict[str, Any]) -> Prepare:
+    """F39-T3: a write on a viewer's question. The body is read before the web session, as
+    signing out reads its own, so a stray key is refused whoever sends it."""
+
+    def prepare(h: Harness, key: PrecheckKey) -> Prepared:
+        return body, {}
+
+    return prepare
+
+
 #: Every POST route of ``routes.ROUTES`` that reads a JSON body (``DELETE /claims/<id>`` has none);
 #: ``/tokens/renew`` reads an empty one, refusing any key (F05-T27).
 WRITE_ROUTES: dict[str, Prepare] = {
@@ -388,6 +398,18 @@ WRITE_ROUTES: dict[str, Prepare] = {
     "/reviews/{target_id}/signatures": review_signatures,  # F26-T10
     "/explanations": explanations_,  # F38-T3
     "/explanations/answers": explanation_answers,  # F39-T2
+    # F39-T3: the five writes on viewers' questions
+    "/explanations/questions": question_write(
+        {"target_id": TARGET, "row": "p1r1", "t": 1.5, "text": "Why does this step hold?"}
+    ),
+    "/explanations/questions/same": question_write({"target_id": TARGET, "id": "q-0-x"}),
+    "/explanations/questions/hide": question_write({"target_id": TARGET, "id": "q-0-x"}),
+    "/explanations/questions/answered": question_write(
+        {"target_id": TARGET, "ids": ["q-0-x"], "answer": "a" * 64}
+    ),
+    "/explanations/questions/verdict": question_write(
+        {"target_id": TARGET, "answer": "a" * 64, "helped": True}
+    ),
 }
 
 
