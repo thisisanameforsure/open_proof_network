@@ -2271,3 +2271,17 @@ The law of the project:
   whole file, so "Back to 2:30" returned to 0:00 in the test and nowhere else; the fixture's server
   answers 206 now. Also: a page that rewrites a service's refusal into its own words hides which
   refusal it was; show the service's sentence and keep the page's for what the page itself sent.
+
+- 2026-12-04 — A rule with a clock in it fails on a day nobody deployed anything. F07-T80 reads an
+  idle pull request's state to learn whether it is red, in turn, for every idle one, in every
+  answer; nineteen pull requests opened on 2026-12-01 crossed its three-day line this afternoon and
+  `GET /submissions.json` (and every MCP `get_node`) answered 500 at the 29 s limit for everyone.
+  It showed up as the F40 merge's deploy going red, and F40 had touched none of it: the morning's
+  deploy had passed with the same nineteen open. Before blaming a merge for a red deploy, diff
+  what the failing route *reads* (the function's log, grouped by request id, named all twelve
+  pull requests in one query), not what the merge changed. The fix (F07-T92) is the shape T39 and
+  T47 already had: read together on the pool, a bound per answer, and remember the common answer
+  (not red), not only the rare one. Two smaller ones: my first red run read nothing, because the
+  fixture's pull requests had no service branch and so were not in the queue at all (a red that
+  fails on an empty list is not red either); and a function stopped at its limit restarts with
+  empty caches, so "it will be warm next time" is false exactly when it matters.
