@@ -1,0 +1,96 @@
+F39-T4 — the answers listed in the video view with no script (R8, R13, R15; AC6)
+====================================================================================
+
+Tests: site/tests/test_f39_questions.py (15 tests; synthetic fixture: two versions of an
+explanation, an answer the drafter expected at p2r2, an answer to viewers at p2r1, and one answer
+pinned to a row whose words the newer version changed, so the shared reader holds it back).
+
+Before the red run the seams went in at today's behaviour, so a failure is the missing behaviour
+and not a missing name: TargetView.answers (None), links.check(stored=...) (ignored),
+Settled.answer_html (returned ""), Settled.held (returned ""). The two tests green in the red run
+are guards that held before the change (a page with no explanation has no answers; the served
+content policy already fits what the questions need).
+
+RED  (uv run --frozen pytest -q site/tests/test_f39_questions.py)
+-----------------------------------------------------------------
+first assertion line of each failure:
+E       assert None is not None
+E       AssertionError: the first row's answer first
+E       assert [] == ['4a01b918da8...2f586618d5c3']
+E       AssertionError: the page does not list answer 66454b67e232
+E       assert None is not None
+E       AttributeError: 'NoneType' object has no attribute 'at'
+E       AssertionError: the page does not list answer 66454b67e232
+E       assert None is not None
+E       AssertionError: the page does not list answer 66454b67e232
+E       assert None is not None
+E       AssertionError: the page does not list answer 66454b67e232
+E       assert None is not None
+E       AssertionError: the video view has no Questions block
+E       assert None is not None
+E       AssertionError: assert (None is not None)
+E       AssertionError: the record fold does not list the held answer
+E       assert None is not None
+E       assert None is not None
+E       AssertionError: guard: the page links the clip
+E       assert 'href="/media/7777777777777777777777777777777777777777777777777777777777777771.mp4"' in '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content
+
+=========================== short test summary info ============================
+FAILED site/tests/test_f39_questions.py::test_the_view_holds_what_the_shared_reader_shows
+FAILED site/tests/test_f39_questions.py::test_each_part_lists_its_answers_in_row_order
+FAILED site/tests/test_f39_questions.py::test_an_answer_says_who_asked_and_that_nobody_signed_it
+FAILED site/tests/test_f39_questions.py::test_an_answer_names_no_model_it_was_not_drafted_with
+FAILED site/tests/test_f39_questions.py::test_an_answer_s_prose_is_escaped_and_handed_to_the_maths_renderer
+FAILED site/tests/test_f39_questions.py::test_an_answer_s_rows_are_a_transcript_with_context_marked
+FAILED site/tests/test_f39_questions.py::test_an_answer_links_its_clip_and_carries_what_the_script_needs
+FAILED site/tests/test_f39_questions.py::test_the_questions_block_lists_every_answer_by_part
+FAILED site/tests/test_f39_questions.py::test_a_video_with_no_answers_keeps_an_empty_block_for_the_script
+FAILED site/tests/test_f39_questions.py::test_an_answer_held_back_is_listed_in_the_record_fold_with_the_reason
+FAILED site/tests/test_f39_questions.py::test_nothing_of_a_question_is_above_the_fence_or_in_the_checked_box
+FAILED site/tests/test_f39_questions.py::test_no_raw_id_or_rule_number_in_what_the_reader_reads
+FAILED site/tests/test_f39_questions.py::test_a_clip_s_link_passes_the_checker_and_an_invented_one_does_not
+13 failed, 2 passed in 2.35s
+
+GREEN  (uv run --frozen pytest -q site/tests/test_f39_questions.py -v)
+----------------------------------------------------------------------
+============================= test session starts ==============================
+platform darwin -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0
+rootdir: /Users/mikehiggins/Desktop/repos/open_proof_network/.claude/worktrees/agent-ad27a1a8257fde691
+configfile: pyproject.toml
+plugins: anyio-4.15.1
+collected 15 items
+
+site/tests/test_f39_questions.py ...............                         [100%]
+
+============================== 15 passed in 3.80s ==============================
+
+With the F36/F38 tests whose fixture and page this extends, and the link checker's
+(uv run --frozen pytest -q site/tests/test_f39_questions.py site/tests/test_f36_one_page.py
+ site/tests/test_watch.py site/tests/test_links.py):
+64 passed in 49.26s
+
+The whole site fast tier
+(uv run --frozen pytest -q site/tests -m "not lean and not docker and not network and not harness"):
+1337 passed, 97 skipped in 337.93s (0:05:37)
+(the 97 skips are the Playwright tests, which the fast tier does not install; the F36/F38 browser
+tests were run with Playwright before the change: 14 passed, and again with T5.)
+
+Lint and types: `make lint` and `make types` clean (see the commit; both run bare, exit 0).
+
+The content policy (site/infra/site.cfn.yaml, held by site/tools/check_deploy.py):
+  default-src 'none'; connect-src 'self' <service origin>; media-src 'self'; style-src 'self';
+  script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'
+An answer's clip, captions and manifest are same-origin /media/ files (media-src 'self',
+connect-src 'self'); the viewers' questions are read from the service's origin, which connect-src
+already names. Nothing in the stack changed. test_the_served_policy_fits_what_the_questions_need
+holds it.
+
+The page with scripts off was looked at in a browser at 1440 and 390 (not kept as evidence; the
+script's screenshots are T5's): the answers stand under their part, the Questions block under the
+player's notice, no sideways scroll at 390.
+
+One file outside the brief's list: site/opn_site/links.py. The site's link checker refuses any
+internal link that is not a file the site wrote, and a clip lives in the media store, which the
+site does not write. check() takes `stored`, the clip paths of the answers actually shown
+(render.stored_media), so a plain link to a clip passes and an invented /media/ link still fails
+(test_a_clip_s_link_passes_the_checker_and_an_invented_one_does_not).

@@ -2064,3 +2064,35 @@ a.mk-time.near:hover, a.mk-time.near:focus-visible { background: var(--muted); c
 
 /* F36-T11: a finished proof in words, in Figure 1's card where the picker is not shown */
 .figure-proof { margin: 0; font-family: var(--sans); font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* F39-T4 (R8, R13): questions on the video, as the page reads with no script. Under each part, the
+   answers the record holds for its lines: the question, who asked, that nobody signed it, a link to
+   the clip, and the prose and the clip's words folded. The Questions block under the player's
+   notice lists them all by part; the page's script turns that block into the panel. */
+.q-static { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--rule-strong); }
+.q-head, .q-title, .q-rows-label { margin: 0 0 6px; font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.q-list, .q-held, .q-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.q-item { scroll-margin-top: 90px; }
+.q-question { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.q-who, .q-acts, .q-why { font-family: var(--sans); font-size: 13px; line-height: 1.5; color: var(--muted); }
+.q-clip { display: inline-flex; align-items: center; min-height: 28px; }
+.q-read > summary { cursor: pointer; font-family: var(--sans); font-size: 13px; min-height: 28px; }
+.q-body { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 4px; }
+.q-body .q-notice { margin: 0; padding: 8px 12px; border: 1px dashed var(--muted); border-radius: var(--radius); }
+.q-prose { font-size: 15.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.q-prose p, .watch-parts .q-prose p { margin: 0 0 0.6em; }
+.q-prose p:last-child, .watch-parts .q-prose p:last-child { margin-bottom: 0; }
+.q-rows { font-size: 15px; gap: 6px; }
+.q-rows-label { margin: 4px 0 0; }
+.q-panel { margin: 10px 0 0; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+.q-index, .q-index ul { list-style: none; margin: 0; padding: 0; }
+.q-index > li { padding: 8px 0 0; }
+.q-index .q-part { font-family: var(--sans); font-size: 13px; color: var(--muted); }
+.q-index ul > li { padding: 2px 0; font-size: 16px; line-height: 1.4; }
+.q-held > li { font-size: 15.5px; }
+@media (max-width: 760px) {
+  .q-clip, .q-index a { min-height: 44px; }
+  /* padding, not a flex box: a summary laid out as flex loses its open/closed triangle */
+  .q-read > summary { min-height: 0; padding: 12px 0; line-height: 20px; }
+  .q-index a { display: inline-flex; align-items: center; }
+}
