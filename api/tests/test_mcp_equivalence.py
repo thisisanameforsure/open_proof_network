@@ -458,6 +458,42 @@ def with_proved_root(h: Harness, token: str) -> dict[str, Any]:
     return {}
 
 
+EXPLANATION_HASH = hashlib.sha256(EXPLANATION.encode()).hexdigest()
+#: F39-T2: an answer to a question on that explanation's one row, filed by ``alice``.
+ANSWER = (
+    "schema: explanation-answer/v1\n"
+    f"target: {TARGET}\n"
+    "supersedes: null\n"
+    "author: alice\n"
+    "drafted_with: null\n"
+    "date: '2026-12-04'\n"
+    "licence: CC-BY-4.0\n"
+    f"read_at: {'a' * 40}\n"
+    f"at: {{explanation: '{EXPLANATION_HASH}', part: p1, row: p1r1}}\n"
+    "question: Why does it hold, in one line?\n"
+    "asked_by: drafter\n"
+    "text: It holds because nothing is asked of it.\n"
+    "statements: []\n"
+    "voice: {provider: example, voice_id: v1, rate: 100}\n"
+    "row_pause: 0.5\n"
+    f"media: {{video: '{'7' * 64}', manifest: '{'8' * 64}', captions: '{'9' * 64}', "
+    "seconds: 12}\n"
+    "rows:\n"
+    "- {id: r1, narration: Nothing is asked., screen: 'True', context: false, "
+    "speaks_formula: false}\n"
+)
+
+
+def with_explanation(h: Harness, token: str) -> dict[str, Any]:
+    """F39-T2: the root proved and that explanation merged, so an answer pinned to its row is
+    fileable."""
+    with_proved_root(h, token)
+    h.githost.files[f"targets/{TARGET}/explanation/{EXPLANATION_HASH}.yaml"] = EXPLANATION.encode()
+    h.context.files.clear()
+    h.context.listings.clear()
+    return {}
+
+
 def postmortem() -> dict[str, Any]:
     doc = samples.postmortem()
     del doc["schema"], doc["node"]
@@ -621,6 +657,13 @@ WRITES: dict[str, tuple[dict[str, Any], str, dict[str, Any], Setup]] = {
         "POST /explanations",
         {"target_id": TARGET, "record": EXPLANATION},
         with_proved_root,
+    ),
+    # F39-T2 (D-35 v3.56): an answer, body for body, beside a merged explanation.
+    "submit_explanation_answer": (
+        {"target_id": TARGET, "record": ANSWER},
+        "POST /explanations/answers",
+        {"target_id": TARGET, "record": ANSWER},
+        with_explanation,
     ),
 }
 

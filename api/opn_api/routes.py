@@ -128,6 +128,25 @@ D35_OWNED_BY_F35: frozenset[str] = frozenset({D35_POST_GROUPINGS, D35_POST_GROUP
 # ``kind: explanation``. The tool is ``submit_explanation``; no tool signs.
 D35_POST_EXPLANATIONS = "POST /explanations"
 D35_OWNED_BY_F38: frozenset[str] = frozenset({D35_POST_EXPLANATIONS})
+# F39's rows (D-35 v3.56). Answers: ``POST /explanations/answers`` appends one
+# ``explanation-answer/v1`` file under the target for the bearer; the tool is
+# ``submit_explanation_answer``.
+D35_POST_EXPLANATION_ANSWERS = "POST /explanations/answers"
+# Questions (no tool): D-35 writes the six routes as ``GET /explanations/questions``,
+# ``POST /explanations/questions``, and ``POST /explanations/questions/same``, ``/hide``,
+# ``/answered`` and ``/verdict``; the last three are named in short, so their routes name the
+# ``/same`` cell they are written beside.
+D35_GET_EXPLANATION_QUESTIONS = "GET /explanations/questions"
+D35_POST_EXPLANATION_QUESTIONS = "POST /explanations/questions"
+D35_POST_EXPLANATION_QUESTIONS_SAME = "POST /explanations/questions/same"
+D35_OWNED_BY_F39: frozenset[str] = frozenset(
+    {
+        D35_POST_EXPLANATION_ANSWERS,
+        D35_GET_EXPLANATION_QUESTIONS,
+        D35_POST_EXPLANATION_QUESTIONS,
+        D35_POST_EXPLANATION_QUESTIONS_SAME,
+    }
+)
 
 ROUTES: tuple[RouteSpec, ...] = (
     # F05-T13, Q13: the index of this table, served at the root. Open, no D-35 row.
@@ -476,6 +495,68 @@ ROUTES: tuple[RouteSpec, ...] = (
         authenticated=True,
         feature="F38",
     ),
+    # F39-R4 (D-35 v3.56): an answer to a question on an explanation, a short clip's record,
+    # refused before any pull request opens when it fails a check the merge would apply.
+    RouteSpec(
+        "POST",
+        "/explanations/answers",
+        "explanation_answers:post_answers",
+        D35_POST_EXPLANATION_ANSWERS,
+        authenticated=True,
+        feature="F39",
+    ),
+    # F39-T3 (R5, R6): viewers' questions on an explanation, the service's soft state. All six
+    # are the site's own: each reads the web session itself (a bearer token is not a sign-in
+    # here), so the table asks no bearer of any, and each answers the site's credentialed CORS.
+    # The list is public; the cookie, when the page sends it, fills the reader's own fields.
+    RouteSpec(
+        "GET",
+        "/explanations/questions",
+        "questions:get_questions",
+        D35_GET_EXPLANATION_QUESTIONS,
+        feature="F39",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/explanations/questions",
+        "questions:post_question",
+        D35_POST_EXPLANATION_QUESTIONS,
+        feature="F39",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/explanations/questions/same",
+        "questions:post_same",
+        D35_POST_EXPLANATION_QUESTIONS_SAME,
+        feature="F39",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/explanations/questions/hide",
+        "questions:post_hide",
+        D35_POST_EXPLANATION_QUESTIONS_SAME,
+        feature="F39",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/explanations/questions/answered",
+        "questions:post_answered",
+        D35_POST_EXPLANATION_QUESTIONS_SAME,
+        feature="F39",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/explanations/questions/verdict",
+        "questions:post_verdict",
+        D35_POST_EXPLANATION_QUESTIONS_SAME,
+        feature="F39",
+        web=True,
+    ),
     # F13-R8, Q2: open like the tutorial precheck; a presented token is authenticated and charged
     # per identity, and an anonymous caller is charged per address, by the handler.
     RouteSpec("POST", "/check", "checks:post_check", D35_POST_CHECK, feature="F13"),
@@ -554,6 +635,26 @@ PURPOSES: dict[str, str] = {
     "explanation/v1 record naming its statements and the video's hashes), by pull request; "
     "refused first when the root is not proved or a statement or its hash is not the "
     "published one.",
+    "POST /explanations/answers": "File an answer to one question about one line of a settled "
+    "problem's explanation video (an explanation-answer/v1 record naming the line, the "
+    "question, the answer in words and the clip's hashes), by pull request; refused first when "
+    "the line, the version of the explanation or a statement's hash is not the one on the "
+    "record.",
+    "GET /explanations/questions": "The questions people have asked about the lines of one "
+    "problem's explanation video (?target_id=), at most 200, with how many have each question "
+    "and whether its answers helped. Public; the site's web session fills the reader's own "
+    "fields. Soft state: nothing of it is on the graph.",
+    "POST /explanations/questions": "Ask a question about one line of a settled problem's "
+    "explanation video, at a second of it, as the person signed in on the site (web session); "
+    "ten an hour and thirty a day. Published under your GitHub name; sent to no model.",
+    "POST /explanations/questions/same": "Say you have the same question, as the person signed "
+    "in on the site; once a person.",
+    "POST /explanations/questions/hide": "Hide a question, as the person who asked it, a "
+    "steward of the problem or a curator (web session).",
+    "POST /explanations/questions/answered": "Record which merged answer answers which "
+    "questions, as a steward of the problem or a curator (web session).",
+    "POST /explanations/questions/verdict": "Say whether an answer answered the question, as "
+    "the person signed in on the site; once a person per answer, the latest kept.",
     "POST /motions": "Open a motion before a problem's steward panel (invite a steward, verify "
     "a write-up, set the authorship threshold), signed with the network's approval key, by pull "
     "request.",

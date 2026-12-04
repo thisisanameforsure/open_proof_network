@@ -308,6 +308,13 @@ APPEND_CHECKS: dict[str, str] = {
         "statement a part names is the target's at its statement hash, and that it supersedes "
         "the head of the target's chain (F38-R1 to R3)"
     ),
+    # F39-R1, R2 (D-3 v3.56): an answer to a question on an explanation, beside its chain.
+    "explanation answer": (
+        "its path and content hash, its schema, that the target's root is proved, that every "
+        "statement it names is the target's at its statement hash, that it is pinned to a row "
+        "of a version of the target's explanation on the record, and that it supersedes "
+        "nothing or an answer nothing else supersedes (F39-R1, R2)"
+    ),
     # D-25 v3.35 (F05-T29, F23-T12): a proposal is unsigned; a confirmation is signed.
     "literature record": (
         "its path and its schema (F07-R9); an unsigned literature record is a proposal and "
