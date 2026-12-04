@@ -1,0 +1,160 @@
+F40-T6, follow-up: the Studio page against the service as built (F40-T3, T4 on f40-studio)
+2026-12-04
+
+The coordinator gave five facts about the service once its part was merged. None changes a
+field of section 5. This file says, for each, what the page did before, what it does now, and
+how that was shown. It corrects one sentence of task-6.txt: the receipt after signing no longer
+reads "Signed and sent. Pull request #77. It appears on the problem's page once the pull request
+is merged." (see 4).
+
+Files
+  site/opn_site/static/studio.js           the board's reads, the reason line, the receipt, the
+                                           spend line
+  site/opn_site/static/site.css            .studio-note
+  site/tests/test_f40_studio_browser.py    the stand-in can fail a change and hold an answer
+                                           back; 27 tests added and 4 restated (64 in the file)
+
+## What the page did before, and does now
+
+1. A draft turns ready only when its draft is read.
+   Before: only the draft in view was read again. A draft nobody had open kept the state GET
+   /studio gave, so it would have read "Being drafted" for ever.
+   Now: for each question the lists say is queued or being drafted, and whose draft is not the
+   one in view, the page reads GET /studio/draft: one at a time, each no more often than every
+   ten seconds, never while the tab is hidden. The answer corrects that question's state in the
+   left column and in the list, in place (the lists are not rebuilt under the reader). The
+   draft in view keeps its own loop, and the two share one record of when each draft was last
+   asked for, so no draft is read by both. A read the service refuses is left alone until the
+   lists are read again. Opening a draft that has turned ready corrects the lists too.
+2. A draft's reason, whenever it has one.
+   Before: shown only on a declined or failed draft.
+   Now: one line under the state line whenever `reason` is not null. A change that failed
+   leaves the draft "Draft to read · version N" with "The change was not made. ..." above the
+   draft, which is otherwise unchanged and can still be signed. A declined or failed draft says
+   its reason once, in the block it already had.
+3. The service's other refusals.
+   Already so: every refused write is set as text beside the control that asked, in the
+   service's own words (OPN.refusal), and while a job is pending Save, Re-render, Send, the
+   one-tap requests, Restore and Sign are disabled and every field is read-only. Nothing was
+   changed; twelve cases and one guard were added, and they passed before any change.
+4. After publishing.
+   Before: "Signed and sent. Pull request #N. It appears on the problem's page once the pull
+   request is merged." The state line gave the pull request and not the signer.
+   Now: "Filed as pull request #N. It shows on the video once it merges.", with the pull
+   request as the only link and no link to a clip; the state line reads "Published · signed by
+   <login> · pull request #N", from published.by.
+5. The month's figure.
+   Before: "Spent on drafting this month: $1.84 of $100.00".
+   Now: "Drafting this month: about $1.84 of $100.00".
+
+## Red first (against studio.js as committed in 36e2643b)
+
+$ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+    site/tests/test_f40_studio_browser.py
+12 failed, 49 passed, 2 skipped in 117.38s
+  FAILED test_every_call_carries_the_web_header_and_names_the_target
+           Right contains one more item: {'target_id': 'propositional', 'id': 'd-6'}
+  FAILED test_the_list_gives_each_question_its_time_asker_count_and_controls
+           - Drafts started today: 2 of 10 · Drafting this month: about $1.84 of $100.00
+           + Drafts started today: 2 of 10 · Spent on drafting this month: $1.84 of $100.00
+  FAILED test_a_draft_being_made_turns_ready_in_the_lists_without_being_opened
+           wait_for_function timed out: the state never left "Being drafted"
+  FAILED test_a_draft_still_being_made_keeps_saying_so            d-6 was read 0 times, not 1
+  FAILED test_drafts_being_made_are_read_one_at_a_time_and_...    d-6 was read 0 times, not 1
+  FAILED test_a_hidden_tab_reads_no_draft_and_a_shown_one_...     d-6 was read 0 times, not 1
+  FAILED test_the_draft_in_view_is_read_by_one_loop_only          d-6 was read 0 times, not 1
+  FAILED test_opening_a_draft_that_has_turned_ready_says_so_...   d-6 was read 0 times, not 1
+  FAILED test_a_draft_whose_read_is_refused_is_left_alone         d-6 was read 0 times, not 1
+  FAILED test_a_change_that_was_not_made_says_why_and_the_draft_stays_ready
+           waiting for locator(".studio-note") to be visible: timed out
+  FAILED test_a_ready_draft_opened_with_a_reason_shows_it_as_text assert False (is_visible)
+  FAILED test_a_steward_reviews_edits_undoes_and_publishes
+           assert 'Pull request #77' == 'pull request #77'
+Every red is the behaviour: no draft out of view is read, no reason is shown on a ready draft,
+the old receipt, the old label. The 49 that passed include the twelve refusals, the guard on a
+pending job and the stopped draft's reason said once: fact 3 was already so.
+Seven of the reds stop at the same first step (the read at the start). What each asserts after
+it was shown by the mutants below, not by this run.
+
+Three tests were added after the first mutant run (below) and were green when written; each
+was shown to bite by a mutant: test_each_draft_keeps_its_own_ten_seconds,
+test_a_tab_hidden_between_two_reads_does_not_make_the_second,
+test_a_draft_the_lists_now_say_has_stopped_is_not_read_in_that_round.
+
+## Green
+
+$ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+    site/tests/test_f40_studio_browser.py
+64 passed, 4 skipped in 67.50s          (run twice alone; the skips are the screenshot runs)
+
+$ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+    site/tests/test_f40_studio_browser.py site/tests/test_f40_studio.py \
+    site/tests/test_f40_studio_role.py site/tests/test_f40_me_browser.py \
+    site/tests/test_f39_questions_browser.py site/tests/test_watch_browser.py
+157 passed, 6 skipped in 95.25s
+
+$ uv run --frozen pytest -q -p no:cacheprovider site/tests -m "not lean and not docker"
+1369 passed, 100 skipped in 176.12s     (the skips are the Playwright files)
+
+$ make lint     exit 0   (All checks passed! 1191 files already formatted)
+$ make types    exit 0   (gate 522, api 339, site 213 source files: no issues)
+
+## Mutants (studio.js changed one line at a time, restored after each; PYTHONDONTWRITEBYTECODE=1)
+
+The first run killed 14 of 19. The five that survived were all one shape: two guards for one
+rule, so removing either changed nothing a test could see (a wait computed before the timer and
+a filter when it fired; "hidden" checked before arming and at each turn; the draft in view
+left out of the list and skipped again at its turn). The loop now has one guard per rule, the
+stand-in can hold an answer back so a test can act between two reads, the tests count the
+timers the page sets (a loop that spins sets thousands), and three tests were added.
+Second run, 21 of 21:
+
+KILLED  the board reads nothing                          ..._turns_ready_in_the_lists_without_being_opened
+KILLED  a read does not correct the lists                ..._turns_ready_in_the_lists_without_being_opened
+KILLED  the board's wait is one second (it spins)        ..._read_one_at_a_time_and_each_every_ten_seconds_at_most
+KILLED  a draft not yet due is read with the one that is test_each_draft_keeps_its_own_ten_seconds
+KILLED  a draft found stopped mid-round is read anyway   ..._the_lists_now_say_has_stopped_is_not_read_in_that_round
+KILLED  a tab hidden mid-round is read to the end        test_a_tab_hidden_between_two_reads_does_not_make_the_second
+KILLED  the board's reads go out together                ..._read_one_at_a_time_and_each_every_ten_seconds_at_most
+KILLED  a stopped draft is read for ever                 ..._read_one_at_a_time_and_each_every_ten_seconds_at_most
+KILLED  a hidden tab still sets its timer                test_a_hidden_tab_reads_no_draft_and_a_shown_one_takes_it_up
+KILLED  the board reads the draft in view too            test_the_draft_in_view_is_read_by_one_loop_only
+KILLED  a refused read is asked for again                test_a_draft_whose_read_is_refused_is_left_alone
+KILLED  opening a draft does not correct the lists       test_opening_a_draft_that_has_turned_ready_says_so_in_the_lists_too
+KILLED  a ready draft's reason is not shown              test_a_change_that_was_not_made_says_why_and_the_draft_stays_ready
+KILLED  a reason stays once the service gives none       test_a_ready_draft_opened_with_a_reason_shows_it_as_text
+KILLED  a stopped draft says its reason twice            test_a_stopped_draft_gives_its_reason_once
+KILLED  the receipt links nothing                        test_a_steward_reviews_edits_undoes_and_publishes
+KILLED  the published line does not name the signer      test_a_steward_reviews_edits_undoes_and_publishes
+KILLED  the month's figure reads as exact                test_the_list_gives_each_question_its_time_asker_count_and_controls
+KILLED  words can be saved while a change is being made  test_while_a_change_is_being_made_nothing_else_can_be_asked_of_the_draft
+KILLED  a version can be restored meanwhile              test_while_a_change_is_being_made_nothing_else_can_be_asked_of_the_draft
+KILLED  a refusal is not said                            test_each_refusal_is_said_in_the_service_s_words_beside_its_control
+
+## What was looked at (screenshots in this folder, taken by the tests with OPN_SHOTS set)
+
+task-6-followup-note-1440.png
+  A ready draft whose last requested change was not made: "Draft to read · version 1", then the
+  reason in a dashed box, then the draft as it was, with "Sign and publish" enabled once the clip
+  has been played. The box reads as a notice and not as an error on the draft.
+task-6-followup-filed-1440.png, task-6-followup-filed-390.png
+  The same draft after signing: "Published · signed by tester · pull request #77", every field
+  read-only, and under the versions "Filed as pull request #77. It shows on the video once it
+  merges." At 390 the receipt wraps to two lines, the link 44 px tall.
+  Seen in these and left as it is: the stand-in keeps the draft's reason after publishing, so
+  the "change was not made" line still shows above a published answer. The page shows a reason
+  whenever the service gives one; whether a published draft should still carry one is the
+  service's to say. Also unchanged from T6: a published draft's field labels still end
+  "· edit here" though the fields are read-only.
+
+## Not verified
+
+- Against the live service. The stand-in's shapes were checked by reading the service's
+  studio.py and studio_drafts.py on origin/f40-studio (a2563e1f): `pending`, `reason` after a
+  failed change ("The change was not made. <why>", same version), `published.by`, the refusal
+  codes and their `details`. The service's own messages for those refusals were not copied
+  into the tests: the tests send a message of their own and assert the page shows it.
+- The service throttles how often a read collects a job's result (its own minimum). The page's
+  ten seconds were not tuned against it.
+- With many drafts being made at once the round reads them in turn, so a round of N takes N
+  answers; nothing here caps N beyond the service's cap on drafts per day.

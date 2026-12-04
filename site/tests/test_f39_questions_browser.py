@@ -73,9 +73,11 @@ CLIP_CAPTIONS = (
 MAINV = "document.querySelector('.watch-main > .watch-player video')"
 FITS = "() => document.documentElement.scrollWidth <= innerWidth"
 CANNOT = "Questions cannot be asked right now."
+#: F40 reversed F39-R7: a question may start a draft answer, which a model writes.
 FINE = (
     "Posted under your GitHub name. A steward or curator can hide a question. "
-    "No question is sent to an AI system."
+    "An AI system may read your question, without your name, to draft an answer for the "
+    "stewards to review."
 )
 PROSE_DRAFTER = "Each lemma moves one thing: $p \\land q$ becomes $q \\land p$."
 MARKUP = "<img src=x onerror=window.xss=1> is this markup or only text?"

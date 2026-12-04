@@ -233,8 +233,9 @@ class Settled:
 
     def answer_html(self, shown: answers.Shown) -> str:
         """F39-R8, R15: one answer on the record, read whole with no script: the question, who
-        asked as the record says it, that nobody has signed it, the prose, the clip's rows as a
-        transcript and a plain link to the clip. Its data attributes are what the page's script
+        asked as the record says it, who signed it or that nobody has (F40-R20), the prose, the
+        clip's rows as a transcript and a plain link to the clip. Its data attributes are what the
+        page's script
         needs to play the clip in the player's place: the hash, where it is pinned, the manifest's
         hash (checked before any time is used, R11) and the media paths."""
         a = shown.answer
@@ -260,6 +261,21 @@ class Settled:
         )
         seconds = float(a.media["seconds"])
         video = "/" + a.media_path("video")
+        # F40-R20: an answer says who signed it, as the explanation above it does, or that
+        # nobody has. A signature is a steward's or curator's word that they read and watched
+        # the answer; the page never says the network checked one.
+        signers = self.tv.answer_signers.get(a.hash, [])
+        signed_by = f"Signed by {esc(', '.join(signers))}."
+        beside = (
+            f'<span class="q-signed">{signed_by}</span>'
+            if signers
+            else f'<span class="q-unsigned">{UNSIGNED}</span>'
+        )
+        lead = (
+            f"<strong>{signed_by}</strong>"
+            if signers
+            else f"<strong>{paper_view.COMMENTARY}.</strong> {UNSIGNED}"
+        )
         return (
             f'<li class="q-item" id="answer-{esc(a.hash[:12])}" data-answer="{esc(a.hash)}" '
             f'data-part="{esc(shown.part)}" data-row="{esc(shown.row)}" '
@@ -268,11 +284,11 @@ class Settled:
             f'data-captions="{esc("/" + a.media_path("captions"))}" data-seconds="{seconds}">'
             f'<p class="q-question">{words(str(doc["question"]))}</p>'
             f'<p class="q-who"><span class="q-asked">{ASKED[str(doc["asked_by"])]}</span>. '
-            f'<span class="q-unsigned">{UNSIGNED}</span></p>'
+            f"{beside}</p>"
             f'<p class="q-acts"><a class="q-clip" href="{esc(video)}">Watch the answer · '
             f"{clock(seconds)}</a></p>"
             '<details class="q-read"><summary>Read the answer</summary><div class="q-body">'
-            f'<p class="notice q-notice"><strong>{paper_view.COMMENTARY}.</strong> {UNSIGNED} '
+            f'<p class="notice q-notice">{lead} '
             f'{label}</p><div class="q-prose">{prose}</div>'
             f'<p class="q-rows-label">What the clip says</p><ol class="q-rows">{rows}</ol>'
             "</div></details></li><!-- answer -->"
