@@ -42,6 +42,7 @@ from opn_api import glosses as glossroutes
 from opn_api import identity as identitymod
 from opn_api.app import ApiError
 from opn_api.githost import GitHostError
+from opn_gate import answers as answersmod
 from opn_gate import explanations, modes, schemas
 
 if TYPE_CHECKING:
@@ -80,10 +81,12 @@ def _copy(ctx: Context, root: Path, path: str) -> None:
     dest.write_bytes(body)
 
 
-def materialise(ctx: Context, root: Path, target_id: str, *, roles: bool) -> Path:
+def materialise(
+    ctx: Context, root: Path, target_id: str, *, roles: bool, answers: bool = False
+) -> Path:
     """Fill ``root`` with the target's explanation chain and its signatures (and, with ``roles``,
-    the curators and the target's stewards, which ``check_own_name`` reads); answer the target's
-    directory."""
+    the curators and the target's stewards, which ``check_own_name`` reads; with ``answers``,
+    the answers beside the chain, F39-R2); answer the target's directory."""
     target = f"targets/{target_id}"
     if roles:
         _copy(ctx, root, modes.CURATORS_FILE)
@@ -91,6 +94,8 @@ def materialise(ctx: Context, root: Path, target_id: str, *, roles: bool) -> Pat
     chain = f"{target}/{explanations.EXPLANATION_DIR}"
     _copy_dir(ctx, root, chain)
     _copy_dir(ctx, root, f"{chain}/{explanations.SIGNED_DIR}")
+    if answers:
+        _copy_dir(ctx, root, f"{chain}/{answersmod.ANSWERS_DIR}")
     target_dir = root / target
     target_dir.mkdir(parents=True, exist_ok=True)
     return target_dir
@@ -99,9 +104,9 @@ def materialise(ctx: Context, root: Path, target_id: str, *, roles: bool) -> Pat
 # --- the record ---------------------------------------------------------------------------------
 
 
-def record_text(raw: Any) -> str:
+def record_text(raw: Any, schema: str = explanations.SCHEMA) -> str:
     """The file as it will land: the YAML text sent, byte for byte, or an object sent as JSON
-    written as YAML. Anything else, or nothing, is ``record-invalid``."""
+    written as YAML. Anything else, or nothing, is ``record-invalid``, naming ``schema``."""
     if isinstance(raw, str) and raw.strip():
         return raw
     if isinstance(raw, dict):
@@ -109,7 +114,7 @@ def record_text(raw: Any) -> str:
     raise ApiError(
         400,
         "record-invalid",
-        "record is required: the explanation/v1 record, as its YAML text (written byte for byte, "
+        f"record is required: the {schema} record, as its YAML text (written byte for byte, "
         "so its SHA-256 is the file's name) or as an object",
     )
 
@@ -144,15 +149,15 @@ def check_target(doc: dict[str, Any], target_id: str) -> None:
         )
 
 
-def check_author(doc: dict[str, Any], identity: Identity) -> None:
-    """The record's ``author`` is the bearer's pseudonym: the service files a record for the
-    identity that sends it and no other (F07-R11, F20-T6)."""
+def check_author(doc: dict[str, Any], identity: Identity, *, what: str = "an explanation") -> None:
+    """The record's ``author`` is the bearer's pseudonym: the service files a record (``what``)
+    for the identity that sends it and no other (F07-R11, F20-T6)."""
     if doc["author"] != identity.pseudonym:
         raise ApiError(
             403,
             "author-not-bearer",
             f"the record's author is {doc['author']!r}, and this token is {identity.pseudonym!r}; "
-            "the service files an explanation for the identity that sends it. Set author to "
+            f"the service files {what} for the identity that sends it. Set author to "
             f"{identity.pseudonym!r}, or send it with the author's own token",
             details={"author": doc["author"], "pseudonym": identity.pseudonym},
         )
@@ -165,9 +170,15 @@ def published_graph(ctx: Context, target_id: str) -> dict[str, Any]:
     return doc
 
 
-def check_statements(doc: dict[str, Any], graph: dict[str, Any], target_id: str) -> None:
-    """F38-R2 against the products: the root is proved, and every statement a part names is the
-    target's, at the hash the products publish for it."""
+#: Why an explanation waits for the root (``check_root``'s default).
+SETTLED = "an explanation is of a settled proof, and is filed once the root is proved (F38-R2)"
+
+
+def check_root(
+    graph: dict[str, Any], target_id: str, *, why: str = SETTLED
+) -> dict[str, dict[str, Any]]:
+    """F38-R2 against the products: the target's root is proved. Answers the published nodes by
+    id, which ``check_named`` reads. ``why`` ends the refusal (an answer's is F39-R2's)."""
     nodes = {str(n.get("node_id")): n for n in graph.get("nodes", []) if isinstance(n, dict)}
     root = graph.get("root")
     status = nodes.get(str(root), {}).get("status")
@@ -175,33 +186,61 @@ def check_statements(doc: dict[str, Any], graph: dict[str, Any], target_id: str)
         raise ApiError(
             409,
             "explanation-root-unproved",
-            f"the root of {target_id}, {root}, is {status or 'not on the graph'}, not proved; an "
-            "explanation is of a settled proof, and is filed once the root is proved (F38-R2)",
+            f"the root of {target_id}, {root}, is {status or 'not on the graph'}, not proved; "
+            f"{why}",
             details={"target_id": target_id, "root": root, "status": status},
         )
+    return nodes
+
+
+def check_named(  # noqa: PLR0913 — one named statement, and who names it
+    nodes: dict[str, dict[str, Any]],
+    named: dict[str, Any],
+    target_id: str,
+    *,
+    subject: str,
+    noun: str,
+    details: dict[str, Any],
+    rule: str = "F38-R2",
+) -> None:
+    """One statement a record names is the target's, at the hash the products publish for it.
+    ``subject`` names what names it ("part p1", "the answer") and ``noun`` what was drafted."""
+    node = nodes.get(named["id"])
+    details = {**details, "statement": named["id"], "hash": named["hash"]}
+    if node is None:
+        raise ApiError(
+            400,
+            "explanation-statement-unknown",
+            f"{subject} names {named['id']}, which is not a statement of {target_id} ({rule})",
+            details=details,
+        )
+    published = node.get("statement_hash")
+    if named["hash"] != published:
+        raise ApiError(
+            409,
+            "explanation-hash-differs",
+            f"{subject} names {named['id']} at {named['hash'][:12]}…, and the "
+            f"graph publishes its statement at {str(published)[:12]}…: the {noun} was "
+            "drafted against another statement. Redraft it from the graph as it stands "
+            f"({rule})",
+            details={**details, "published": published},
+        )
+
+
+def check_statements(doc: dict[str, Any], graph: dict[str, Any], target_id: str) -> None:
+    """F38-R2 against the products: the root is proved, and every statement a part names is the
+    target's, at the hash the products publish for it."""
+    nodes = check_root(graph, target_id)
     for part in doc["parts"]:
         for named in part["statements"]:
-            node = nodes.get(named["id"])
-            details = {"part": part["id"], "statement": named["id"], "hash": named["hash"]}
-            if node is None:
-                raise ApiError(
-                    400,
-                    "explanation-statement-unknown",
-                    f"part {part['id']} names {named['id']}, which is not a statement of "
-                    f"{target_id} (F38-R2)",
-                    details=details,
-                )
-            published = node.get("statement_hash")
-            if named["hash"] != published:
-                raise ApiError(
-                    409,
-                    "explanation-hash-differs",
-                    f"part {part['id']} names {named['id']} at {named['hash'][:12]}…, and the "
-                    f"graph publishes its statement at {str(published)[:12]}…: the part was "
-                    "drafted against another statement. Redraft it from the graph as it stands "
-                    "(F38-R2)",
-                    details={**details, "published": published},
-                )
+            check_named(
+                nodes,
+                named,
+                target_id,
+                subject=f"part {part['id']}",
+                noun="part",
+                details={"part": part["id"]},
+            )
 
 
 def check_head(doc: dict[str, Any], target_dir: Path) -> None:

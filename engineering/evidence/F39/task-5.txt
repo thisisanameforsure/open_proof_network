@@ -1,0 +1,304 @@
+F39-T5 — the script: marks, the panel, the pop-in, the ask box, the verdict (R9-R13; AC7, AC8, AC9)
+====================================================================================================
+
+Tests: site/tests/test_f39_questions_browser.py (Playwright; 23 tests and 2 screenshot captures).
+`make verify` installs no browser and skips this file, so its output is pasted here.
+Fixture: the settled synthetic problem, a twelve-second test card for the video, a two-second one
+for every answer's clip (real media, made by ffmpeg), three answers on the record (viewers' at
+0:05, the drafter's at 0:08, and one at 0:00 whose stored manifest does not hash to what its
+record names), and the service as a stub on page.route: signed out, signed in, signed in as a
+moderator, answering 503, and not answering at all; plus a site rendered with no service.
+
+Command (red and green):
+  uv run --frozen --with 'playwright==1.58.0' python -m pytest site/tests/test_f39_questions_browser.py
+
+Before the red run the seams went in at today's behaviour, so a failure is the missing behaviour
+and not a missing name: watch.js publishes window.OPNWatch (nothing reads it), render.py loads
+/questions.js on a page with a video, and static/questions.js was a script that does nothing.
+The one test green in the red run is a guard: with scripts off the page reads as T4 left it.
+
+RED
+---
+22 failed, 1 passed, 2 skipped in 213.77s (0:03:33)
+each failure, by its own assertion or the element it waited six seconds for:
+test_marks_stand_on_the_bar_where_questions_are_pinned
+    AssertionError: assert [] == ['?1', '?1', '?2', '?1', '?1']
+test_the_panel_lists_every_part_first_and_then_the_part_that_plays
+    AssertionError: assert [] == ['Where it st...e two lemmas']
+test_viewers_questions_are_listed_with_who_asked_and_how_many
+    AssertionError: assert 'Questions on this video · 3' == 'Questions in this part · 5'
+test_a_viewer_s_words_are_text_and_never_markup
+    playwright._impl._errors.TimeoutError: Locator.text_content: Timeout 6000ms exceeded.
+    - waiting for locator(".q-entry").filter(has_text="is this markup or only text?").locator(".q-question")
+test_an_answer_plays_in_the_player_s_place_and_back_returns[1440]
+    playwright._impl._errors.TimeoutError: Locator.click: Timeout 6000ms exceeded.
+    - waiting for locator(".q-entry").filter(has_text="Why are both lemmas needed and not just one of them?").locator(".q-watch")
+test_an_answer_plays_in_the_player_s_place_and_back_returns[390]
+    playwright._impl._errors.TimeoutError: Page.click: Timeout 6000ms exceeded.
+    - waiting for locator(".q-bar-list")
+test_back_plays_again_only_if_it_was_playing_and_escape_goes_back
+    playwright._impl._errors.TimeoutError: Locator.click: Timeout 6000ms exceeded.
+    - waiting for locator(".q-entry").filter(has_text="What does swapping the two halves mean here?").locator(".q-watch")
+test_an_answer_whose_manifest_differs_is_offered_as_prose_only
+    playwright._impl._errors.TimeoutError: Page.wait_for_function: Timeout 6000ms exceeded.
+test_the_switch_still_keeps_the_reader_s_place_after_an_answer
+    playwright._impl._errors.TimeoutError: Locator.click: Timeout 6000ms exceeded.
+    - waiting for locator(".q-entry").filter(has_text="Why are both lemmas needed and not just one of them?").locator(".q-watch")
+test_a_signed_in_viewer_asks_at_the_time_the_video_stands_at
+    playwright._impl._errors.TimeoutError: Locator.text_content: Timeout 6000ms exceeded.
+    - waiting for locator(".q-at")
+test_a_refusal_is_said_in_words_and_nothing_is_listed[400-question-invalid-A question is 10 to 300 characters on one line.]
+    playwright._impl._errors.TimeoutError: Locator.fill: Timeout 6000ms exceeded.
+    - waiting for locator(".q-input")
+test_a_refusal_is_said_in_words_and_nothing_is_listed[429-rate-limited-You have asked as many questions as one person may for now. Try again later.]
+    playwright._impl._errors.TimeoutError: Locator.fill: Timeout 6000ms exceeded.
+    - waiting for locator(".q-input")
+test_a_refusal_is_said_in_words_and_nothing_is_listed[500-internal-The service said no in its own words.]
+    playwright._impl._errors.TimeoutError: Locator.fill: Timeout 6000ms exceeded.
+    - waiting for locator(".q-input")
+test_same_question_and_hide
+    playwright._impl._errors.TimeoutError: Locator.text_content: Timeout 6000ms exceeded.
+    - waiting for locator(".q-entry").filter(has_text="Why swap before regrouping and not after?").locator(".q-same")
+test_a_moderator_may_hide_any_question
+    AssertionError: every viewer's question, answered or not
+test_a_signed_out_viewer_is_sent_to_the_sign_in
+    playwright._impl._errors.TimeoutError: Locator.text_content: Timeout 6000ms exceeded.
+    - waiting for locator(".q-ask a")
+test_did_this_answer_it
+    playwright._impl._errors.TimeoutError: Locator.click: Timeout 6000ms exceeded.
+    - waiting for locator(".q-entry").filter(has_text="Why are both lemmas needed and not just one of them?").locator(".q-watch")
+test_without_the_service_the_record_s_answers_still_work[down]
+    playwright._impl._errors.TimeoutError: Locator.text_content: Timeout 6000ms exceeded.
+    - waiting for locator(".q-ask")
+test_without_the_service_the_record_s_answers_still_work[gone]
+    playwright._impl._errors.TimeoutError: Locator.text_content: Timeout 6000ms exceeded.
+    - waiting for locator(".q-ask")
+test_without_the_service_the_record_s_answers_still_work[absent]
+    playwright._impl._errors.TimeoutError: Locator.text_content: Timeout 6000ms exceeded.
+    - waiting for locator(".q-ask")
+test_on_a_phone_two_buttons_open_the_panel_and_the_ask_box
+    AssertionError: assert (not False and not True)
+test_on_a_wide_window_the_marks_show_and_the_two_buttons_do_not
+    AssertionError: assert (False)
+
+A second red, found by looking at the first phone screenshot: with the panel opened by its button
+on a phone, the panel's head sat under the bar that sticks to the top of the window. The test got
+the assertion first (-k on_a_phone):
+E       AssertionError: the panel's head is clear of the bar
+E       assert 15.203125 >= ((0 + 70) - 1)
+1 failed, 24 deselected in 13.64s
+then `.q-panel, .q-ask { scroll-margin-top: 90px }` made it pass.
+
+GREEN  (same command, -v, with OPN_SHOTS set so the four screenshots are captured)
+---------------------------------------------------------------------------------
+collected 25 items
+
+site/tests/test_f39_questions_browser.py::test_marks_stand_on_the_bar_where_questions_are_pinned PASSED [  4%]
+site/tests/test_f39_questions_browser.py::test_the_panel_lists_every_part_first_and_then_the_part_that_plays PASSED [  8%]
+site/tests/test_f39_questions_browser.py::test_viewers_questions_are_listed_with_who_asked_and_how_many PASSED [ 12%]
+site/tests/test_f39_questions_browser.py::test_a_viewer_s_words_are_text_and_never_markup PASSED [ 16%]
+site/tests/test_f39_questions_browser.py::test_an_answer_plays_in_the_player_s_place_and_back_returns[1440] PASSED [ 20%]
+site/tests/test_f39_questions_browser.py::test_an_answer_plays_in_the_player_s_place_and_back_returns[390] PASSED [ 24%]
+site/tests/test_f39_questions_browser.py::test_back_plays_again_only_if_it_was_playing_and_escape_goes_back PASSED [ 28%]
+site/tests/test_f39_questions_browser.py::test_an_answer_whose_manifest_differs_is_offered_as_prose_only PASSED [ 32%]
+site/tests/test_f39_questions_browser.py::test_the_switch_still_keeps_the_reader_s_place_after_an_answer PASSED [ 36%]
+site/tests/test_f39_questions_browser.py::test_a_signed_in_viewer_asks_at_the_time_the_video_stands_at PASSED [ 40%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_is_said_in_words_and_nothing_is_listed[400-question-invalid-A question is 10 to 300 characters on one line.] PASSED [ 44%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_is_said_in_words_and_nothing_is_listed[429-rate-limited-You have asked as many questions as one person may for now. Try again later.] PASSED [ 48%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_is_said_in_words_and_nothing_is_listed[500-internal-The service said no in its own words.] PASSED [ 52%]
+site/tests/test_f39_questions_browser.py::test_same_question_and_hide PASSED [ 56%]
+site/tests/test_f39_questions_browser.py::test_a_moderator_may_hide_any_question PASSED [ 60%]
+site/tests/test_f39_questions_browser.py::test_a_signed_out_viewer_is_sent_to_the_sign_in PASSED [ 64%]
+site/tests/test_f39_questions_browser.py::test_did_this_answer_it PASSED [ 68%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[down] PASSED [ 72%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[gone] PASSED [ 76%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[absent] PASSED [ 80%]
+site/tests/test_f39_questions_browser.py::test_on_a_phone_two_buttons_open_the_panel_and_the_ask_box PASSED [ 84%]
+site/tests/test_f39_questions_browser.py::test_on_a_wide_window_the_marks_show_and_the_two_buttons_do_not PASSED [ 88%]
+site/tests/test_f39_questions_browser.py::test_without_script_the_lists_are_read_as_before PASSED [ 92%]
+site/tests/test_f39_questions_browser.py::test_screenshots[1440] PASSED  [ 96%]
+site/tests/test_f39_questions_browser.py::test_screenshots[390] PASSED   [100%]
+
+============================= 25 passed in 29.99s ==============================
+
+The older browser tests on the same page and player
+(… python -m pytest site/tests/test_f36_one_page_browser.py site/tests/test_watch_browser.py):
+14 passed in 23.98s
+
+Fast tier. Three guards were added to site/tests/test_f39_questions.py, written after the seam
+and green from their first run (they are not red-first; they hold, without a browser, that the
+script is shipped and loads after watch.js only beside a video, and that it has no way to write
+markup from a string):
+(uv run --frozen pytest -q site/tests/test_f39_questions.py site/tests/test_f36_one_page.py
+ site/tests/test_watch.py site/tests/test_links.py)
+67 passed in 12.53s
+The whole site fast tier
+(uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" site/tests):
+1340 passed, 98 skipped in 197.07s (0:03:17)
+`make lint` and `make types`: both run bare, exit 0.
+
+Measured at 1440 and 390 (R13)
+------------------------------
+(a scratch run over the same fixture, service stub signed in, video standing at 0:07; heights are
+of every button, link, input and summary in sight)
+width 1440: panel shown: scrollWidth, innerWidth = [1440, 1440]
+width 1440: marks visible = True; two buttons visible = False
+width 1440: pop-in shown: scrollWidth, innerWidth = [1440, 1440]
+width 390: panel shown: scrollWidth, innerWidth = [390, 390]
+  390 .q-bar:    44 px  q-bar-list ? 5 questions here
+  390 .q-bar:    44 px  q-bar-ask Ask at 0:07
+  390 #questions:    44 px  watch-jump q-time 0:05
+  390 #questions:    44 px  btn btn-secondary btn-small q-watch Watch answer · 0:02
+  390 #questions:    44 px  q-link q-readit Read
+  390 #questions:    44 px  watch-jump q-time 0:06
+  390 #questions:    44 px  q-link q-same Same question
+  390 #questions:    44 px  watch-jump q-time 0:06
+  390 #questions:    44 px  q-link q-same Same question
+  390 #questions:    44 px  watch-jump q-time 0:08
+  390 #questions:    44 px  btn btn-secondary btn-small q-watch Watch answer · 0:02
+  390 #questions:    44 px  q-link q-readit Read
+  390 #questions:    44 px  watch-jump q-time 0:09
+  390 #questions:    44 px  q-link q-hide Hide
+  390 #questions:    44 px  q-input
+  390 #questions:    44 px  btn btn-primary q-send Ask
+width 390: marks visible = False; two buttons visible = True
+width 390: pop-in shown: scrollWidth, innerWidth = [390, 390]
+  390 .popin:    44 px  btn btn-primary popin-back Back to 0:07
+  390 .popin:    44 px  popin-tab Video
+  390 .popin:    44 px  popin-tab Read it instead
+  390 .popin:    44 px  btn btn-secondary popin-yes Yes
+  390 .popin:    44 px  btn btn-secondary popin-follow Not quite — ask a follow-up
+
+Screenshots (synthetic words and ffmpeg test cards only), each the whole page from its top:
+  engineering/evidence/F39/task-5-1440.png        the video view: marks above the bar, the panel
+  engineering/evidence/F39/task-5-390.png         a phone: the two buttons, the panel opened
+  engineering/evidence/F39/task-5-popin-1440.png  an answer in the player's place
+  engineering/evidence/F39/task-5-popin-390.png   the same on a phone
+Looked at before writing this: the first phone capture is what showed the panel's head under the
+sticky bar (fixed above, and the captures retaken).
+
+What a test found that was the test's fault, not the page's
+-----------------------------------------------------------
+The first mark test failed in development because a click on a mark landed the video at 0:00
+(logged: `seeked t=0.088` after `currentTime = 6`). The standard library's file server answers
+every request with the whole file and never a byte range; with a server that answers ranges the
+same click logged `seeked t=6.055`. The older tests move inside a three-second card and pass on
+the plain server, presumably because so small a file is loaded whole. The test server in this
+file answers ranges (_Ranged), as a browser needs of any origin to move in a longer video; that
+the live origin does was not probed here (the live video's part jumps, F38, rely on the same).
+The page's code did not change for this.
+
+Not verified here
+-----------------
+- The service itself: every call is against the stub written from the spec's section 5.
+- Real studio media: clips are ffmpeg test cards with hand-written manifests and captions.
+- Any browser but Chromium (Playwright 1.58, headless). Safari's own caption drawing and its
+  full-screen video are not exercised.
+- The live content policy: only CloudFront sets it. The template's policy is read by
+  test_the_served_policy_fits_what_the_questions_need (T4); nothing in the stack changed.
+
+Files outside the brief's list
+------------------------------
+site/tests/test_watch_browser.py: video_bytes() takes `seconds` and `source` (defaults unchanged),
+so this file can make a longer card and a second one that looks different.
+
+FOLLOW-UP — the page and the tests' stand-in service held to the service as built
+=================================================================================
+
+After T5 was committed the service builder's notes arrived (branch f39-service, 2d8a357b). Read
+against api/opn_api/questions.py on that branch, the page already agreed on: every call through
+window.OPN.call (credentials and X-OPN-Web: 1, the reads too); "n have this question" only above
+1, the asker counted; no "Same question" on one's own; verdicts[hash].mine as "yes"/"no"/null;
+Retry-After unused; the list's order not relied on (the page orders by time itself).
+
+Two things differed, and the tests' stand-in differed in more:
+1. The page replaced the service's refusal messages with one sentence per code. The service's are
+   written for a reader and say more ("A question is at least 10 characters; this one is 9.";
+   which of the two limits was met), and question-invalid is also what a time past the video's
+   length gets, for which "A question is 10 to 300 characters" was simply wrong.
+2. A time is sent to a tenth of a second; rounded up at the very end of a video whose length is
+   not a whole tenth it passed the length, which the service refuses (400 question-invalid, t).
+3. The stand-in validated nothing, returned fixed answers, listed in its own order, and worded
+   its 401 itself. It now refuses what the service refuses, in the service's order and words
+   (unknown-field, not-signed-in, question-invalid by field, row-unknown, answer-unknown,
+   rate-limited, arguments-invalid, question-unknown, not-yours), counts "same" with the asker
+   in it, keeps verdicts per person, hides rather than forgets, lists by row then newest first,
+   and answers every response no-store.
+
+RED  (page unchanged; the stand-in and the tests first)
+---
+5 failed, 24 passed, 2 skipped in 25.85s
+test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed[short one-0-A question is at least 10 characters; this one is 9.]
+    wanted: A question is at least 10 characters; this one is 9.
+    page said: A question is 10 to 300 characters on one line.
+test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed[Why is the swap made at this point?-10-You can ask 10 questions an hour, and you h
+    wanted: You can ask 10 questions an hour, and you have. Try again later.
+    page said: You have asked as many questions as one person may for now. Try again later.
+test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[400-doc0-This could not be sent as the page had it. Reload the page and try again.]
+    wanted: This could not be sent as the page had it. Reload the page and try again.
+    page said: A question is 10 to 300 characters on one line.
+test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[400-doc1-This could not be sent as the page had it. Reload the page and try again.]
+    wanted: This could not be sent as the page had it. Reload the page and try again.
+    page said: unknown field x; this route accepts t
+test_the_time_sent_is_never_past_the_video_s_length
+    wanted: Asked. It is listed as not answered yet.
+    page said: A question is 10 to 300 characters on one line.
+The 24 that pass are the 20 older tests, now against the stricter stand-in (the old refusal
+test's three cases are replaced by the ones here), and four guards new in this change: a
+question the service no longer has says so where it was clicked (404 question-unknown on "Same
+question" and on "Hide"), and three refusal cases the page already handled (a refusal with no
+message, a bare 502, a 500 with a message). The two skipped are the screenshot captures.
+
+GREEN  (questions.js: refuse() and send(); same command, -v)
+-----
+collected 31 items
+
+site/tests/test_f39_questions_browser.py::test_marks_stand_on_the_bar_where_questions_are_pinned PASSED [  3%]
+site/tests/test_f39_questions_browser.py::test_the_panel_lists_every_part_first_and_then_the_part_that_plays PASSED [  6%]
+site/tests/test_f39_questions_browser.py::test_viewers_questions_are_listed_with_who_asked_and_how_many PASSED [  9%]
+site/tests/test_f39_questions_browser.py::test_a_viewer_s_words_are_text_and_never_markup PASSED [ 12%]
+site/tests/test_f39_questions_browser.py::test_an_answer_plays_in_the_player_s_place_and_back_returns[1440] PASSED [ 16%]
+site/tests/test_f39_questions_browser.py::test_an_answer_plays_in_the_player_s_place_and_back_returns[390] PASSED [ 19%]
+site/tests/test_f39_questions_browser.py::test_back_plays_again_only_if_it_was_playing_and_escape_goes_back PASSED [ 22%]
+site/tests/test_f39_questions_browser.py::test_an_answer_whose_manifest_differs_is_offered_as_prose_only PASSED [ 25%]
+site/tests/test_f39_questions_browser.py::test_the_switch_still_keeps_the_reader_s_place_after_an_answer PASSED [ 29%]
+site/tests/test_f39_questions_browser.py::test_a_signed_in_viewer_asks_at_the_time_the_video_stands_at PASSED [ 32%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed[short one-0-A question is at least 10 characters; this one is 9.] PASSED [ 35%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed[Why is the swap made at this point?-10-You can ask 10 questions an hour, and you have. Try again later.] PASSED [ 38%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[400-doc0-This could not be sent as the page had it. Reload the page and try again.] PASSED [ 41%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[400-doc1-This could not be sent as the page had it. Reload the page and try again.] PASSED [ 45%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[404-doc2-The video has changed since this page loaded. Reload the page and ask again.] PASSED [ 48%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[502-doc3-The service answered 502.] PASSED [ 51%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[500-doc4-The service said no in its own words.] PASSED [ 54%]
+site/tests/test_f39_questions_browser.py::test_the_time_sent_is_never_past_the_video_s_length PASSED [ 58%]
+site/tests/test_f39_questions_browser.py::test_a_question_that_is_gone_says_so_where_it_was_clicked PASSED [ 61%]
+site/tests/test_f39_questions_browser.py::test_same_question_and_hide PASSED [ 64%]
+site/tests/test_f39_questions_browser.py::test_a_moderator_may_hide_any_question PASSED [ 67%]
+site/tests/test_f39_questions_browser.py::test_a_signed_out_viewer_is_sent_to_the_sign_in PASSED [ 70%]
+site/tests/test_f39_questions_browser.py::test_did_this_answer_it PASSED [ 74%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[down] PASSED [ 77%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[gone] PASSED [ 80%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[absent] PASSED [ 83%]
+site/tests/test_f39_questions_browser.py::test_on_a_phone_two_buttons_open_the_panel_and_the_ask_box PASSED [ 87%]
+site/tests/test_f39_questions_browser.py::test_on_a_wide_window_the_marks_show_and_the_two_buttons_do_not PASSED [ 90%]
+site/tests/test_f39_questions_browser.py::test_without_script_the_lists_are_read_as_before PASSED [ 93%]
+site/tests/test_f39_questions_browser.py::test_screenshots[1440] PASSED  [ 96%]
+site/tests/test_f39_questions_browser.py::test_screenshots[390] PASSED   [100%]
+
+======================== 31 passed in 95.34s (0:01:35) =========================
+
+What changed in the page
+- A refusal is shown in the service's words. The page's own sentence is used for a refusal of
+  what the page sent and not of what the viewer wrote (arguments-invalid, unknown-field, and
+  question-invalid about a field other than the text: "This could not be sent as the page had
+  it. Reload the page and try again."), and for a refusal that comes with no message.
+- The time sent is capped at the length the record gives (the section's data-seconds).
+The page's look did not change; the four screenshots stand as taken.
+
+The whole site fast tier again
+(uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" site/tests):
+1340 passed, 98 skipped in 173.73s (0:02:53)
+`make lint` and `make types`: both run bare, exit 0.
+
+Still not verified: the service itself. The stand-in was written from the service's source on
+its branch, not run against it; the two meet at the merge.

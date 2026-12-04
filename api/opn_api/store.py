@@ -13,6 +13,7 @@ dependency here and part of the Lambda runtime there.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
@@ -58,6 +59,22 @@ KEY_REVIEW_NOTICE = "reviewnotice#"
 #: ``<pr>@<expires epoch>`` in the tokens table, added to and pruned atomically; an entry past its
 #: time is ignored and pruned by the next reader.
 KEY_RECENT_MERGES = "submissions#recentmerges"
+#: F39-T3 (R5, R6): viewers' questions on an explanation: soft state with no TTL, in the tokens
+#: table. ``questions#<target>`` is a target's index: the string set ``ids`` of its page numbers,
+#: and the string set ``answers`` of the answer hashes anyone has given a verdict on.
+#: ``questions#<target>#<page>`` is one page: an attribute ``q.<id>`` per question (the record as
+#: asked, written once), ``same.<id>`` (the string set of logins who have the question too),
+#: ``answer.<id>`` (the answer recorded as answering it) and ``hidden`` (the string set of hidden
+#: ids), each changed by one atomic update of one attribute, so two people acting at once lose
+#: nothing. Listing a target then costs its index and a few pages, never a read per question.
+KEY_QUESTIONS = "questions#"
+#: ``questionverdict#<target>#<answer>``: an attribute ``v.<login>`` per person, true or false.
+KEY_QUESTION_VERDICTS = "questionverdict#"
+#: Questions to a page. A DynamoDB item holds 400 KB and a question as asked is under 2 KB, so
+#: a page of 25 leaves each question some 14 KB for the logins that have it too.
+QUESTIONS_PER_PAGE = 25
+#: ``q-<page>-<ULID>``: the store's id of a question; the page is where DynamoDB keeps it.
+QUESTION_ID_RE = re.compile(r"^q-(?P<page>0|[1-9][0-9]{0,8})-(?P<ulid>[0-9A-HJKMNP-TV-Z]{26})$")
 
 
 class ConflictError(Exception):
@@ -171,6 +188,53 @@ class CheckLog:
     axle_request_id: str | None
     upstream_status: int | None
     latency_ms: int
+
+
+@dataclass(frozen=True)
+class Question:
+    """One viewer's question about a line of a target's explanation video (F39-R5): soft state,
+    never on the graph. ``by`` is the asker's GitHub login as GitHub spells it; ``same`` the
+    casefolded logins of the others who have the question too, sorted; ``answer`` the merged
+    answer a steward or curator recorded as answering it; ``follows`` the answer it follows up.
+    Operational, never evidentiary."""
+
+    id: str
+    target_id: str
+    explanation: str
+    part: str
+    row: str
+    t: float
+    text: str
+    by: str
+    asked_at: str
+    follows: str | None = None
+    same: tuple[str, ...] = ()
+    answer: str | None = None
+    hidden: bool = False
+
+
+def question_page(question_id: str) -> int | None:
+    """The page a question id names, or ``None`` for a string that is no question id."""
+    m = QUESTION_ID_RE.match(question_id)
+    return int(m.group("page")) if m else None
+
+
+def _as_asked(question: Question, page: int) -> Question:
+    """A question as a store keeps a new one: under the store's id, its seconds a float, and
+    nothing said of it yet."""
+    return replace(
+        question,
+        id=f"q-{page}-{question.id}",
+        t=float(question.t),
+        same=(),
+        answer=None,
+        hidden=False,
+    )
+
+
+def _question_order(question: Question) -> tuple[str, str]:
+    """What "newest first" sorts on, descending: when it was asked, then its id's ULID."""
+    return question.asked_at, question.id.rsplit("-", 1)[-1]
 
 
 class Store(Protocol):
@@ -320,6 +384,43 @@ class Store(Protocol):
         set union, so two runs cannot lose each other's ids); an empty set writes nothing."""
         ...
 
+    def add_question(self, question: Question) -> Question:
+        """F39-R5: keep a new question of ``question.target_id``. ``question.id`` arrives as a
+        bare ULID; the store answers the question under its own id, ``q-<page>-<ulid>``, with
+        nothing said of it yet. A question does not expire."""
+        ...
+
+    def get_question(self, target_id: str, question_id: str) -> Question | None:
+        """The question, hidden or not; ``None`` when the target has none under that id."""
+        ...
+
+    def list_questions(self, target_id: str, limit: int) -> list[Question]:
+        """The target's questions that are not hidden, newest first, at most ``limit``."""
+        ...
+
+    def add_question_same(self, target_id: str, question_id: str, login: str) -> None:
+        """F39-R6: ``login`` has the question too. A set union, so saying it twice counts once
+        and two people saying it at once both count. The caller has read the question."""
+        ...
+
+    def hide_question(self, target_id: str, question_id: str) -> None:
+        """F39-R6: the question leaves every list; hiding twice is once."""
+        ...
+
+    def answer_question(self, target_id: str, question_id: str, answer: str) -> None:
+        """F39-R6: record ``answer`` (a merged answer's hash) as answering the question; the
+        latest is kept."""
+        ...
+
+    def put_verdict(self, target_id: str, answer: str, login: str, helped: bool) -> None:
+        """F39-R6: whether ``answer`` answered the question for ``login``; one per login per
+        answer, the latest kept."""
+        ...
+
+    def list_verdicts(self, target_id: str) -> dict[str, dict[str, bool]]:
+        """Every verdict on the target's answers: answer hash, then login, then ``helped``."""
+        ...
+
 
 # --- memory ------------------------------------------------------------------------------------
 
@@ -342,6 +443,8 @@ class MemoryStore:
     checks: dict[str, CheckLog] = field(default_factory=dict)
     review_notices: dict[str, set[str]] = field(default_factory=dict)
     recent_merges: dict[int, datetime] = field(default_factory=dict)
+    questions: dict[str, dict[str, Question]] = field(default_factory=dict)
+    question_verdicts: dict[str, dict[str, dict[str, bool]]] = field(default_factory=dict)
 
     def check(self) -> list[str]:
         return []
@@ -530,6 +633,46 @@ class MemoryStore:
     def forget_merged(self, pr_number: int) -> None:
         self.recent_merges.pop(pr_number, None)
 
+    # --- viewers' questions (F39-T3) -----------------------------------------------------------
+
+    def add_question(self, question: Question) -> Question:
+        held = self.questions.setdefault(question.target_id, {})
+        kept = _as_asked(question, len(held) // QUESTIONS_PER_PAGE)
+        held[kept.id] = kept
+        return kept
+
+    def get_question(self, target_id: str, question_id: str) -> Question | None:
+        return self.questions.get(target_id, {}).get(question_id)
+
+    def list_questions(self, target_id: str, limit: int) -> list[Question]:
+        live = [q for q in self.questions.get(target_id, {}).values() if not q.hidden]
+        live.sort(key=_question_order, reverse=True)
+        return live[:limit]
+
+    def _change_question(self, target_id: str, question_id: str, **changes: Any) -> None:
+        found = self.get_question(target_id, question_id)
+        if found is not None:
+            self.questions[target_id][question_id] = replace(found, **changes)
+
+    def add_question_same(self, target_id: str, question_id: str, login: str) -> None:
+        found = self.get_question(target_id, question_id)
+        if found is not None:
+            same = tuple(sorted({*found.same, login}))
+            self._change_question(target_id, question_id, same=same)
+
+    def hide_question(self, target_id: str, question_id: str) -> None:
+        self._change_question(target_id, question_id, hidden=True)
+
+    def answer_question(self, target_id: str, question_id: str, answer: str) -> None:
+        self._change_question(target_id, question_id, answer=answer)
+
+    def put_verdict(self, target_id: str, answer: str, login: str, helped: bool) -> None:
+        self.question_verdicts.setdefault(target_id, {}).setdefault(answer, {})[login] = helped
+
+    def list_verdicts(self, target_id: str) -> dict[str, dict[str, bool]]:
+        held = self.question_verdicts.get(target_id, {})
+        return {answer: dict(votes) for answer, votes in held.items()}
+
 
 def _unique_keys(identity: Identity) -> list[tuple[str, str]]:
     return [
@@ -605,7 +748,10 @@ class DynamoStore:
     TTL: ``submission#<ulid>`` is the record, ``submissionpr#<n>`` points a pull-request number at
     it, and ``submissions#open`` holds the open ids as a string set. Fast checks (F13-T4)
     are ``check#<ulid>`` records, also without TTL, and ``reviewnotice#<target>`` holds the
-    review questions a notice has named as a string set (F26-T11).
+    review questions a notice has named as a string set (F26-T11). Viewers' questions on an
+    explanation (F39-T3) are ``questions#<target>`` (the index of a target's pages),
+    ``questions#<target>#<page>`` (a page of questions, an attribute each) and
+    ``questionverdict#<target>#<answer>`` (who said an answer helped), all without TTL.
     claims: ``id`` — one row per claim; the registry is read by scan (Stage 0 volume).
     """
 
@@ -1037,6 +1183,140 @@ class DynamoStore:
                 ExpressionAttributeNames={"#ids": "ids"},
                 ExpressionAttributeValues={":one": gone},
             )
+
+    # --- viewers' questions (F39-T3): an index and pages per target, no TTL --------------------
+
+    def _soft(self, key: str) -> dict[str, Any]:
+        """One soft-state item, read consistently: a page that has just been written is read
+        back as written (a person sees the question they asked)."""
+        found = self._tokens.get_item(Key={"key": key}, ConsistentRead=True).get("Item")
+        return dict(found) if found else {}
+
+    def _set_attribute(self, key: str, name: str, value: Any) -> None:
+        self._tokens.update_item(
+            Key={"key": key},
+            UpdateExpression="SET #a = :v",
+            ExpressionAttributeNames={"#a": name},
+            ExpressionAttributeValues={":v": storable(value)},
+        )
+
+    def _add_to_set(self, key: str, name: str, member: str) -> None:
+        self._tokens.update_item(
+            Key={"key": key},
+            UpdateExpression="ADD #ids :one",
+            ExpressionAttributeNames={"#ids": name},
+            ExpressionAttributeValues={":one": {member}},
+        )
+
+    def _question_pages(self, target_id: str) -> list[int]:
+        index = self._soft(KEY_QUESTIONS + target_id)
+        return sorted(int(p) for p in index.get("ids") or () if str(p).isdigit())
+
+    def _page_questions(self, target_id: str, page: int) -> list[Question]:
+        item = self._soft(_question_page_key(target_id, page))
+        hidden = {str(i) for i in item.get("hidden") or ()}
+        out: list[Question] = []
+        for name, record in item.items():
+            if not name.startswith("q.") or not isinstance(record, dict):
+                continue
+            question_id = name[2:]
+            out.append(
+                _question(
+                    plain(dict(record)),
+                    same=item.get("same." + question_id),
+                    answer=item.get("answer." + question_id),
+                    hidden=question_id in hidden,
+                )
+            )
+        return out
+
+    def add_question(self, question: Question) -> Question:
+        target_id = question.target_id
+        pages = self._question_pages(target_id)
+        page = pages[-1] if pages else 0
+        if pages and len(self._page_questions(target_id, page)) >= QUESTIONS_PER_PAGE:
+            page += 1  # the newest page is full: two askers at once may both open the next
+        if page not in pages:
+            self._add_to_set(KEY_QUESTIONS + target_id, "ids", str(page))
+        kept = _as_asked(question, page)
+        record = {k: v for k, v in asdict(kept).items() if k not in ("same", "answer", "hidden")}
+        self._set_attribute(_question_page_key(target_id, page), "q." + kept.id, record)
+        return kept
+
+    def get_question(self, target_id: str, question_id: str) -> Question | None:
+        page = question_page(question_id)
+        if page is None:
+            return None
+        for found in self._page_questions(target_id, page):
+            if found.id == question_id:
+                return found
+        return None
+
+    def list_questions(self, target_id: str, limit: int) -> list[Question]:
+        out: list[Question] = []
+        for page in reversed(self._question_pages(target_id)):
+            out.extend(q for q in self._page_questions(target_id, page) if not q.hidden)
+            if len(out) >= limit:
+                break
+        out.sort(key=_question_order, reverse=True)
+        return out[:limit]
+
+    def add_question_same(self, target_id: str, question_id: str, login: str) -> None:
+        page = question_page(question_id)
+        if page is not None:
+            key = _question_page_key(target_id, page)
+            self._add_to_set(key, "same." + question_id, login)
+
+    def hide_question(self, target_id: str, question_id: str) -> None:
+        page = question_page(question_id)
+        if page is not None:
+            self._add_to_set(_question_page_key(target_id, page), "hidden", question_id)
+
+    def answer_question(self, target_id: str, question_id: str, answer: str) -> None:
+        page = question_page(question_id)
+        if page is not None:
+            key = _question_page_key(target_id, page)
+            self._set_attribute(key, "answer." + question_id, answer)
+
+    def put_verdict(self, target_id: str, answer: str, login: str, helped: bool) -> None:
+        self._add_to_set(KEY_QUESTIONS + target_id, "answers", answer)
+        self._set_attribute(_verdict_key(target_id, answer), "v." + login, helped)
+
+    def list_verdicts(self, target_id: str) -> dict[str, dict[str, bool]]:
+        index = self._soft(KEY_QUESTIONS + target_id)
+        out: dict[str, dict[str, bool]] = {}
+        for answer in sorted(str(a) for a in index.get("answers") or ()):
+            item = self._soft(_verdict_key(target_id, answer))
+            votes = {name[2:]: bool(said) for name, said in item.items() if name.startswith("v.")}
+            if votes:
+                out[answer] = votes
+        return out
+
+
+def _question_page_key(target_id: str, page: int) -> str:
+    return f"{KEY_QUESTIONS}{target_id}#{page}"
+
+
+def _verdict_key(target_id: str, answer: str) -> str:
+    return f"{KEY_QUESTION_VERDICTS}{target_id}#{answer}"
+
+
+def _question(record: dict[str, Any], *, same: Any, answer: Any, hidden: bool) -> Question:
+    return Question(
+        id=str(record["id"]),
+        target_id=str(record["target_id"]),
+        explanation=str(record["explanation"]),
+        part=str(record["part"]),
+        row=str(record["row"]),
+        t=float(record["t"]),  # ``plain`` hands a whole number back as an int
+        text=str(record["text"]),
+        by=str(record["by"]),
+        asked_at=str(record["asked_at"]),
+        follows=_optional_str(record.get("follows")),
+        same=tuple(sorted(str(s) for s in same or ())),
+        answer=_optional_str(answer),
+        hidden=hidden,
+    )
 
 
 def _optional(value: Any) -> str | None:

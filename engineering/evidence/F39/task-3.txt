@@ -1,0 +1,92 @@
+F39-T3 — viewers' questions on an explanation: six routes over soft state (R5, R6, R7; AC4, AC5).
+Worktree agent-a49155fb6e9b46c30, branch f39-service, on 0233ac28 (F39-T2).
+Verification command: uv run --frozen pytest -q api/tests/test_explanation_questions.py
+
+== Red (2026-12-04), the seams in at today's behaviour ==
+The test file api/tests/test_explanation_questions.py written first: 32 test functions, 128
+cases (every route test runs on both stores; the five writes and the validation rules are
+parametrised). To make it fail on the behaviour and not on a missing name, the seams went in
+first and nothing else:
+  - the six routes in routes.py (web, F39, their D-35 cells, their lines in the index), served by
+    a stub module answering 501 not-built;
+  - store.Question, the eight Store methods, and both stores keeping nothing (add answers the
+    question and stores nothing; get is None; the lists are empty);
+  - the two settings, the context's per-target cache, the fake table's one new expression.
+
+$ uv run --frozen pytest -q api/tests/test_explanation_questions.py -p no:warnings --tb=line
+127 failed, 1 passed
+  118 x "assert 501 == <status>" (or the same inside a tuple): every route case, on both
+        stores. Among them AC4's five: a signed-out write is 401 and stores nothing (10), a
+        question appears under the asker's login (2), a second "same" counts once (2), a
+        stranger cannot hide and a steward can (2), the eleventh question in the hour is 429
+        (2); the cookie's cross-site rule (10); a bearer is not a sign-in (10); the 17 rules of
+        a question one by one (34); row-unknown, no-explanation, follows, the day limit, the
+        list's order, cap and dropped rows, /answered and its malformed bodies, /verdict; and
+        AC5's test (2), which drives all six routes.
+    8 x the stores keeping nothing: "None == Question(id='q-0-01JABC…')", "[] == ['q-0-…']",
+        "{} == {'aaa…': {'bob': True}}" (round trip, paging, same and answer, verdicts; each on
+        memory and DynamoDB).
+    1 x KeyError 'not-signed-in': the catalog has no row for the new refusals.
+  passed: test_the_six_routes_are_the_sites_own, which reads the rows the seam itself added.
+
+$ uv run --frozen pytest -q api/tests/test_routes.py api/tests/test_finding_unknown_fields.py \
+    gate/tests/test_error_codes.py -p no:warnings --tb=line
+3 failed, 54 passed
+  test_routes::test_routes_match_d35             the write rows gained the questions rows, and
+                                                 'GET /explanations/questions' is a read
+  test_finding_unknown_fields::test_the_table_covers_every_body_taking_write_route
+                                                 five new POST routes with no row in the table
+  test_error_codes::test_catalog_keys_equal_the_emitted_codes   (the stub's own 'not-built')
+
+== Green ==
+api/opn_api/questions.py (get_questions, post_question, post_same, post_hide, post_answered,
+post_verdict; head_of reads the head explanation's rows and the merged answers with the gate's
+readers and keeps them per target while the files' names stand); store.py (Question, eight
+methods on the protocol, MemoryStore, DynamoStore: questions#<target> index, pages of 25,
+questionverdict#<target>#<answer>, one atomic update of one attribute per change, no TTL, the
+tokens table, no new table, index or stack parameter); routes.py; config.py
+(OPN_API_QUESTIONS_PER_HOUR / _PER_DAY, defaults 10 / 30); app.py (Context.explanation_heads);
+gate/opn_gate/codes.py (not-signed-in, question-invalid, question-unknown, row-unknown,
+no-explanation, answer-unknown, not-yours, not-a-steward); api/tests/test_store_seam.py (the
+fake table's SET #a = :v); test_routes.py and test_finding_unknown_fields.py (the tables).
+
+$ uv run --frozen pytest -q api/tests/test_explanation_questions.py -p no:warnings -p no:cacheprovider
+128 passed in 7.10s
+
+$ uv run --frozen pytest -q api/tests/test_explanation_questions.py api/tests/test_store_seam.py \
+    api/tests/test_routes.py api/tests/test_finding_unknown_fields.py gate/tests/test_error_codes.py
+287 passed in 9.50s
+
+$ uv run --frozen pytest -q api/tests -m "not lean and not docker" -p no:warnings
+2975 passed in 177.92s (0:02:57)
+
+$ uv run --frozen pytest -q gate/tests site/tests -m "not lean and not docker" \
+    -k "code or catalog or route or docs or guide or agents or error or schema or info"
+994 passed, 46 skipped, 5540 deselected in 113.29s     (the skips: no Playwright in this venv)
+
+$ make lint     All checks passed!  1180 files already formatted
+$ make types    Success: no issues found (gate 520, api 338, site 206 source files)
+
+== The tests bite: mutants, in memory (a pytest plugin, no file touched), memory-store cases ==
+Each line: the wrong implementation, then the run of the 65 memory-store cases under it.
+  the module holds a model client by name        1 failed   AC5's test (the name's origin)
+  asking sends the text to the model client      39 failed  AC5's test: ['__init__', 'complete'] == []
+  an MCP operation names a question route        1 failed   AC5's test
+  a bearer token counts as a sign-in             5 failed   test_a_bearer_token_is_not_a_sign_in x5
+  a second "same" by one person counts again     2 failed   AC4's same test, the store's
+  anyone may moderate                            4 failed   the stranger's hide, /answered, may_moderate
+  no limit                                       2 failed   the hour's and the day's
+  the limit charged before the question is read  2 failed   "a refused question spends none of the ten"
+  a hidden question stays listed                 3 failed   both hide tests, the store's paging
+  a row the head lacks counts as present         2 failed   row-unknown, the dropped row's list
+  a second verdict by one person counts again    2 failed   the verdict tally, the store's
+  control (nothing changed)                      65 passed
+The import allow-list, against copies of questions.py with one line added: "from opn_gate
+import models" -> ['models']; "import httpx" -> ['httpx']; "from opn_api import axle" ->
+['axle']; "from opn_api.mcp import reads" -> ['opn_api.mcp']; a function-level "from
+opn_gate.models import HttpxModelClient" -> ['opn_gate.models']; the module as written -> clean.
+
+== Not run here ==
+The lean and docker tiers (disk; the brief), the deployed routes, and DynamoDB itself: the
+DynamoDB half is driven through the seam's fake table, which serialises every value as boto3
+does. The Playwright tests are skipped in this venv.

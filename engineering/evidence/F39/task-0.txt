@@ -1,0 +1,22 @@
+F39-T0: the contract — decisions v3.56, PROTOCOL_VERSION 3.56, explanation-answer/v1 pinned,
+goldens, the shared reader gate/opn_gate/answers.py (2026-12-04)
+
+The owner's calls (AskUserQuestion, 2026-12-04): "All the way live"; "Real questions now".
+
+## uv run --frozen pytest -q gate/tests/test_answers_reader.py gate/tests/test_schemas.py \
+##   gate/tests/test_products.py gate/tests/test_finding_protocol_version.py
+167 passed in 67.56s
+
+## The reader is a new module, so its first red was a missing import, which proves nothing.
+## Three mutants, applied in memory as pytest plugins (-p), each turn one test red:
+m1 current() keeps superseded answers:           1 failed, 13 passed
+m2 shown() blind to a row's changed narration:   1 failed, 13 passed
+m3 chain_problems() always empty:                1 failed, 13 passed
+
+## Other worktrees' decisions docs read before taking the number: all at v3.55; none at v3.56.
+
+## The first pre-commit run: 1 failed, 8998 passed — gate/tests/test_error_codes.py: the reader's
+## five codes (answer-structure, answer-explanation-absent, answer-row-unknown,
+## answer-supersedes-unknown, answer-fork) were not in the catalog. Added to gate/opn_gate/codes.py.
+## uv run --frozen pytest -q gate/tests/test_error_codes.py gate/tests/test_answers_reader.py
+21 passed in 66.70s

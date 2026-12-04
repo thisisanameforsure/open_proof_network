@@ -376,6 +376,13 @@ async def submit_explanation(call: Call, args: dict[str, Any]) -> dict[str, Any]
     return await forward(call, "POST", "/explanations", body)
 
 
+async def submit_explanation_answer(call: Call, args: dict[str, Any]) -> dict[str, Any]:
+    """F39-R4 (D-35 v3.56): ``POST /explanations/answers``, body for body. No operation reads or
+    writes what a viewer asked on the page (F39-R7): an answer's question is the filer's words."""
+    body = present("submit_explanation_answer", args, "target_id", "record")
+    return await forward(call, "POST", "/explanations/answers", body)
+
+
 #: What ``POST /registrations`` reads (``opn_api.registrations.FIELDS``), sent under their names.
 REGISTRATION_FIELDS: tuple[str, ...] = (
     "target_id",
@@ -1491,6 +1498,31 @@ TOOLS: tuple[Tool, ...] = (
             ("target_id", "record"),
         ),
         submit_explanation,
+        write=True,
+    ),
+    # F39-T2 (D-3, D-35 v3.56): an answer to one question about one line of an explanation.
+    Tool(
+        "submit_explanation_answer",
+        "File an answer to one question about one line of a settled target's explanation video "
+        "(D-3 v3.56) as your identity: an explanation-answer/v1 record, landing as "
+        "targets/<id>/explanation/answers/<sha256>.yaml, named for the bytes you send. `author` "
+        "must be your pseudonym (403 author-not-bearer). Refused, nothing opened: 400 "
+        "record-invalid, 400 answer-structure, 409 explanation-root-unproved, 400 "
+        "explanation-statement-unknown, 409 explanation-hash-differs (against graph.json), 409 "
+        "answer-explanation-absent, 400 answer-row-unknown (`at` is not a row of a merged "
+        "version), 409 answer-supersedes-unknown, 409 answer-fork.",
+        params(
+            {
+                "target_id": ID_PARAM,
+                "record": {
+                    **RECORD_PARAM,
+                    "description": "The explanation-answer/v1 record: its YAML text, written "
+                    "byte for byte, or an object.",
+                },
+            },
+            ("target_id", "record"),
+        ),
+        submit_explanation_answer,
         write=True,
     ),
 )

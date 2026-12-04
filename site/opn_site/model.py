@@ -36,6 +36,7 @@ from opn_gate import (
     sources,
     watch,
 )
+from opn_gate import answers as answersmod
 from opn_gate import graph as graphmod
 from opn_gate import writeup as writeupmod
 
@@ -739,6 +740,10 @@ class TargetView:
     #: F38-R6: the explanation the problem page plays, ``None`` unless the root is proved and the
     #: target has one.
     explanation: ExplanationView | None = None
+    #: F39-R3, R8: the answers to questions on that explanation, as the shared reader sorts them:
+    #: those shown at a row of the version the page plays, and those held back with the reason.
+    #: ``None`` when the page plays no explanation.
+    answers: answersmod.Showing | None = None
 
     @property
     def root(self) -> str:
@@ -1813,6 +1818,16 @@ def _load_explanation(target_dir: Path, graph: dict[str, Any]) -> ExplanationVie
     return ExplanationView(hash=head.hash, doc=head.doc, signers=signers)
 
 
+def _load_answers(
+    target_dir: Path, explanation: ExplanationView | None
+) -> answersmod.Showing | None:
+    """F39-R3, R8: the answers to questions on the explanation the page plays, through the one
+    reader the gate and the service use: which are shown at which row of that version, and which
+    are held back and why. ``None`` when the page plays no explanation; a record that does not
+    read is passed over by the reader with a warning (C7)."""
+    return answersmod.shown(target_dir) if explanation is not None else None
+
+
 def load_site(root: Path, commit: str) -> Site:
     """Load a checkout and its products; raise ``SiteError`` on anything unrenderable."""
     root = root.resolve()
@@ -1844,6 +1859,7 @@ def load_site(root: Path, commit: str) -> Site:
             else ()
         )
         note_path = target_dir / "note.md"
+        explanation = _load_explanation(target_dir, graph)
         site.targets[target_id] = TargetView(
             target_id=target_id,
             graph=graph,
@@ -1865,6 +1881,7 @@ def load_site(root: Path, commit: str) -> Site:
             open_pairs=[dict(p) for p in graph.get("open_pairs") or []],
             review_records=_load_review(root, target_dir),
             groupings=_load_groupings(root, target_dir),
-            explanation=_load_explanation(target_dir, graph),
+            explanation=explanation,
+            answers=_load_answers(target_dir, explanation),
         )
     return site

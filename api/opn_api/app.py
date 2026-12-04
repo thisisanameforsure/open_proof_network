@@ -213,6 +213,10 @@ class Context:
     # F05-T20: the claims table as the registry last scanned it, with the holders' pseudonyms;
     # ``None`` until scanned, and again after a claim or a release through this process.
     claims_scan: CachedClaims | None = None
+    # F39-T3: what the question routes read of a target's explanation (its head version's rows
+    # and length, its merged answers), by target, kept while the names of the files it was read
+    # from stand (``questions.Head``): a version and an answer are named for their bytes.
+    explanation_heads: dict[str, Any] = field(default_factory=dict)
 
 
 Handler = Callable[[Context, Request], Awaitable[Response]]

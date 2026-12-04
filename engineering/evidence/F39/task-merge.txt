@@ -1,0 +1,16 @@
+F39: the three builders' branches merged on f39-questions (2026-12-04)
+
+32106076 Merge f39-site: answers in the video view, and the questions script (F39-T4, T5)
+cd672b5e Merge f39-service: the answers route and viewers' questions (F39-T2, T3)
+6453d561 Merge commit '364a5163' into f39-questions
+
+make types: exit 0. make lint: exit 0. gate/opn_gate/codes.py: 618 keys, none repeated.
+
+$ uv run --with playwright==1.58.0 python -m pytest -q -p no:cacheprovider site/tests/test_f39_questions_browser.py \
+    site/tests/test_f36_one_page_browser.py site/tests/test_watch_browser.py site/tests/test_f39_questions.py \
+    api/tests/test_explanation_questions.py api/tests/test_explanation_answers.py gate/tests/test_answer_mode.py \
+    gate/tests/test_answers_reader.py
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [2] site/tests/test_f39_questions_browser.py:994: set OPN_SHOTS=<dir> to capture
+253 passed, 2 skipped, 2 warnings in 62.32s (0:01:02)

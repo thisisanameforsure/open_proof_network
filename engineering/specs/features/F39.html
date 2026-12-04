@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F39 — Questions on an explanation, answered by short clips</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="crumbs"><a href="../index.html">specs</a> / F39</nav>
+<h1>F39 — Questions on an explanation, answered by short clips</h1>
+<p class="subtitle">Viewers ask questions pinned to a moment of a settled proof's video; a short clip on the record
+answers a question and plays in place of the video, then hands the viewer back (decisions v3.56; the owner's
+request of 2026-12-03 and his two calls of 2026-12-04: carry it live, and take real questions from signed-in
+viewers now). The design is <code>site/docs/design_handoff_2026-11-explainer/</code>: README §3 (questions for the
+playing part, the ask box, the marks on the bar), §5 rule 7, §6 and <code>earlier/Viewer-PopIn.jpg</code>.</p>
+
+<h2>1. Summary</h2>
+<p>An <em>answer</em> is a record beside a target's explanation, <code>targets/&lt;id&gt;/explanation/answers/&lt;hash&gt;.yaml</code>
+(<code>explanation-answer/v1</code>, D-3 v3.56): the question, the row of the explanation it is pinned to, whether
+viewers asked it or the drafter expected it, the answer in prose, a short script and the hashes of its rendered clip.
+The studio drafts and renders the clip as it does the video. A viewer's own question is not on the graph: the service
+holds it as soft state, as it holds a claim (D-35 v3.56). The problem page lists both beside the video, marks the
+player where they are, and plays an answer in the player's place, one level deep.</p>
+
+<h2>2. User stories</h2>
+<ul>
+<li>As a viewer, I see that a question is pinned near what I am watching, click it, watch a 30 to 60 second answer,
+  and go back to where I was.</li>
+<li>As a viewer who would sooner read, I open the same answer as prose.</li>
+<li>As a signed-in viewer, I ask a question at the moment I am watching, or say I have the same question as someone.</li>
+<li>As a steward, I hide a question that should not be there, and record which answer answers which questions.</li>
+<li>As the studio, I file an answer through the service as any contributor does.</li>
+</ul>
+
+<h2>3. Scope</h2>
+<p><strong>In:</strong> the schema and the gate's checks; the route and MCP operation that file an answer; the six
+routes for viewers' questions; the questions panel, the marks, the pop-in and the ask box on the settled problem
+page; the studio's answer mode and publish; five answers on erdos-753.
+<strong>Out:</strong> a signature on an answer (the page says unsigned); the Studio's questions tab; telling a
+steward of new questions; grouping similar questions by machine; the corner player in the paper view; any model
+reading a viewer's text.</p>
+
+<h2>4. Requirements</h2>
+<table>
+<tr><th>ID</th><th>Requirement (EARS)</th></tr>
+<tr><td>F39-R1</td><td>The gate shall give <code>targets/&lt;id&gt;/explanation/answers/&lt;hash&gt;.yaml</code> the role
+<code>explanation-answer</code>, content-hashed, validated against <code>explanation-answer/v1</code>, appendable by
+anyone.</td></tr>
+<tr><td>F39-R2</td><td>If the target's root is not proved in the tree the answer merges into, or the answer names a
+statement the target lacks or at another hash, or its target is not its directory's, or it is pinned to a version of
+the explanation that is not in the tree or to a row that version lacks, or its row ids repeat, or its
+<code>supersedes</code> is not an answer in the tree that nothing else supersedes, then the gate shall refuse it and
+name the cause; the service shall refuse the same before any pull request opens.</td></tr>
+<tr><td>F39-R3</td><td>A reader shall show a current answer at its row of the current explanation only while that row
+exists there, in the same part, with the narration it had in the version the answer names; otherwise it shall list
+the answer as held back, with the reason (<code>answers.shown</code>, one function for the site and the service).</td></tr>
+<tr><td>F39-R4</td><td>The service shall open a pull request appending one answer for a bearer
+(<code>POST /explanations/answers</code>), the record's <code>author</code> being the bearer's pseudonym, and the MCP
+shall carry a <code>submit_explanation_answer</code> operation.</td></tr>
+<tr><td>F39-R5</td><td>The service shall accept a question only from a signed-in person, pinned to a row of the target's
+current explanation and a time, of 10 to 300 characters on one line, and shall refuse one beyond the rate limit;
+it shall publish it under the asker's GitHub login.</td></tr>
+<tr><td>F39-R6</td><td>The service shall let a signed-in person say once that they have the same question, let the asker,
+a steward of the target or a curator hide a question, let a steward of the target or a curator record which merged
+answer answers which questions, and let a signed-in person say once per answer whether it answered the question.</td></tr>
+<tr><td>F39-R7</td><td>The service shall send no question's text to a model, and no MCP operation shall read or write a
+question (studio ST-R23).</td></tr>
+<tr><td>F39-R8</td><td>When a settled target has answers shown at rows of its current explanation, the video view shall
+list them by part without script: the question, whether viewers asked it or the drafter expected it, that an AI
+system drafted the answer and nobody has signed it, the answer's prose, its rows as a transcript with context rows
+marked, and a link to its clip.</td></tr>
+<tr><td>F39-R9</td><td>The page's script shall mark the player's bar where questions are pinned, show the questions of
+the part that is playing with their times, and fetch viewers' questions from the service; if the service does not
+answer, the answers on the record shall still be shown and the ask box shall say that questions are unavailable.</td></tr>
+<tr><td>F39-R10</td><td>When the viewer chooses an answer, the page shall pause the video, play the clip in the player's
+place under a line naming the part, the time the video was left at and the question, with a control that returns to
+that time; the clip's own view shall offer the prose instead, and shall link to no other clip.</td></tr>
+<tr><td>F39-R11</td><td>The page shall use an answer's times only after its manifest's SHA-256 is checked against the
+record; if the manifest is missing or differs, the answer shall be offered as prose only.</td></tr>
+<tr><td>F39-R12</td><td>While the viewer is signed in, the page shall offer an ask box pinned to the current time, the
+same-question control, and &ldquo;Did this answer it?&rdquo; with Yes and &ldquo;Not quite, ask a follow-up&rdquo;;
+while not signed in it shall say that asking needs a sign-in and link to it.</td></tr>
+<tr><td>F39-R13</td><td>Nothing of a question or an answer shall stand inside &ldquo;Checked by the network&rdquo; or above the
+fence; at 390 px there shall be no sideways scroll and every control shall be at least 44 px high.</td></tr>
+<tr><td>F39-R14</td><td>The studio shall draft an answer as one part of at most eight rows under the script rules of an
+explanation's rows (ST-R27, R28, R32), render it in the same sandbox, and publish it as an
+<code>explanation-answer/v1</code> record with its media in the store under their hashes.</td></tr>
+<tr><td>F39-R15</td><td>The page shall never say that people asked a question nobody asked: an answer whose
+<code>asked_by</code> is <code>drafter</code> reads &ldquo;A question the drafter expected&rdquo;, and a count of askers is
+shown only from the service's record of them.</td></tr>
+</table>
+
+<h2>5. The contracts</h2>
+<p><strong>The record</strong>: <code>gate/schemas/explanation-answer/v1.json</code>; the reader is
+<code>gate/opn_gate/answers.py</code> (<code>load</code>, <code>current</code>, <code>shown</code>,
+<code>structure_problems</code>, <code>pin_problems</code>, <code>chain_problems</code>).</p>
+<p><strong>An answer's manifest</strong> (<code>/media/&lt;sha&gt;.json</code>, written by the studio): the explanation
+manifest's shape with one part, <code>{"schema": "studio-answer-manifest/v1", "seconds": 31.5, "parts": [{"id": "a",
+"start": 0.0, "end": 31.5, "rows": [{"id": "r1", "start": 0.0, "end": 7.2}, …]}], "files": {…}}</code>. The
+top-level <code>seconds</code> is the clip's length; it is not the explanation manifest's field of that name.</p>
+<p><strong>Viewers' questions</strong> (JSON; the session cookie of F23; every write refuses a signed-out caller with
+401 <code>not-signed-in</code>):</p>
+<pre><code>GET  /explanations/questions?target_id=&lt;id&gt;            (public; the cookie, when sent, fills the "mine" fields)
+  200 {"target_id", "explanation": &lt;head hash | null&gt;, "signed_in": bool, "login": str | null, "may_moderate": bool,
+       "questions": [{"id": "q-…", "explanation": &lt;hash asked on&gt;, "part": "p4", "row": "p4r3", "t": 143.2,
+                      "text", "by": &lt;login&gt;, "asked_at": &lt;ISO 8601&gt;, "same": 2, "i_same": bool, "mine": bool,
+                      "answer": &lt;answer hash | null&gt;, "follows": &lt;answer hash | null&gt;}],
+       "verdicts": {&lt;answer hash&gt;: {"yes": 3, "no": 1, "mine": "yes" | "no" | null}}}
+  Hidden questions are not listed. Questions whose row is not in the current explanation are not listed.
+  Listed in the explanation's row order, newest first within a row. "same" counts the asker, so a fresh
+  question has "same": 1; "i_same" stays false for the asker.
+POST /explanations/questions         {"target_id", "row", "t", "text", "follows"?}      201 {"question": {…}}
+  400 question-invalid (the text, or "t" past the video's length; details.field names which) · 404 row-unknown ·
+  409 no-explanation · 429 rate-limited
+POST /explanations/questions/same    {"target_id", "id"}                                 200 {"same": n}
+POST /explanations/questions/hide    {"target_id", "id"}                                 200 {"hidden": true}   403 not-yours
+POST /explanations/questions/answered {"target_id", "ids": [...], "answer": &lt;hash&gt;}     200 {"answered": n}    403 not-a-steward · 404 answer-unknown
+POST /explanations/questions/verdict {"target_id", "answer": &lt;hash&gt;, "helped": bool}   200 {"yes": n, "no": n} 404 answer-unknown
+  On every write: a stray key is 400 unknown-field and a malformed body 400 arguments-invalid, both before the
+  session is read (as POST /session/end); a bearer token is not a sign-in (401 not-signed-in). /same and /hide
+  on an id that is not a listed question of the target answer 404 question-unknown; hiding a hidden one is 200.
+  /answered skips ids it does not know, and "answered" is the number set.
+  The page sends Origin and X-OPN-Web: 1 with credentials on every call, the GET included; answers are no-store.</code></pre>
+
+<h2>6. Acceptance criteria</h2>
+<table>
+<tr><th>ID</th><th>Given / When / Then</th><th>Test case</th></tr>
+<tr><td>F39-AC1</td><td>Given a fixture target with a proved root and an explanation, when an answer pinned to one of
+its rows is classified and checked, then it passes; pinned to a row it lacks, or naming a stale statement hash, or
+superseding an answer already superseded, it is refused by name.</td><td><code>gate/tests/test_answer_mode.py</code></td></tr>
+<tr><td>F39-AC2</td><td>Given an answer pinned to a row, when a later version of the explanation changes that row's
+narration, then the reader holds the answer back and says why; when the later version leaves the row alone, the
+answer is still shown.</td><td><code>gate/tests/test_answers_reader.py</code></td></tr>
+<tr><td>F39-AC3</td><td>Given a bearer, when <code>POST /explanations/answers</code> carries a valid record, then one pull
+request appends exactly that file; carrying a refused record, none opens.</td><td><code>api/tests/test_explanation_answers.py</code></td></tr>
+<tr><td>F39-AC4</td><td>Given a signed-out caller, when any question write is sent, then 401 and nothing is stored;
+given a signed-in one, a question appears in the list under their login, a second &ldquo;same&rdquo; by one person counts
+once, a stranger cannot hide it and a steward can, and the eleventh question in the window is 429.</td>
+<td><code>api/tests/test_explanation_questions.py</code></td></tr>
+<tr><td>F39-AC5</td><td>Given any question route, when it runs, then no model client and no MCP operation is reachable
+from it.</td><td><code>api/tests/test_explanation_questions.py::test_no_question_reaches_a_model_or_the_mcp</code></td></tr>
+<tr><td>F39-AC6</td><td>Given a fixture tree with two answers, one the drafter's and one viewers', when the site renders,
+then the video view lists both under their parts with the honest label, the unsigned sentence, the prose and the
+clip's link, and nothing of them is above the fence.</td><td><code>site/tests/test_f39_questions.py</code></td></tr>
+<tr><td>F39-AC7</td><td>Given the rendered page in a browser at 1440 and 390, when an answer is chosen at 0:07 of the
+video, then the video is paused, the clip plays in its place under &ldquo;Back to 0:07&rdquo;, &ldquo;Read it instead&rdquo;
+shows the prose, and Back restores the video at 0:07 with the clip gone.</td><td><code>site/tests/test_f39_questions_browser.py</code></td></tr>
+<tr><td>F39-AC8</td><td>Given a stubbed service with a signed-in viewer, when they ask at the current time, then the
+request carries the row and the time and the question appears as not answered yet; signed out, the box links to the
+sign-in; with the service down, the record's answers still show.</td><td><code>site/tests/test_f39_questions_browser.py</code></td></tr>
+<tr><td>F39-AC9</td><td>Given an answer whose manifest does not hash to the record's, when the page loads, then the
+answer is offered as prose only.</td><td><code>site/tests/test_f39_questions_browser.py</code></td></tr>
+<tr><td>F39-AC10</td><td>Given a question, the row it is pinned to and a hand-written script, when the studio's answer
+pipeline runs, then a clip, captions and a manifest exist, every hash matches, and the record validates.</td>
+<td><code>tests/test_answer.py</code> in opn-studio</td></tr>
+<tr><td>F39-AC11</td><td>Given the live erdos-753 page, when a seeded question is chosen, then its clip plays and Back
+returns to the video.</td><td><code>engineering/evidence/F39/</code>, a browser check of the live page</td></tr>
+</table>
+
+<h2>7. Budgets / limits</h2>
+<p>An answer: at most 8 rows of 30 spoken words, under 5 minutes by schema and 30 to 60 seconds by intent, under
+10 MB. A question: 10 to 300 characters. Asking: 10 questions an hour and 30 a day for one login. The questions list
+of one target: at most 200, newest first within a row.</p>
+
+<h2>8. Security &amp; privacy notes</h2>
+<ul>
+<li>A question is a stranger's text shown on a public page. The page writes it as text, never as markup; the service
+  refuses control characters and more than one line.</li>
+<li>Asking needs a GitHub sign-in (F23), is rate limited, and is published under the login, so a question has an author
+  a steward can hold to account; a steward or curator hides one, and the asker can take their own back.</li>
+<li>No question reaches a model (R7). An answer's <code>question</code> is the filer's wording.</li>
+<li>An answer's clip is served only when a merged record names its hash; only the studio writes the media store.</li>
+<li>The question routes change soft state only: nothing on the graph, no status, no credit.</li>
+</ul>
+
+<h2>9. Dependencies</h2>
+<p>F38 (explanations, the media store, the Watch view), F36 (the settled problem page), F23/F24 (web sessions, who is
+a steward), F05 (the service), F09 (the MCP), opn-studio S01 (the pipeline).</p>
+
+<h2>10. Open questions / judgment calls</h2>
+<p><strong>F39-Q1 &mdash; The owner's two calls (2026-12-04).</strong> Carry it live in one sitting; take real questions
+from signed-in viewers now, shown under their GitHub name, hidden by stewards and curators.</p>
+<p><strong>F39-Q2 &mdash; This reverses part of the studio spec's 2026-12-01 rulings, and keeps the rest.</strong> That spec
+dropped &ldquo;grouped questions with AI or clip answers&rdquo; and put pop-in answers under &ldquo;later&rdquo;; the owner asked
+for them on 2026-12-03. What stays: viewers never talk to an AI, and no viewer's text goes to a model (ST-R23). A clip is
+drafted from the question as a person words it for the studio, and a record's <code>question</code> is the filer's
+wording.</p>
+<p><strong>F39-Q3 &mdash; Viewers' questions live in the network's service, not the studio's.</strong> The studio spec put
+comments in the studio's API, which does not exist as a deployed service; the network's has sessions, a store and
+rate limits. They are soft state, as claims are, so D-35's &ldquo;nothing here may become a second source of truth&rdquo; holds:
+losing them loses no record.</p>
+<p><strong>F39-Q4 &mdash; An imagined question says so.</strong> The five seeded questions on erdos-753 were written by the
+drafter. The design's &ldquo;6 people asked this&rdquo; is shown only from the service's count of real askers (R15).</p>
+<p><strong>F39-Q5 &mdash; An answer is pinned to a row, not to a second.</strong> Times are the manifest's and move on a
+re-render; a row id is the record's. A viewer's question keeps both: the page uses its time while the explanation it
+was asked on is current, and its row's start afterwards.</p>
+<p><strong>F39-Q6 &mdash; A changed line holds its answers back.</strong> When a later version of the explanation changes
+the narration of a row, the answers pinned to it are not shown there (R3): the clip answered a sentence the video no
+longer says. They stay on the record and are listed as held back. Re-pinning one is a superseding answer.</p>
+<p><strong>F39-Q7 &mdash; No signature on an answer yet.</strong> The explanation's signature names one video; an answer
+would need its own. Every answer reads &ldquo;Not signed. It may be wrong.&rdquo;</p>
+<p><strong>F39-Q8 &mdash; &ldquo;Steward notified&rdquo; is not said.</strong> The design's line under an unanswered question
+promises a notice nothing sends. The page says &ldquo;Not answered yet&rdquo;.</p>
+<p><strong>F39-Q9 &mdash; An answer cannot be withdrawn, only superseded</strong>, as an explanation cannot (F38 §3).</p>
+
+<p><strong>F39-Q10 &mdash; What the service's build read into §5 (2026-12-04).</strong> The contract was silent in ten
+places and the builder chose; §5 now says each. The ones a reader would not guess: <code>same</code> counts the asker;
+<code>question-unknown</code> is a new 404; a bearer token is not a sign-in on these routes, because a question is a
+person's and a token may be an agent's; the questions sit in the existing tokens table under its key scheme with no
+expiry, so there is no new table, index or stack parameter; the rate limits are two settings with defaults in code
+(10 an hour, 30 a day). D-35 writes three of the six routes in short form and should name all six (a doc edit for
+the owner's next amendment, not made here). R7's &ldquo;no viewer's text reaches a model&rdquo; is held by a test of
+the module's own imports against an allow-list and by driving all six routes with the model client patched to record
+any use; importing any service module loads the whole application, so a test of what is <em>loaded</em> would prove
+nothing.</p>
+<p><strong>F39-Q11 &mdash; Two answers that supersede the same answer can both merge (found, not closed).</strong> The
+gate refuses the second when both arrive in one pull request, and when the second is checked after the first has
+merged. But the merge actor merges <code>append/</code> pull requests on the verdict of their own base, and only the
+words directories make it update a branch first (F22-T22), so two pull requests each green on its own base both
+merge and <code>answer-fork</code> is first said by the second one's post-merge replay. A reader survives it
+(<code>answers.current</code> shows both). The same holds of two versions of an explanation, which F38-Q7 expects
+the gate to refuse; and two versions in <em>one</em> pull request pass <code>check_explanation</code> today. Closing
+it is a line in the graph's <code>merge.yml</code> (the words directories gaining <code>explanation</code>) with its
+parity tests, or a one-writer hold in the service, and belongs to a task of its own. The five answers of T7
+supersede nothing, so they cannot meet it.</p>
+<p><strong>F39-Q12 &mdash; Whose words a seeded answer's are.</strong> Each of the five scripts (the question, the
+prose, the rows) was written by the lead agent for the owner, and each scene was drafted by the studio's model and
+then read by the lead; two were edited after review. The records say so in <code>drafted_with</code> (&ldquo;script
+by claude-fable-5-2, scene by claude-opus-5-5 through opn-studio&rdquo;), are filed under the studio's own identity,
+and carry <code>asked_by: drafter</code>. The studio's check is narrower than the gate's in one place: it lets an
+answer name only statements on the proof, where the gate takes any node of the target.</p>
+
+<p><strong>F39-Q13 &mdash; Where the page departs from the design documents, and why (2026-12-04).</strong> The
+handoff's three lines the spec already refuses stay refused (Q4, Q7, Q8). Beyond those: the questions panel sits
+under the player, because the right-hand column the mock-up gives it already holds the parts list; the pop-in keeps
+that list beside it and does not build the board's right column; on a phone the marks on the bar give way to the two
+44&nbsp;px buttons, because a mark that small cannot be tapped; marks within 5% of the video's length merge into one
+&ldquo;?n&rdquo;; &ldquo;Read&rdquo; opens the pop-in on its reading tab; verdict counts are recorded and not shown,
+and the verdict row is left out when the service does not answer; &ldquo;Hide&rdquo; is offered on an answered
+question too, to its asker or a moderator. &ldquo;Not quite&rdquo; records <code>helped: false</code> on the click,
+before any follow-up is typed. The page shows the service's own words for a refusal and keeps a sentence of its own
+only for a refusal of what the page sent, which <code>details.field</code> tells apart. A question asked on an older
+version of the explanation is placed at its row's start, since its second is that older video's. With scripts off the
+page lists every answer with its prose and a link to its clip (T4); the script only rearranges what is there, sets
+every viewer's or service's string as text, and offers &ldquo;Watch answer&rdquo; only once the clip's manifest
+hashes to what its record names.</p>
+<p><strong>F39-Q14 &mdash; The player stood behind the sticky switch on arrival, since F36 (2026-12-04).</strong>
+Rendering the real erdos-753 page with the five answers showed a pop-in's &ldquo;Popped in&rdquo; line and its
+Back button behind the paper/video switch at 1440 wide. The cause was older than this feature: a page reached by
+<code>#video</code> had the top 70&nbsp;px of its player behind the switch at every width, on the live site too,
+because the browser's own move to the fragment follows the script's. T9 gives a view a scroll margin of the
+switch's height and scrolls a pop-in out from behind the switch. The margin is the switch's measured height, 70&nbsp;px
+at every width from 340 to 1440; a taller switch would need the number changed, and the arrival test would say so.
+No fixture test had looked at where anything stood against the switch.</p>
+
+<h2>11. Status</h2>
+<p><strong>status:</strong> in progress &middot; <strong>Tasks:</strong> T0 the contract (decisions v3.56,
+<code>PROTOCOL_VERSION</code> 3.56, <code>explanation-answer/v1</code> pinned, goldens, the shared reader; 14 tests;
+<code>engineering/evidence/F39/task-0.txt</code>) &#10003; &middot; T1 the gate (the role
+<code>explanation-answer</code>, one check per rule, read on the base plus the pull request's own files; 21 tests,
+18 mutants each red; <code>task-1.txt</code>) &#10003; &middot; T2 the answers route and
+<code>submit_explanation_answer</code> (refused before any pull request opens, by the shared reader over a scratch
+tree; 29 tests; the guide's row, its graph copy on graph branch <code>f39-guide</code>; <code>task-2.txt</code>)
+&#10003; &middot; T3 viewers' questions (six routes, both stores held equal, no model in reach; 128 cases, 11 mutants;
+<code>task-3.txt</code>) &#10003; &middot; T6 the studio's answer mode (opn-studio S08-T1&ndash;T4, branch
+<code>answers</code>) &#10003; &middot; T7 five answers for erdos-753 (drafted, reviewed, two redrawn, rendered at
+final quality, each record passed through the gate's check on a copy of the live graph;
+<code>task-7-review.md</code>, <code>task-7.txt</code>; opn-studio S08-T5) &#10003; &middot; T4 the answers in the
+video view with no script (15 tests; <code>task-4.txt</code>) &#10003; &middot; T5 the questions script (marks, the
+panel, the pop-in and the way back, asking, the verdict, the phone layout; 29 Playwright tests at 1440 and 390 against
+a test service held to the real one's refusals; <code>task-5.txt</code>, four screenshots) &#10003; &middot; the three
+branches merged: <code>make types</code>, <code>make lint</code> clean, 253 passed across the F39 gate, service, site
+and browser files (<code>task-merge.txt</code>) &middot; T9 the player and a pop-in stand below the sticky
+switch (found on a local render of the real page, not by a test; four Playwright tests, each red on the defect
+first; main merged in, 87 passed; <code>task-9.txt</code>; Q14) &#10003; &middot; T8 open</p>
+
+<h2>Tasks</h2>
+<table>
+<tr><th>ID</th><th>Task</th><th>Files</th><th>Deps</th><th>Verification</th></tr>
+<tr><td>F39-T0</td><td>This spec, its index row, decisions v3.56, the schema, the reader.</td>
+<td><code>engineering/specs/</code>, <code>docs/architecture_decisions.html</code>, <code>gate/schemas/</code>,
+<code>gate/opn_gate/{answers,products}.py</code></td><td>&mdash;</td>
+<td><code>uv run --frozen pytest gate/tests/test_answers_reader.py gate/tests/test_schemas.py gate/tests/test_products.py</code></td></tr>
+<tr><td>F39-T1</td><td>Gate: the role, the checks, the codes (R1, R2).</td>
+<td><code>gate/opn_gate/{paths,modes,codes}.py</code>, <code>gate/tests/test_answer_mode.py</code></td><td>T0</td>
+<td><code>uv run --frozen pytest gate/tests/test_answer_mode.py</code></td></tr>
+<tr><td>F39-T2</td><td>Service and MCP: <code>POST /explanations/answers</code>, <code>submit_explanation_answer</code>, the
+guide row (R4).</td><td><code>api/opn_api/</code>, <code>api/tests/test_explanation_answers.py</code>, <code>AGENTS.md</code> guide</td>
+<td>T0</td><td><code>uv run --frozen pytest api/tests/test_explanation_answers.py api/tests/test_mcp_bijection.py</code></td></tr>
+<tr><td>F39-T3</td><td>Service: viewers' questions, six routes, both stores (R5&ndash;R7).</td>
+<td><code>api/opn_api/{questions,store,routes}.py</code>, <code>api/tests/test_explanation_questions.py</code></td><td>T0</td>
+<td><code>uv run --frozen pytest api/tests/test_explanation_questions.py</code></td></tr>
+<tr><td>F39-T4</td><td>Site, without script: the answers listed in the video view (R8, R13, R15).</td>
+<td><code>site/opn_site/</code>, <code>site/tests/test_f39_questions.py</code></td><td>T0</td>
+<td><code>uv run --frozen pytest site/tests/test_f39_questions.py</code></td></tr>
+<tr><td>F39-T5</td><td>Site, the script: marks, the panel, the pop-in, the ask box, the verdict (R9&ndash;R13).</td>
+<td><code>site/opn_site/static/</code>, <code>site/tests/test_f39_questions_browser.py</code></td><td>T4</td>
+<td>the Playwright file, at 1440 and 390</td></tr>
+<tr><td>F39-T6</td><td>Studio: the answer mode and its publish (R14), in opn-studio.</td>
+<td><code>opn-studio/studio/</code></td><td>T0</td><td><code>make verify</code> in opn-studio</td></tr>
+<tr><td>F39-T7</td><td>Five answers for erdos-753: written, rendered, each watched against &ldquo;does it answer the
+question, and does it show something the video does not&rdquo;, redrawn where it fails.</td>
+<td>opn-studio <code>answers/erdos-753/</code></td><td>T6</td><td>a review note per clip in <code>engineering/evidence/F39/</code></td></tr>
+<tr><td>F39-T8</td><td>Live: merge, re-pin, the answers filed, the deploys, the live check (AC11).</td>
+<td>&mdash;</td><td>T1&ndash;T7</td><td>the live page in a browser</td></tr>
+<tr><td>F39-T9</td><td>The player and a pop-in stand below the sticky paper/video switch (R10).</td>
+<td><code>site/opn_site/static/{site.css,questions.js}</code>, <code>site/tests/test_f39_questions_browser.py</code></td><td>T5</td>
+<td>the F39 browser file, named with Playwright</td></tr>
+</table>
+</body>
+</html>

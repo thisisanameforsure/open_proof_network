@@ -1864,27 +1864,32 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     "explanation-target": (
         "gate",
         None,
-        "The explanation or its signature names a different target from the one it sits under.",
+        "The explanation, its signature or an answer to a question on it names a different "
+        "target from the one it sits under.",
         "File it under targets/<id>/explanation/ of the target its `target` field names.",
     ),
     "explanation-root-open": (
         "gate",
         None,
-        "The target's root is not proved in the tree the explanation would merge into.",
-        "An explanation is of a settled proof; file it once the root is proved (D-3 v3.54).",
+        "The target's root is not proved in the tree the explanation, or the answer to a "
+        "question on it, would merge into.",
+        "An explanation is of a settled proof, and an answer is to a question on one; file it "
+        "once the root is proved (D-3 v3.54, v3.56).",
     ),
     "explanation-statement-unknown": (
         "both",
         None,
-        "A part of the explanation names a statement the target does not hold.",
+        "A part of the explanation, or an answer to a question on it, names a statement the "
+        "target does not hold.",
         "Name the target's own node ids, as graph.json lists them.",
     ),
     "explanation-statement-hash": (
         "gate",
         None,
-        "A part names a statement with a hash other than its statement_hash: the script was "
-        "drafted against another statement.",
-        "Redraft from the current record (graph.json's statement_hash) and file a new version.",
+        "A part of the explanation, or an answer to a question on it, names a statement with "
+        "a hash other than its statement_hash: the script was drafted against another statement.",
+        "Redraft from the current record (graph.json's statement_hash) and file a new version, "
+        "or a new answer.",
     ),
     "explanation-structure": (
         "both",
@@ -1906,6 +1911,40 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         None,
         "The signature is on a version that a later version supersedes.",
         "Watch and sign the head version, the one the page plays (F38-R4).",
+    ),
+    "answer-structure": (
+        "both",
+        None,
+        "The answer's row ids repeat, or the row it is pinned to is not a row of the part it "
+        "names.",
+        "Number the rows r1, r2, ...; pin the answer to a part and a row of that part, such as "
+        "p4 and p4r3 (F39-R2).",
+    ),
+    "answer-explanation-absent": (
+        "both",
+        None,
+        "The answer is pinned to a version of the explanation that is not under the target's "
+        "explanation/.",
+        "Set at.explanation to the hash of a merged version, usually the current one (F39-R2).",
+    ),
+    "answer-row-unknown": (
+        "both",
+        None,
+        "The answer is pinned to a row the named version of the explanation does not have in "
+        "the named part.",
+        "Pin it to a part id and row id as that version's record spells them (F39-R2).",
+    ),
+    "answer-supersedes-unknown": (
+        "both",
+        None,
+        "The answer supersedes an answer that is not under the target's explanation/answers/.",
+        "Set supersedes to the hash of a merged answer, or to null for a new answer (F39-R2).",
+    ),
+    "answer-fork": (
+        "both",
+        None,
+        "The answer supersedes an answer that another answer already supersedes.",
+        "Supersede the newer answer, the one nothing has replaced (F39-R2).",
     ),
     "shelving-node": (
         "gate",
@@ -4280,31 +4319,36 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     "author-not-bearer": (
         "api",
         None,
-        "An explanation record's author is not the pseudonym of the token that sent it; the "
-        "service files a record for the identity that sends it and no other (F38-R5).",
+        "The author of an explanation record, or of an answer to a question on one, is not the "
+        "pseudonym of the token that sent it; the service files a record for the identity that "
+        "sends it and no other (F38-R5, F39-R4).",
         "Set author to your own pseudonym (the message names it), or send the record with the "
         "author's own token.",
     ),
     "explanation-target-differs": (
         "api",
         None,
-        "An explanation record names a target other than the one it is filed under (F38-R2).",
+        "An explanation record, or an answer to a question on one, names a target other than "
+        "the one it is filed under (F38-R2, F39-R2).",
         "Send target_id equal to the record's target, or correct the record's target.",
     ),
     "explanation-root-unproved": (
         "api",
         None,
         "The target's root is not proved in the published graph.json; an explanation is of a "
-        "settled proof (F38-R2, D-3 v3.54).",
-        "File the explanation once the root is proved; graph.json's root and its status say when.",
+        "settled proof, and an answer is to a question on one (F38-R2, F39-R2; D-3 v3.54, "
+        "v3.56).",
+        "File the explanation, or the answer, once the root is proved; graph.json's root and its "
+        "status say when.",
     ),
     "explanation-hash-differs": (
         "api",
         None,
-        "A part of an explanation names a statement at a hash other than the statement_hash the "
-        "target's graph.json publishes: it was drafted against another statement (F38-R2).",
-        "Redraft the part from the graph as it stands, with the hash in details.published, and "
-        "re-render if what the part says changed.",
+        "A part of an explanation, or an answer to a question on one, names a statement at a "
+        "hash other than the statement_hash the target's graph.json publishes: it was drafted "
+        "against another statement (F38-R2, F39-R2).",
+        "Redraft the part or the answer from the graph as it stands, with the hash in "
+        "details.published, and re-render if what it says changed.",
     ),
     "version-superseded": (
         "api",
@@ -4312,6 +4356,65 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "An approval names an explanation version that a later version supersedes; a signature "
         "names the head of the chain (F38-R4).",
         "Watch the head version the message names (details.head) and sign that one.",
+    ),
+    # F39-T3: viewers' questions on an explanation, the service's soft state.
+    "not-signed-in": (
+        "api",
+        None,
+        "A route for a person signed in on the site was called without a web session: no "
+        "session cookie, a session that has ended, or a request that did not come from the "
+        "site's own page.",
+        "Sign in with GitHub on the site and try again. A write token is not a sign-in: these "
+        "routes are for people on the site, and no agent tool asks a question.",
+    ),
+    "question-invalid": (
+        "api",
+        None,
+        "A question about an explanation breaks a rule of asking: its text is 10 to 300 "
+        "characters on one line with no control characters, t is a second of the video from 0 "
+        "to its length, and row is a line's id. The message says which rule; details.field "
+        "names the field.",
+        "Correct the field the message names and ask again.",
+    ),
+    "question-unknown": (
+        "api",
+        None,
+        "The id names no question of this target, or one that has been hidden.",
+        "Read the list again (GET /explanations/questions?target_id=) and use an id from it.",
+    ),
+    "row-unknown": (
+        "api",
+        None,
+        "A question names a line that is not in the current version of the target's explanation.",
+        "Read the current explanation (details.explanation is its hash) and ask at one of its "
+        "lines.",
+    ),
+    "no-explanation": (
+        "api",
+        None,
+        "The target has no explanation video on the record, so there is no line to ask about.",
+        "Nothing to do until an explanation is merged for the target.",
+    ),
+    "answer-unknown": (
+        "api",
+        None,
+        "A hash names no merged answer of this target: the answer a question follows up, the "
+        "answer recorded as answering questions, or the answer a verdict is about.",
+        "Use the hash of an answer on the target's record: the name of a file under "
+        "targets/<id>/explanation/answers/.",
+    ),
+    "not-yours": (
+        "api",
+        None,
+        "Only the person who asked a question, a steward of the target or a curator can hide it.",
+        "Sign in as the person who asked it, or ask a steward of the problem or a curator.",
+    ),
+    "not-a-steward": (
+        "api",
+        None,
+        "Only a steward of the target or a curator can record which answer answers a question.",
+        "Ask a steward of the problem or a curator; GET /session says which roles the person "
+        "signed in holds.",
     ),
 }
 

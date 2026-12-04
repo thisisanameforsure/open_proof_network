@@ -16,10 +16,14 @@ from opn_site import explained, paper_view
 from opn_site.paper_view import esc, words
 
 if TYPE_CHECKING:
+    from opn_gate import answers
     from opn_site.model import TargetView
     from opn_site.render import Renderer
 
 CONTEXT = "Context, not from the checked proof."
+#: F39-R8, R15: who asked, as the record says it; never a count, which only the service knows.
+ASKED = {"drafter": "A question the drafter expected", "viewers": "Asked by viewers"}
+UNSIGNED = "Not signed. It may be wrong."
 
 
 def clock(seconds: float) -> str:
@@ -41,6 +45,17 @@ class Settled:
             if self.reading is not None and tv.groupings is not None
             else None
         )
+        #: F39-R8: part id -> the answers shown at its rows, in the order the video speaks them
+        self.asked: dict[str, list[answers.Shown]] = {}
+        if tv.explanation is not None and tv.answers is not None:
+            spoken = [
+                str(row["id"])
+                for part in tv.explanation.doc.get("parts") or []
+                for row in part.get("rows") or []
+            ]
+            order = {rid: n for n, rid in enumerate(spoken)}
+            for shown in sorted(tv.answers.at, key=lambda s: order.get(s.row, len(order))):
+                self.asked.setdefault(shown.part, []).append(shown)
 
     # -- the head --
 
@@ -193,10 +208,18 @@ class Settled:
             else '<p><span class="watch-context">In part context, not from the checked proof.'
             "</span></p>"
         )
+        asked = self.asked.get(pid, [])
+        questions = (
+            f'<div class="q-static"><p class="q-head">Questions in this part · {len(asked)}</p>'
+            f'<ul class="q-list">{"".join(self.answer_html(a) for a in asked)}</ul></div>'
+            if asked
+            else ""
+        )
         return (
             f'<li id="part-{esc(pid)}" data-part="{esc(pid)}"><p class="watch-part-head">'
             f'<strong class="watch-part-title">{words(str(part["title"]))}</strong></p>'
-            f'<p class="watch-says">{words(str(part["says"]))}</p>{where}{mark}</li><!-- part -->'
+            f'<p class="watch-says">{words(str(part["says"]))}</p>{where}{mark}{questions}'
+            "</li><!-- part -->"
         )
 
     def statement_words(self, nid: str) -> str:
@@ -205,6 +228,102 @@ class Settled:
         name = self.r.node_label(nv)
         href = esc(self.r.node_path(self.tv.target_id, nid))
         return f'<a href="{href}">{words(name) if name else esc(nid)}</a>'
+
+    # -- questions on the video (F39) --
+
+    def answer_html(self, shown: answers.Shown) -> str:
+        """F39-R8, R15: one answer on the record, read whole with no script: the question, who
+        asked as the record says it, that nobody has signed it, the prose, the clip's rows as a
+        transcript and a plain link to the clip. Its data attributes are what the page's script
+        needs to play the clip in the player's place: the hash, where it is pinned, the manifest's
+        hash (checked before any time is used, R11) and the media paths."""
+        a = shown.answer
+        doc = a.doc
+        drafted = doc.get("drafted_with")
+        label = (
+            "An AI system drafted this answer, and a synthetic voice reads it. Drafted with "
+            f'<span class="watch-model">{esc(drafted)}</span>.'
+            if drafted
+            else f"Written by {esc(doc.get('author'))}, with no model named; "
+            "a synthetic voice reads it."
+        )
+        prose = "".join(
+            f"<p>{words(p.strip())}</p>"
+            for p in re.split(r"\n\s*\n", str(doc["text"]))
+            if p.strip()
+        )
+        rows = "".join(
+            f'<li data-arow="{esc(row["id"])}">'
+            + (f'<span class="watch-context">{CONTEXT}</span> ' if row.get("context") else "")
+            + f'<span class="watch-line">{words(str(row["narration"]))}</span></li>'
+            for row in doc.get("rows") or []
+        )
+        seconds = float(a.media["seconds"])
+        video = "/" + a.media_path("video")
+        return (
+            f'<li class="q-item" id="answer-{esc(a.hash[:12])}" data-answer="{esc(a.hash)}" '
+            f'data-part="{esc(shown.part)}" data-row="{esc(shown.row)}" '
+            f'data-asked="{esc(doc["asked_by"])}" '
+            f'data-manifest="{esc(a.media["manifest"])}" data-video="{esc(video)}" '
+            f'data-captions="{esc("/" + a.media_path("captions"))}" data-seconds="{seconds}">'
+            f'<p class="q-question">{words(str(doc["question"]))}</p>'
+            f'<p class="q-who"><span class="q-asked">{ASKED[str(doc["asked_by"])]}</span>. '
+            f'<span class="q-unsigned">{UNSIGNED}</span></p>'
+            f'<p class="q-acts"><a class="q-clip" href="{esc(video)}">Watch the answer · '
+            f"{clock(seconds)}</a></p>"
+            '<details class="q-read"><summary>Read the answer</summary><div class="q-body">'
+            f'<p class="notice q-notice"><strong>{paper_view.COMMENTARY}.</strong> {UNSIGNED} '
+            f'{label}</p><div class="q-prose">{prose}</div>'
+            f'<p class="q-rows-label">What the clip says</p><ol class="q-rows">{rows}</ol>'
+            "</div></details></li><!-- answer -->"
+        )
+
+    def questions_block(self) -> str:
+        """The block the page's script turns into the questions panel. With no script it lists
+        every answer shown, by part, each a link to where it stands under its part; with no answer
+        on the record it is empty and hidden, since a viewer's question is read by script alone."""
+        ex, tv = self.tv.explanation, self.tv
+        assert ex is not None
+        titles = {str(p["id"]): str(p["title"]) for p in ex.doc.get("parts") or []}
+        n = sum(len(found) for found in self.asked.values())
+        listed = "".join(
+            f'<li><span class="q-part">{words(titles[pid])}</span><ul>'
+            + "".join(
+                f'<li><a href="#answer-{esc(s.answer.hash[:12])}">'
+                f"{words(str(s.answer.doc['question']))}</a></li>"
+                for s in self.asked[pid]
+            )
+            + "</ul></li>"
+            for pid in titles
+            if pid in self.asked
+        )
+        body = (
+            f'<h3 class="q-title">Questions on this video · {n}</h3>'
+            f'<ol class="q-index">{listed}</ol>'
+            if n
+            else ""
+        )
+        return (
+            f'<div class="q-panel" id="questions" data-target="{esc(tv.target_id)}" '
+            f'data-explanation="{esc(ex.hash)}"{"" if n else " hidden"}>{body}</div>'
+            "<!-- /questions -->"
+        )
+
+    def held(self) -> str:
+        """F39-R3: the answers on the record that the page does not show beside the video, each
+        with its question and the reader's reason, for the record fold."""
+        found = self.tv.answers.held if self.tv.answers is not None else []
+        if not found:
+            return ""
+        items = "".join(
+            f'<li><span class="q-question">{words(str(h.answer.doc["question"]))}</span> '
+            f'<span class="q-why">Not shown beside the video: {esc(h.why)}.</span></li>'
+            for h in found
+        )
+        return (
+            '<details class="record-fold" id="answers-held"><summary><h3>Answers to questions, '
+            f'held back</h3></summary><ul class="q-held">{items}</ul></details>'
+        )
 
     def video_html(self) -> str:
         """F38-R6, R7, on the settled page: the video is the site's own ``/media/`` file, named by
@@ -224,7 +343,7 @@ class Settled:
         signed = (
             f"<strong>Signed by {esc(', '.join(ex.signers))}.</strong>"
             if ex.signers
-            else f"<strong>{paper_view.COMMENTARY}.</strong> Not signed. It may be wrong."
+            else f"<strong>{paper_view.COMMENTARY}.</strong> {UNSIGNED}"
         )
         rows = "".join(
             f'<li data-row="{esc(row["id"])}">'
@@ -251,7 +370,7 @@ class Settled:
             '<div class="watch-segments" aria-hidden="true" hidden></div>'
             '<p class="watch-caption" hidden></p>'
             '<p class="watch-unavailable" hidden>The video is unavailable.</p>'
-            f'<p class="notice watch-notice">{signed} {label}</p>'
+            f'<p class="notice watch-notice">{signed} {label}</p>{self.questions_block()}'
             '<details class="watch-transcript"><summary>Transcript</summary>'
             f"<ol>{rows}</ol></details></div>"
             f'<div class="watch-list"><p class="col-label">The video, part by part'

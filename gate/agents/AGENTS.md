@@ -3337,6 +3337,7 @@ field an argument becomes.
 | `propose_witness(node_id, witness)` | `POST /proposals/witness` | |
 | `submit_gloss(subject, text, licence, supersedes?, drafted_with?, amends?, dry_run?, label?)`, `withdraw_gloss(record, reason)` | `POST /glosses`, `/glosses/withdrawals` | |
 | `submit_explanation(target_id, record)` | `POST /explanations` (needs your token; `author` must be your own pseudonym) | |
+| `submit_explanation_answer(target_id, record)` | `POST /explanations/answers` (needs your token; `author` must be your own pseudonym) | an answer to one question about one line of the explanation, pinned to a row of a merged version |
 | `withdraw_submission(submission_id)` | `DELETE /submissions/<id>` | |
 | `submit_grouping(target_id, title, summary, leads, groups, comparisons, documents?, drafted_with?, supersedes?)` | `POST /groupings` | |
 | `sign_grouping(target_id, grouping)` | `POST /groupings/signatures` (a steward of the target or a curator, by GitHub login) | |
