@@ -198,13 +198,22 @@ def structure_problems(path: str, doc: dict[str, Any]) -> list[Diagnostic]:
     ] if found else []  # fmt: skip
 
 
-def pin_problems(path: str, doc: dict[str, Any], target_dir: Path) -> list[Diagnostic]:
+def pin_problems(
+    path: str,
+    doc: dict[str, Any],
+    target_dir: Path,
+    *,
+    versions: list[explanations.Version] | None = None,
+) -> list[Diagnostic]:
     """R2: the answer names a version of the target's explanation that is in the tree, and a row
-    of that version in the part it names."""
+    of that version in the part it names. ``versions`` is the tree's, when the caller has read
+    them already (the gate: the merge's parent tree plus the pull request's own files); every
+    version under ``target_dir`` otherwise."""
     at = doc.get("at") or {}
     digest, part, row = str(at.get("explanation")), str(at.get("part")), str(at.get("row"))
     details = {"path": path, "explanation": digest, "part": part, "row": row}
-    version = next((v for v in explanations.load_versions(target_dir) if v.hash == digest), None)
+    known = explanations.load_versions(target_dir) if versions is None else versions
+    version = next((v for v in known if v.hash == digest), None)
     if version is None:
         return [
             Diagnostic(
@@ -228,13 +237,21 @@ def pin_problems(path: str, doc: dict[str, Any], target_dir: Path) -> list[Diagn
     return []
 
 
-def chain_problems(path: str, doc: dict[str, Any], target_dir: Path) -> list[Diagnostic]:
+def chain_problems(
+    path: str,
+    doc: dict[str, Any],
+    target_dir: Path,
+    *,
+    among: list[Answer] | None = None,
+) -> list[Diagnostic]:
     """R2: ``supersedes`` is null, or an answer in the tree that no other answer supersedes.
-    ``target_dir`` holds what the answer merges into, without the answer itself."""
+    ``target_dir`` holds what the answer merges into, without the answer itself. ``among`` is
+    those answers, when the caller has read them already (the gate, whose checkout holds the
+    answer under check too); every answer under ``target_dir`` otherwise."""
     wanted = doc.get("supersedes")
     if wanted is None:
         return []
-    found = load(target_dir)
+    found = load(target_dir) if among is None else among
     details = {"path": path, "supersedes": wanted}
     if not any(a.hash == wanted for a in found):
         return [

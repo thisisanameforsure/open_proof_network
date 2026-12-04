@@ -87,6 +87,7 @@ import yaml
 
 from opn_gate import annex as annexmod
 from opn_gate import (
+    answers,
     clock,
     closure,
     config,
@@ -1474,6 +1475,9 @@ def check(  # noqa: PLR0912, PLR0915 — one branch per role with a check of its
                     graph_root, located, classification, signer=signer, base=base, added=added
                 )
             )
+        elif located.role == "explanation-answer":
+            # F39-R1, R2 (D-3 v3.56): an answer to a question on a settled target's explanation.
+            problems.extend(check_explanation_answer(graph_root, located, base=base, added=added))
         elif located.role in paths.APPEND_ROLES:
             problems.extend(check_append_file(graph_root, located, mode=classification.mode))
         elif located.role == "explainer":
@@ -4857,6 +4861,131 @@ def _explanation_chain_problems(
             {"path": located.path, "supersedes": supersedes, "head": expected},
         )
     ]
+
+
+def check_explanation_answer(  # noqa: PLR0911 — one return per rule
+    graph_root: Path,
+    located: Located,
+    *,
+    base: BaseReader | None = None,
+    added: frozenset[str] = frozenset(),
+) -> list[Diagnostic]:
+    """F39-R1, R2 (D-3 v3.56): an answer is named for its bytes, validates, sits under the target
+    it names and keeps the rules about itself (``answers.structure_problems``). Then the tree it
+    merges into, as an explanation's: the target's root is proved, and every statement it names
+    is a node of the target at its ``statement_hash``. Then what it is pinned to and what it
+    supersedes (``answers.pin_problems``, ``answers.chain_problems``), each read as the tree
+    stood on the base plus the pull request's own files (F38-Q6): the version of the explanation
+    it names merged before it or arrives with it, and a replay on a later tip is not refused for
+    an answer merged after it. It carries no signature, changes no status and earns nothing."""
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    naming = paths.check_content_hash_name(located, data)
+    if naming is not None:
+        return [naming]
+    problems = _check_schema(located, data, code="record-invalid")
+    if problems:
+        return problems
+    doc = _document(located, data)
+    if isinstance(doc, Diagnostic):
+        return [doc]
+    if doc.get("target") != located.target_id:
+        return [
+            Diagnostic(
+                "explanation-target",
+                f"{located.path} answers a question on the explanation of "
+                f"{doc.get('target')!r}, and it sits under targets/{located.target_id}/ (F39-R2)",
+                {"path": located.path, "target": doc.get("target")},
+            )
+        ]
+    found = answers.structure_problems(located.path, doc)
+    if found:
+        return found
+    found = _answer_tree_problems(graph_root, located, doc)
+    if found:
+        return found
+    target_dir = graph_root / "targets" / str(located.target_id)
+    found = answers.pin_problems(
+        located.path,
+        doc,
+        target_dir,
+        versions=_explanation_versions(graph_root, located, base, added),
+    )
+    if found:
+        return found
+    return answers.chain_problems(
+        located.path, doc, target_dir, among=_answers_beside(graph_root, located, base, added)
+    )
+
+
+def _answer_tree_problems(
+    graph_root: Path, located: Located, doc: dict[str, Any]
+) -> list[Diagnostic]:
+    """F39-R2: the root is proved, and each statement named is the target's with its hash. The
+    explanation's rule (``_explanation_tree_problems``) and its codes, said of an answer."""
+    details: dict[str, Any] = {"path": located.path, "target": located.target_id}
+    try:
+        tg = graphmod.load_target(graph_root, located.target_id)
+    except (ValueError, OSError) as exc:  # SchemaError, GraphError: a graph defect
+        return [
+            Diagnostic(
+                "graph-unreadable",
+                f"{located.path}: targets/{located.target_id} does not load, so whether its root "
+                f"is proved cannot be judged: {exc}",
+                details,
+            )
+        ]
+    status = tg.statuses.get(tg.root)
+    if status != "proved":
+        return [
+            Diagnostic(
+                "explanation-root-open",
+                f"{located.path}: the root {tg.root} of {located.target_id} is {status}; an "
+                "answer is to a question on the explanation of a settled proof, filed once the "
+                "root is proved (D-3 v3.56)",
+                {**details, "root": tg.root, "status": status},
+            )
+        ]
+    found: list[Diagnostic] = []
+    for named in doc["statements"]:
+        node = tg.nodes.get(named["id"])
+        where = {**details, "node": named["id"]}
+        if node is None:
+            found.append(
+                Diagnostic(
+                    "explanation-statement-unknown",
+                    f"{located.path} names {named['id']}, which is not a statement of "
+                    f"{located.target_id} (F39-R2)",
+                    where,
+                )
+            )
+        elif named["hash"] != node.statement_hash:
+            found.append(
+                Diagnostic(
+                    "explanation-statement-hash",
+                    f"{located.path} names {named['id']} with hash {named['hash'][:12]}…, and "
+                    f"its statement_hash is {node.statement_hash[:12]}…: the answer was drafted "
+                    "against another statement (F39-R2)",
+                    {**where, "hash": named["hash"], "statement_hash": node.statement_hash},
+                )
+            )
+    return found
+
+
+def _answers_beside(
+    graph_root: Path, located: Located, base: BaseReader | None, added: frozenset[str]
+) -> list[answers.Answer]:
+    """The target's other answers as they stood on the base plus the pull request's own files;
+    the checkout's, without a base (``check_as_service``). Never the answer under check, which
+    would read as its own rival. The pull request's other answers count, so two in one diff that
+    supersede the same answer are each refused."""
+    stem = PurePosixPath(located.path).stem
+    found = answers.load(graph_root / "targets" / str(located.target_id))
+    if base is not None:
+        present = _on_base(graph_root, base, added)
+        found = [a for a in found if present(a.path)]
+    return [a for a in found if a.hash != stem]
 
 
 def check_explanation_signature(  # noqa: PLR0913 — the record, the pull request, the base

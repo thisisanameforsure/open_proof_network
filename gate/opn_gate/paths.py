@@ -312,6 +312,7 @@ Role = Literal[
     "shelving",  # nodes/<id>/shelving/<ts>-<login>.yaml: a shelving (D-14 v3.47, F31-R1)
     "explanation",  # targets/<id>/explanation/<hash>.yaml: a video's script (D-3 v3.54, F38-R1)
     "explanation-signature",  # targets/<id>/explanation/signed/<hash>-<n>.yaml (F38-R4)
+    "explanation-answer",  # targets/<id>/explanation/answers/<hash>.yaml (D-3 v3.56, F39-R1)
     "registration",  # targets/<id>/registrations/<date>-<n>.yaml: a registry record (D-10 v3.37)
     "display-name",  # names/<pseudonym>.yaml at the graph root: an opt-in display name (D-3 v3.37)
     "operator-record",  # operators/<pseudonym>/<ts>-<curator>.yaml: whose identities (D-19 v3.51)
@@ -354,6 +355,9 @@ APPEND_ROLES: tuple[Role, ...] = (
     # ``modes.check_explanation_signature``). Not the words family: no model lock, no drafts.
     "explanation",
     "explanation-signature",
+    # F39-R1 (D-3 v3.56): an answer to a question on an explanation, from anyone; commentary,
+    # with a check of its own (``modes.check_explanation_answer``) and no signature.
+    "explanation-answer",
 )
 
 #: Appends that may carry a Lean exhibit, which the gate elaborates in the sandbox (F08-R6, R7).
@@ -446,6 +450,7 @@ SCHEMAS_FOR_ROLE: dict[Role, tuple[str, ...]] = {
     "shelving": ("shelving/v1",),  # F31-R1 (D-14 v3.47)
     "explanation": ("explanation/v1",),  # F38-R1 (D-3 v3.54)
     "explanation-signature": ("explanation-signature/v1",),  # F38-R4
+    "explanation-answer": ("explanation-answer/v1",),  # F39-R1 (D-3 v3.56)
     "registration": ("registration/v1",),  # F25-R5 (D-10 v3.37)
     # F26-R1 (D-9 v3.39): the review's records.
     "review": ("review/v1",),
@@ -467,8 +472,14 @@ SCHEMAS_FOR_ROLE: dict[Role, tuple[str, ...]] = {
 }
 
 #: Roles whose file name is the SHA-256 of the file (D-31 annexes; D-3 explainers and glosses;
-#: D-3 v3.54 explanations, whose files are YAML rather than Markdown).
-CONTENT_HASHED_ROLES: tuple[Role, ...] = ("annex", "explainer", "gloss", "explanation")
+#: D-3 v3.54 explanations, whose files are YAML rather than Markdown, and v3.56 their answers).
+CONTENT_HASHED_ROLES: tuple[Role, ...] = (
+    "annex",
+    "explainer",
+    "gloss",
+    "explanation",
+    "explanation-answer",
+)
 
 ANNEX_MAX_BYTES = 64 * 1024  # F07 §6
 YAML_SUFFIXES: tuple[str, ...] = (".yaml", ".yml")
@@ -740,6 +751,15 @@ def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — 
             and _is_flat(name[7:], YAML_SUFFIXES)
         ):
             return Located("explanation-signature", path, target_match.group("target"), None)
+        # F39-R1 (D-3 v3.56): an answer to a question on the explanation, named for its bytes,
+        # under explanation/answers/. The two patterns above take flat files and signed/ alone,
+        # so neither claims this path.
+        if (
+            head == "explanation"
+            and name.startswith("answers/")
+            and _is_flat(name[8:], YAML_SUFFIXES)
+        ):
+            return Located("explanation-answer", path, target_match.group("target"), None)
         # F15-R6: a signed write-up record, append-only; the note's text stays note.md.
         if head == "writeup" and _is_flat(name, YAML_SUFFIXES):
             return Located("writeup", path, target_match.group("target"), None)

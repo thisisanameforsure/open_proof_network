@@ -1,0 +1,144 @@
+F39-T1 — the gate's half of answers to questions on an explanation (R1, R2; AC1).
+Worktree agent-a3822724e6ae8d049, branch f39-gate, on the contract commit edd7241e (2026-12-04).
+
+## Red 1: the tests against the untouched gate
+$ uv run --frozen pytest -q gate/tests/test_answer_mode.py -p no:cacheprovider
+E       assert (None is not None)                              (paths.locate has no role for the path)
+E       AssertionError: assert 'explanation-answer' in ('postmortem', 'precheck-record', 'annex', ...)
+E       ... Classification(mode=None, ... problems=(Diagnostic(code='path-forbidden', ...
+18 failed, 3 passed in 4.46s
+Every failure is the missing role: targets/<id>/explanation/answers/<hash>.yaml was no
+submission's path, so nothing past R1 could be judged. (The 3 that pass: a merged answer is
+never modified or deleted, an answer is never read as a version or a signature, the ledger.)
+
+## Seam (the role as a plain append, the fallthrough the brief warns of)
+paths.py only: the role `explanation-answer` in Role, located, in APPEND_ROLES, SCHEMAS_FOR_ROLE
+and CONTENT_HASHED_ROLES; no branch of its own in modes.check, so check_append_file took it
+(name and schema, nothing else).
+
+## Red 2: against the seam
+$ uv run --frozen pytest -q gate/tests/test_answer_mode.py -p no:cacheprovider
+E       AssertionError: assert {'append-invalid'} == {'record-invalid'}
+E       AssertionError: assert [] == ['explanation-target']
+E       AssertionError: assert [] == ['answer-structure']
+E       AssertionError: assert [] == ['explanation-root-open']
+E       AssertionError: assert [] == ['explanation-statement-hash']
+E       AssertionError: assert [] == ['graph-unreadable']
+E           assert [] == ['answer-row-unknown']                  ('p2', 'p2r9')
+E       AssertionError: assert [] == ['answer-explanation-absent']
+E       AssertionError: assert [] == ['answer-fork']
+E       AssertionError: assert [] == ['answer-supersedes-unknown']
+E       AssertionError: assert [] == ['answer-explanation-absent']   (the pin, F38-Q6)
+E       AssertionError: assert [] == ['answer-fork']                 (the replay, read on the tip)
+E       AssertionError: assert [] == ['answer-fork', 'answer-fork']  (two in one pull request)
+13 failed, 8 passed in 3.63s
+Every failure is the plain append answering [] where a refusal is due; none is a missing name.
+
+## Built
+gate/opn_gate/paths.py — role `explanation-answer` for targets/<id>/explanation/answers/<hash>.yaml
+  (.yaml or .yml, flat); APPEND_ROLES; SCHEMAS_FOR_ROLE explanation-answer/v1; CONTENT_HASHED_ROLES;
+  not MODIFIABLE, not CURATOR. The explanation's two patterns take flat files and signed/ alone, so
+  neither claimed the path before (it was path-forbidden) and neither does now.
+gate/opn_gate/modes.py — check_explanation_answer, dispatched in `check` before the generic append
+  branch: name (content-hash-name), schema (record-invalid), target (explanation-target),
+  answers.structure_problems, the root proved and each named statement at its hash
+  (_answer_tree_problems: explanation-root-open, -statement-unknown, -statement-hash,
+  graph-unreadable), answers.pin_problems, answers.chain_problems. The first failing rule returns.
+  Pin and chain are read on the base plus the pull request's own files (F38-Q6): the pin through
+  _explanation_versions (F38's own reader of the chain at the merge), the chain through
+  _answers_beside, which also leaves out the answer under check (the checkout holds it, and it
+  would read as its own rival). Without a base (check_as_service) the checkout is read.
+gate/opn_gate/answers.py — two optional keywords, nothing else: pin_problems(..., versions=) and
+  chain_problems(..., among=), so the gate can hand the reader the tree as it stood at the merge.
+  Called without them both behave as before (gate/tests/test_answers_reader.py unchanged, green).
+gate/opn_gate/codes.py — no new row (the five answer-* rows are T0's and their source is left
+  alone). Four explanation-* rows reworded to say they are an answer's too: explanation-target,
+  -root-open, -statement-unknown, -statement-hash. Sources unchanged.
+The mode table: `_mode_for` ends `"append" if roles <= appendish else None`, so the role is an
+  append only because it is in APPEND_ROLES; the classification needs no author (no signature).
+Nothing else walks a list of roles that an answer belongs in: cli credits appends by role
+  (postmortem only) and signatures by role (gloss, explainer), postmerge reads review roles, and
+  no product reads explanation/.
+
+## Judgment calls
+1. The chain counts the pull request's own other answers (base + added, as the pin does), where
+   the brief said "judged on the parent tree". Read on the base alone, two answers in one pull
+   request that supersede the same answer would each pass: the door F38's chain has (probe below).
+   One that supersedes its companion in the same pull request is in order.
+2. Refusals stop at the first failing rule, as check_explanation's do, except that every stale or
+   unknown statement is listed.
+3. _answer_tree_problems repeats _explanation_tree_problems' rule in an answer's words instead of
+   sharing a helper, so F38's function is untouched.
+
+## Green
+$ uv run --frozen pytest -q gate/tests/test_answer_mode.py -p no:cacheprovider
+21 passed in 11.32s
+$ OPN_GRAPH_CHECKOUT=<scratchpad>/graph-wt-1203 uv run --frozen pytest -q -p no:cacheprovider \
+    gate/tests/test_answer_mode.py gate/tests/test_answers_reader.py gate/tests/test_explanation_mode.py \
+    gate/tests/test_explanations_reader.py gate/tests/test_error_codes.py gate/tests/test_paths.py \
+    gate/tests/test_modes.py gate/tests/test_schemas.py gate/tests/test_finding_merge_actor_words.py \
+    gate/tests/test_finding_merge_actor_workflow.py gate/tests/test_finding_merge_actor_batch.py \
+    gate/tests/test_finding_b_revise_v2.py gate/tests/test_finding_carried_proof_contracts.py \
+    gate/tests/test_finding_guide_curator_records.py gate/tests/test_finding_partial_carries_witnesses.py \
+    gate/tests/test_literature.py gate/tests/test_modes_registration.py gate/tests/test_pair_proof_contract.py \
+    gate/tests/test_postmortem_v2.py gate/tests/test_proposed_for.py gate/tests/test_review_schemas.py \
+    gate/tests/test_shelving_mode.py gate/tests/test_gloss_chains.py gate/tests/test_products.py \
+    api/tests/test_reviews_routes.py api/tests/test_explanations.py
+835 passed, 2 warnings in 134.29s
+(Without OPN_GRAPH_CHECKOUT the merge actor's files skip in a worktree: 703 passed, 110 skipped.
+A skip is evidence of nothing, so the run above reads the graph worktree, graph origin/main.)
+make lint: exit 0. make types: exit 0 (gate 521, api 334, site 206 source files).
+
+## Mutants (in memory, as a pytest plugin: -p f39_mutant, PYTHONDONTWRITEBYTECODE=1; no file touched)
+plain-append (no branch of its own)       13 failed, 8 passed
+pin-on-checkout (base ignored)             1 failed: test_the_pinned_version_is_on_the_parent_tree_or_in_the_same_pull_request
+chain-on-checkout (base ignored)           1 failed: test_a_rival_merged_after_the_base_does_not_refuse_a_replay
+chain-with-itself (not left out)           3 failed: supersedes_an_answer_once, a_rival_merged_after_the_base, two_answers_in_one_pull_request
+chain-on-base-only (added not counted)     1 failed: test_two_answers_in_one_pull_request_cannot_fork
+answers-are-versions (read as versions)    2 failed: a_version_not_in_the_tree, never_read_as_a_version_or_a_signature
+drop content-hash-name                     1 failed: test_an_answer_not_named_for_its_bytes_is_refused
+drop record-invalid                        1 failed: test_a_record_that_is_not_the_schema_is_refused
+drop explanation-target                    1 failed: test_a_record_for_another_target_is_refused
+drop answer-structure                      1 failed: test_repeated_row_ids_are_refused
+drop explanation-root-open                 1 failed: test_an_open_root_is_refused
+drop explanation-statement-hash            1 failed: test_a_stale_or_unknown_statement_is_refused
+drop explanation-statement-unknown         1 failed: test_a_stale_or_unknown_statement_is_refused
+drop graph-unreadable                      1 failed: test_an_unloadable_target_is_refused_by_name
+drop answer-row-unknown                    1 failed: test_a_row_the_version_lacks_is_refused
+drop answer-explanation-absent             2 failed: a_version_not_in_the_tree, the_pinned_version
+drop answer-fork                           3 failed: supersedes_an_answer_once, a_rival_merged_after_the_base, two_answers_in_one_pull_request
+drop answer-supersedes-unknown             1 failed: test_a_stranger_supersedes_is_refused
+Eighteen mutants, each turns at least one test red.
+
+## The graph repository (brief item 5): read, not changed
+Read at the graph worktree's HEAD (graph origin/main): .github/workflows/merge.yml and gate.yml.
+The actor's own decision program, run as the workflow writes it, on an answer's path:
+  targets/t1/explanation/answers/<hash>.yaml | gate role: explanation-answer | actor inert_role: None
+    | lane: t1 | gates_on(same lane): True | gates_on(other lane): False
+  targets/t1/explanation/<hash>.yaml         | gate role: explanation        | actor inert_role: None
+    | lane: t1 | gates_on(same lane): True | gates_on(other lane): False
+  service prefixes: ('propose/', 'append/', 'submit/', 'intake/')
+So a service-opened append/ pull request carrying one answer is a building append in its target's
+lane, exactly as an explanation is (F38-Q5), and merges unattended on a green gate. gate.yml names
+no path of the kind: it takes the mode from `classify`. Nothing must change in the graph for that.
+The parity test (test_finding_merge_actor_words.py) holds inert roles to the gate's; an answer is
+not inert on either side, so it passes unchanged.
+What does wait on the graph is the re-pin: until a target's gate-spec.json pins a network commit
+with this role, the pinned gate answers path-forbidden for an answer.
+
+One thing found, not needed for a single answer and not changed: the actor merges append/ pull
+requests on the verdict of their own base, and only the words directories (gloss, explainer) make it
+update one first (F22-T22). Probe, the actor's `decide` on two green append/ pull requests of one
+target, each one commit behind on a commit that wrote into the same directory:
+  answers: [(1, 'merge'), (2, 'merge')]
+  glosses: [(1, 'update')]
+So two answers that supersede the same answer, filed as two pull requests each green on its own
+base, both merge, and answer-fork is first said by the second one's post-merge replay. The same
+holds of two versions of an explanation (F38-Q7 expects the gate to refuse the second at merge).
+A reader survives it (answers.current shows both). Closing it is a line in the graph's merge.yml
+(WORDS_DIRS gaining "explanation") with its parity tests, or a one-writer hold in the service.
+
+## A probe of F38, for the lead (not changed here)
+Two versions of an explanation in ONE pull request, both superseding the same head, pass
+check_explanation: `PROBE two versions, one pull request, same head: []`. The chain there leaves the
+pull request's other files out, so F38-Q6's "a pull request files one version" is not enforced.

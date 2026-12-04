@@ -1864,27 +1864,32 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     "explanation-target": (
         "gate",
         None,
-        "The explanation or its signature names a different target from the one it sits under.",
+        "The explanation, its signature or an answer to a question on it names a different "
+        "target from the one it sits under.",
         "File it under targets/<id>/explanation/ of the target its `target` field names.",
     ),
     "explanation-root-open": (
         "gate",
         None,
-        "The target's root is not proved in the tree the explanation would merge into.",
-        "An explanation is of a settled proof; file it once the root is proved (D-3 v3.54).",
+        "The target's root is not proved in the tree the explanation, or the answer to a "
+        "question on it, would merge into.",
+        "An explanation is of a settled proof, and an answer is to a question on one; file it "
+        "once the root is proved (D-3 v3.54, v3.56).",
     ),
     "explanation-statement-unknown": (
         "both",
         None,
-        "A part of the explanation names a statement the target does not hold.",
+        "A part of the explanation, or an answer to a question on it, names a statement the "
+        "target does not hold.",
         "Name the target's own node ids, as graph.json lists them.",
     ),
     "explanation-statement-hash": (
         "gate",
         None,
-        "A part names a statement with a hash other than its statement_hash: the script was "
-        "drafted against another statement.",
-        "Redraft from the current record (graph.json's statement_hash) and file a new version.",
+        "A part of the explanation, or an answer to a question on it, names a statement with "
+        "a hash other than its statement_hash: the script was drafted against another statement.",
+        "Redraft from the current record (graph.json's statement_hash) and file a new version, "
+        "or a new answer.",
     ),
     "explanation-structure": (
         "both",
