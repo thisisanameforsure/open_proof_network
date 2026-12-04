@@ -201,3 +201,104 @@ Files outside the brief's list
 ------------------------------
 site/tests/test_watch_browser.py: video_bytes() takes `seconds` and `source` (defaults unchanged),
 so this file can make a longer card and a second one that looks different.
+
+FOLLOW-UP — the page and the tests' stand-in service held to the service as built
+=================================================================================
+
+After T5 was committed the service builder's notes arrived (branch f39-service, 2d8a357b). Read
+against api/opn_api/questions.py on that branch, the page already agreed on: every call through
+window.OPN.call (credentials and X-OPN-Web: 1, the reads too); "n have this question" only above
+1, the asker counted; no "Same question" on one's own; verdicts[hash].mine as "yes"/"no"/null;
+Retry-After unused; the list's order not relied on (the page orders by time itself).
+
+Two things differed, and the tests' stand-in differed in more:
+1. The page replaced the service's refusal messages with one sentence per code. The service's are
+   written for a reader and say more ("A question is at least 10 characters; this one is 9.";
+   which of the two limits was met), and question-invalid is also what a time past the video's
+   length gets, for which "A question is 10 to 300 characters" was simply wrong.
+2. A time is sent to a tenth of a second; rounded up at the very end of a video whose length is
+   not a whole tenth it passed the length, which the service refuses (400 question-invalid, t).
+3. The stand-in validated nothing, returned fixed answers, listed in its own order, and worded
+   its 401 itself. It now refuses what the service refuses, in the service's order and words
+   (unknown-field, not-signed-in, question-invalid by field, row-unknown, answer-unknown,
+   rate-limited, arguments-invalid, question-unknown, not-yours), counts "same" with the asker
+   in it, keeps verdicts per person, hides rather than forgets, lists by row then newest first,
+   and answers every response no-store.
+
+RED  (page unchanged; the stand-in and the tests first)
+---
+5 failed, 24 passed, 2 skipped in 25.85s
+test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed[short one-0-A question is at least 10 characters; this one is 9.]
+    wanted: A question is at least 10 characters; this one is 9.
+    page said: A question is 10 to 300 characters on one line.
+test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed[Why is the swap made at this point?-10-You can ask 10 questions an hour, and you h
+    wanted: You can ask 10 questions an hour, and you have. Try again later.
+    page said: You have asked as many questions as one person may for now. Try again later.
+test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[400-doc0-This could not be sent as the page had it. Reload the page and try again.]
+    wanted: This could not be sent as the page had it. Reload the page and try again.
+    page said: A question is 10 to 300 characters on one line.
+test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[400-doc1-This could not be sent as the page had it. Reload the page and try again.]
+    wanted: This could not be sent as the page had it. Reload the page and try again.
+    page said: unknown field x; this route accepts t
+test_the_time_sent_is_never_past_the_video_s_length
+    wanted: Asked. It is listed as not answered yet.
+    page said: A question is 10 to 300 characters on one line.
+The 24 that pass are the 20 older tests, now against the stricter stand-in (the old refusal
+test's three cases are replaced by the ones here), and four guards new in this change: a
+question the service no longer has says so where it was clicked (404 question-unknown on "Same
+question" and on "Hide"), and three refusal cases the page already handled (a refusal with no
+message, a bare 502, a 500 with a message). The two skipped are the screenshot captures.
+
+GREEN  (questions.js: refuse() and send(); same command, -v)
+-----
+collected 31 items
+
+site/tests/test_f39_questions_browser.py::test_marks_stand_on_the_bar_where_questions_are_pinned PASSED [  3%]
+site/tests/test_f39_questions_browser.py::test_the_panel_lists_every_part_first_and_then_the_part_that_plays PASSED [  6%]
+site/tests/test_f39_questions_browser.py::test_viewers_questions_are_listed_with_who_asked_and_how_many PASSED [  9%]
+site/tests/test_f39_questions_browser.py::test_a_viewer_s_words_are_text_and_never_markup PASSED [ 12%]
+site/tests/test_f39_questions_browser.py::test_an_answer_plays_in_the_player_s_place_and_back_returns[1440] PASSED [ 16%]
+site/tests/test_f39_questions_browser.py::test_an_answer_plays_in_the_player_s_place_and_back_returns[390] PASSED [ 19%]
+site/tests/test_f39_questions_browser.py::test_back_plays_again_only_if_it_was_playing_and_escape_goes_back PASSED [ 22%]
+site/tests/test_f39_questions_browser.py::test_an_answer_whose_manifest_differs_is_offered_as_prose_only PASSED [ 25%]
+site/tests/test_f39_questions_browser.py::test_the_switch_still_keeps_the_reader_s_place_after_an_answer PASSED [ 29%]
+site/tests/test_f39_questions_browser.py::test_a_signed_in_viewer_asks_at_the_time_the_video_stands_at PASSED [ 32%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed[short one-0-A question is at least 10 characters; this one is 9.] PASSED [ 35%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed[Why is the swap made at this point?-10-You can ask 10 questions an hour, and you have. Try again later.] PASSED [ 38%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[400-doc0-This could not be sent as the page had it. Reload the page and try again.] PASSED [ 41%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[400-doc1-This could not be sent as the page had it. Reload the page and try again.] PASSED [ 45%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[404-doc2-The video has changed since this page loaded. Reload the page and ask again.] PASSED [ 48%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[502-doc3-The service answered 502.] PASSED [ 51%]
+site/tests/test_f39_questions_browser.py::test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words[500-doc4-The service said no in its own words.] PASSED [ 54%]
+site/tests/test_f39_questions_browser.py::test_the_time_sent_is_never_past_the_video_s_length PASSED [ 58%]
+site/tests/test_f39_questions_browser.py::test_a_question_that_is_gone_says_so_where_it_was_clicked PASSED [ 61%]
+site/tests/test_f39_questions_browser.py::test_same_question_and_hide PASSED [ 64%]
+site/tests/test_f39_questions_browser.py::test_a_moderator_may_hide_any_question PASSED [ 67%]
+site/tests/test_f39_questions_browser.py::test_a_signed_out_viewer_is_sent_to_the_sign_in PASSED [ 70%]
+site/tests/test_f39_questions_browser.py::test_did_this_answer_it PASSED [ 74%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[down] PASSED [ 77%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[gone] PASSED [ 80%]
+site/tests/test_f39_questions_browser.py::test_without_the_service_the_record_s_answers_still_work[absent] PASSED [ 83%]
+site/tests/test_f39_questions_browser.py::test_on_a_phone_two_buttons_open_the_panel_and_the_ask_box PASSED [ 87%]
+site/tests/test_f39_questions_browser.py::test_on_a_wide_window_the_marks_show_and_the_two_buttons_do_not PASSED [ 90%]
+site/tests/test_f39_questions_browser.py::test_without_script_the_lists_are_read_as_before PASSED [ 93%]
+site/tests/test_f39_questions_browser.py::test_screenshots[1440] PASSED  [ 96%]
+site/tests/test_f39_questions_browser.py::test_screenshots[390] PASSED   [100%]
+
+======================== 31 passed in 95.34s (0:01:35) =========================
+
+What changed in the page
+- A refusal is shown in the service's words. The page's own sentence is used for a refusal of
+  what the page sent and not of what the viewer wrote (arguments-invalid, unknown-field, and
+  question-invalid about a field other than the text: "This could not be sent as the page had
+  it. Reload the page and try again."), and for a refusal that comes with no message.
+- The time sent is capped at the length the record gives (the section's data-seconds).
+The page's look did not change; the four screenshots stand as taken.
+
+The whole site fast tier again
+(uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" site/tests):
+1340 passed, 98 skipped in 173.73s (0:02:53)
+`make lint` and `make types`: both run bare, exit 0.
+
+Still not verified: the service itself. The stand-in was written from the service's source on
+its branch, not run against it; the two meet at the merge.

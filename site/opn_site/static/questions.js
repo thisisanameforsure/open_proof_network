@@ -35,15 +35,21 @@
   var CANNOT = "Questions cannot be asked right now.";
   var FINE = "Posted under your GitHub name. A steward or curator can hide a question. " +
     "No question is sent to an AI system.";
-  // The service's refusals, in the page's words. Anything else is shown as the service says it.
+  // A refusal is shown as the service says it: its messages are written for a reader, and it
+  // knows what the page does not (how long the question was, which limit was met). These are
+  // the page's words for a refusal that comes with none.
   var REFUSALS = {
     "question-invalid": "A question is 10 to 300 characters on one line.",
     "rate-limited": "You have asked as many questions as one person may for now. Try again later.",
     "row-unknown": "The video has changed since this page loaded. Reload the page and ask again.",
     "no-explanation": "The video has changed since this page loaded. Reload the page and ask again.",
     "answer-unknown": "This answer is no longer shown. Reload the page.",
+    "question-unknown": "That question is no longer listed. Reload the page.",
     "not-yours": "Only the person who asked, a steward or a curator can hide a question."
   };
+  // A refusal of what the page sent, not of what the viewer wrote: the service's message names
+  // a field of the request, which is no use to a reader.
+  var MALFORMED = "This could not be sent as the page had it. Reload the page and try again.";
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -200,8 +206,17 @@
   }
 
   function refuse(out, result) {
-    var code = result && result.data && typeof result.data.error === "string" ? result.data.error : "";
-    if (result && result.status !== 401 && Object.prototype.hasOwnProperty.call(REFUSALS, code)) {
+    var data = result && result.data && typeof result.data === "object" ? result.data : {};
+    var code = typeof data.error === "string" ? data.error : "";
+    var field = data.details && typeof data.details.field === "string" ? data.details.field : "";
+    var signedOut = result && result.status === 401;
+    if (!signedOut && (code === "arguments-invalid" || code === "unknown-field" ||
+        (code === "question-invalid" && field && field !== "text"))) {
+      out.textContent = MALFORMED;
+      return;
+    }
+    if (!signedOut && typeof data.message !== "string" &&
+        Object.prototype.hasOwnProperty.call(REFUSALS, code)) {
       out.textContent = REFUSALS[code];
       return;
     }
@@ -423,7 +438,11 @@
     var O = service();
     var text = ask.input.value.trim();
     if (!O || !text) { ask.input.focus(); return; }
+    // To a tenth of a second, and never past the length the record gives: the service refuses a
+    // time after the end, and rounding up at the very end would be one.
     var t = Math.round(askTime() * 10) / 10;
+    var cap = Number(section.getAttribute("data-seconds")) || W.length();
+    if (cap > 0 && t > cap) { t = Math.floor(cap * 10) / 10; }
     var row = rowAt(t);
     if (!row) { ask.out.textContent = CANNOT; return; }
     var body = { target_id: target, row: row.id, t: t, text: text };

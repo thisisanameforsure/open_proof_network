@@ -3,9 +3,9 @@
 The settled page is served with its media store beside it: a twelve-second test card for the
 video, a two-second one for every answer's clip, and their manifests and captions. Three answers
 are on the record: viewers' at 0:05, the drafter's at 0:08, and one at 0:00 whose manifest in the
-store does not hash to what its record names. The network service is a stub on Playwright's
-``page.route``: signed out, signed in, signed in as a moderator, or not answering. Synthetic
-words only.
+store does not hash to what its record names. The network service is a stand-in on
+Playwright's ``page.route`` that refuses what the service refuses, in its words: signed out,
+signed in, signed in as a moderator, or not answering. Synthetic words only.
 
 Run with Playwright (not part of ``make verify``), naming this file:
 ``uv run --frozen --with 'playwright==1.58.0' python -m pytest site/tests/<this file>``
@@ -82,6 +82,10 @@ MARKUP = "<img src=x onerror=window.xss=1> is this markup or only text?"
 OTHERS = "Why swap before regrouping and not after?"
 MINE = "Is the order of the two lemmas forced?"
 ANSWERED = "What is being swapped at this point?"
+#: the video's rows in its own order, and its length as the record gives it
+ROWS = ("p1r1", "p2r1", "p2r2")
+LENGTH = 12.0
+MALFORMED = "This could not be sent as the page had it. Reload the page and try again."
 
 
 class _Ranged(_Quiet):
@@ -212,16 +216,57 @@ def question(
     }  # fmt: skip
 
 
+class RefusalError(Exception):
+    """A refusal as the service sends one: a status and ``{error, message, details?}``."""
+
+    def __init__(self, status: int, error: str, message: str, **details: Any) -> None:
+        super().__init__(message)
+        self.status = status
+        self.doc: dict[str, Any] = {"error": error, "message": message}
+        if details:
+            self.doc["details"] = details
+
+
+def invalid(field_name: str, message: str) -> RefusalError:
+    return RefusalError(400, "question-invalid", message, field=field_name)
+
+
+def bad(field_name: str, message: str) -> RefusalError:
+    return RefusalError(400, "arguments-invalid", message, field=field_name)
+
+
+#: What each route reads; the service refuses any other top-level key before anything else.
+ACCEPTED = {
+    "/explanations/questions": ("target_id", "row", "t", "text", "follows"),
+    "/explanations/questions/same": ("target_id", "id"),
+    "/explanations/questions/hide": ("target_id", "id"),
+    "/explanations/questions/verdict": ("target_id", "answer", "helped"),
+}
+SIGN_IN = (
+    "Sign in with GitHub on the site to ask, to say you have the same question, or to say "
+    "whether an answer helped."
+)
+TOO_MANY = "You can ask {n} questions an hour, and you have. Try again later."
+
+
 @dataclass
 class Service:
-    """The network service, as far as this page calls it (the spec's section 5)."""
+    """The network service, as far as this page calls it: the spec's section 5 as the service
+    was built (its refusals in its order and its words; ``same`` counts the asker; the list in
+    the video's row order, newest first within a row). Signed in, the viewer is ``tester``."""
 
     mode: str = "in"  # out | in | mod | down | gone
     questions: list[dict[str, Any]] = field(default_factory=list)
     head: str = ""
-    verdicts: dict[str, Any] = field(default_factory=dict)
+    answers: frozenset[str] = frozenset()
+    votes: dict[str, dict[str, bool]] = field(default_factory=dict)
+    hidden: set[str] = field(default_factory=set)
+    limit: int = 10
+    seconds: float = LENGTH
     refuse: dict[tuple[str, str], tuple[int, dict[str, Any]]] = field(default_factory=dict)
     calls: list[tuple[str, str, Any]] = field(default_factory=list)
+    seen: list[dict[str, str]] = field(default_factory=list)
+    asked: int = 0
 
     @property
     def signed_in(self) -> bool:
@@ -247,60 +292,153 @@ class Service:
             return
         body = req.post_data_json if req.method == "POST" else None
         self.calls.append((req.method, path, body))
-        status, data = self.answer(req.method, path, body)
+        self.seen.append({"path": path, "web": req.headers.get("x-opn-web", "")})
+        try:
+            status, data = self.answer(req.method, path, body)
+        except RefusalError as no:
+            status, data = no.status, no.doc
         route.fulfill(
             status=status,
-            headers={**cors, "content-type": "application/json"},
+            headers={**cors, "content-type": "application/json", "cache-control": "no-store"},
             body=json.dumps(data),
         )
 
     def answer(self, method: str, path: str, body: Any) -> tuple[int, dict[str, Any]]:
         if self.mode == "down":
-            return 503, {"error": "unavailable", "message": "The service is restarting."}
+            raise RefusalError(503, "unavailable", "The service is restarting.")
         if path == "/session":
-            if not self.signed_in:
-                return 200, {"signed_in": False}
-            return 200, {"signed_in": True, "login": "tester", "stewards": [], "curator": False}
+            me = {"login": "tester", "stewards": [], "curator": False} if self.signed_in else {}
+            return 200, {"signed_in": self.signed_in, **me}
         if (method, path) in self.refuse:
             return self.refuse[(method, path)]
         if method == "GET" and path == "/explanations/questions":
-            return 200, {
-                "target_id": TARGET, "explanation": self.head, "signed_in": self.signed_in,
-                "login": "tester" if self.signed_in else None, "may_moderate": self.mode == "mod",
-                "questions": self.questions, "verdicts": self.verdicts,
-            }  # fmt: skip
-        return self.write(path, body)
+            return 200, self.listing()
+        if method != "POST" or path not in ACCEPTED:
+            raise RefusalError(404, "not-found", "No such route.")
+        return self.write(path, body if isinstance(body, dict) else {})
 
-    def write(self, path: str, body: Any) -> tuple[int, dict[str, Any]]:
-        if not self.signed_in:
-            return 401, {"error": "not-signed-in", "message": "Sign in first."}
-        if path == "/explanations/questions":
-            asked = question("q-new", body["text"], "tester", row=body["row"], t=body["t"],
-                             head=self.head, mine=True, follows=body.get("follows"))  # fmt: skip
-            return 201, {"question": asked}
-        fixed: dict[str, dict[str, Any]] = {
-            "/explanations/questions/same": {"same": 2},
-            "/explanations/questions/hide": {"hidden": True},
-            "/explanations/questions/verdict": {"yes": 1, "no": 0},
+    def listing(self) -> dict[str, Any]:
+        """Row by row in the video's order, newest first within a row."""
+        shown = [q for q in self.questions if q["id"] not in self.hidden]
+        shown.sort(key=lambda q: q["asked_at"], reverse=True)
+        shown.sort(key=lambda q: ROWS.index(q["row"]))
+        verdicts = {
+            a: self.tally(a) | {"mine": {True: "yes", False: "no", None: None}[v.get("tester")]}
+            for a, v in sorted(self.votes.items())
         }
-        if path in fixed:
-            return 200, fixed[path]
-        return 404, {"error": "not-found", "message": "No such route."}
+        return {
+            "target_id": TARGET, "explanation": self.head, "signed_in": self.signed_in,
+            "login": "tester" if self.signed_in else None, "may_moderate": self.mode == "mod",
+            "questions": shown, "verdicts": verdicts,
+        }  # fmt: skip
+
+    def tally(self, answer_hash: str) -> dict[str, Any]:
+        said = list(self.votes.get(answer_hash, {}).values())
+        return {"yes": said.count(True), "no": said.count(False)}
+
+    def write(self, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        unknown = sorted(k for k in body if k not in ACCEPTED[path])
+        if unknown:
+            raise RefusalError(400, "unknown-field", f"unknown field {', '.join(unknown)}")
+        if not self.signed_in:
+            raise RefusalError(401, "not-signed-in", SIGN_IN)
+        if path == "/explanations/questions":
+            return 201, {"question": self.ask(body)}
+        if path == "/explanations/questions/verdict":
+            return 200, self.verdict(body)
+        if path == "/explanations/questions/same":
+            q = self.found(body.get("id"))
+            if not q["mine"] and not q["i_same"]:
+                q.update(same=q["same"] + 1, i_same=True)
+            return 200, {"same": q["same"]}
+        q = self.found(body.get("id"), hidden=True)
+        if not (q["mine"] or self.mode == "mod"):
+            raise RefusalError(
+                403, "not-yours",
+                "Only the person who asked a question, a steward of this problem or a curator "
+                "can hide it.",
+            )  # fmt: skip
+        self.hidden.add(q["id"])
+        return 200, {"hidden": True}
+
+    def found(self, qid: Any, *, hidden: bool = False) -> dict[str, Any]:
+        if not isinstance(qid, str) or not qid:
+            raise bad("id", "id is the id of a question, as the list gives it.")
+        for q in self.questions:
+            if q["id"] == qid and (hidden or qid not in self.hidden):
+                return q
+        raise RefusalError(404, "question-unknown", "That question is not on this problem.", id=qid)
+
+    def ask(self, body: dict[str, Any]) -> dict[str, Any]:
+        text, t, row, follows = (body.get(k) for k in ("text", "t", "row", "follows"))
+        if not isinstance(text, str):
+            raise invalid("text", "text is the question, in words.")
+        text = text.strip()
+        if "\n" in text or "\r" in text:
+            raise invalid("text", "A question is one line; this one has a line break in it.")
+        if not 10 <= len(text) <= 300:
+            edge = "at least 10" if len(text) < 10 else "at most 300"
+            raise invalid("text", f"A question is {edge} characters; this one is {len(text)}.")
+        if isinstance(t, bool) or not isinstance(t, int | float) or t < 0:
+            raise invalid("t", "t is the second of the video the question is about, as a number.")
+        if not isinstance(row, str) or not row:
+            raise invalid("row", "row is the id of the line of the video the question is about.")
+        if t > self.seconds:
+            raise invalid(
+                "t", f"t is at most {self.seconds:g}, the length of the video in seconds."
+            )
+        if row not in ROWS:
+            raise RefusalError(
+                404, "row-unknown",
+                "That line is not in the current version of the video. Reload the page and ask "
+                "again.",
+                row=row, explanation=self.head,
+            )  # fmt: skip
+        if follows is not None and follows not in self.answers:
+            raise RefusalError(
+                404, "answer-unknown", "That is not an answer on this problem's record.",
+                answer=follows,
+            )  # fmt: skip
+        if self.asked >= self.limit:
+            raise RefusalError(429, "rate-limited", TOO_MANY.format(n=self.limit))
+        self.asked += 1
+        asked = question(f"q-new-{self.asked}", text, "tester", row=row, t=float(t),
+                         head=self.head, mine=True, follows=follows,
+                         asked_at=f"2026-12-04T11:00:{self.asked:02d}Z")  # fmt: skip
+        self.questions.append(asked)
+        return asked
+
+    def verdict(self, body: dict[str, Any]) -> dict[str, Any]:
+        answer_hash, helped = body.get("answer"), body.get("helped")
+        if not isinstance(answer_hash, str) or not answer_hash:
+            raise bad("answer", "answer is the hash of an answer on this problem's record.")
+        if not isinstance(helped, bool):
+            raise bad("helped", "helped is true or false: did this answer it?")
+        if answer_hash not in self.answers:
+            raise RefusalError(
+                404, "answer-unknown", "That is not an answer on this problem's record.",
+                answer=answer_hash,
+            )  # fmt: skip
+        self.votes.setdefault(answer_hash, {})["tester"] = helped
+        return self.tally(answer_hash)
 
 
 def service(built: Built, mode: str, *, asked: bool = True) -> Service:
     """The stub, with four viewers' questions unless ``asked`` is off: two close together at
     0:06, one of them in markup's clothes; the signed-in viewer's own at 0:09; and one that the
-    viewers' answer on the record answers."""
+    viewers' answer on the record answers, which two more people said they have too."""
     head = built.head
     questions = [
         question("q-1", OTHERS, "ada", row="p2r1", t=6.0, head=head),
-        question("q-2", MARKUP, "bob", row="p2r1", t=6.2, head=head),
-        question("q-3", MINE, "tester", row="p2r2", t=9.0, head=head, mine=True),
+        question("q-2", MARKUP, "bob", row="p2r1", t=6.2, head=head,
+                 asked_at="2026-12-04T10:05:00Z"),
+        question("q-3", MINE, "tester", row="p2r2", t=9.0, head=head, mine=mode != "out",
+                 asked_at="2026-12-04T10:10:00Z"),
         question("q-4", ANSWERED, "cy", row="p2r1", t=5.5, head=head, same=3,
-                 answer=built.viewers),
+                 answer=built.viewers, asked_at="2026-12-04T10:15:00Z"),
     ]  # fmt: skip
-    return Service(mode, questions if asked else [], head=head)
+    answers = frozenset((built.viewers, built.drafter, built.bad))
+    return Service(mode, questions if asked else [], head=head, answers=answers)
 
 
 def opened(browser: Browser, url: str, width: int = 1440, svc: Service | None = None) -> Page:
@@ -582,30 +720,104 @@ def test_a_signed_in_viewer_asks_at_the_time_the_video_stands_at(
     assert page.errors == []
 
 
-@pytest.mark.parametrize(
-    ("status", "error", "says"),
-    [
-        (400, "question-invalid", "A question is 10 to 300 characters on one line."),
-        (429, "rate-limited",
-         "You have asked as many questions as one person may for now. Try again later."),
-        (500, "internal", "The service said no in its own words."),
-    ],
-)  # fmt: skip
-def test_a_refusal_is_said_in_words_and_nothing_is_listed(
-    browser: Browser, built: Built, status: int, error: str, says: str
-) -> None:
-    svc = service(built, "in", asked=False)
-    svc.refuse[("POST", "/explanations/questions")] = (
-        status, {"error": error, "message": "The service said no in its own words."},
-    )  # fmt: skip
-    page = opened(browser, built.with_service, svc=svc)
+def refused(page: Page, text: str) -> str:
+    """Ask ``text`` at 0:07 and give back what the page says of it."""
     stand_at(page, 7.3)
-    page.locator(".q-input").fill("short one")
+    page.locator(".q-input").fill(text)
     page.locator(".q-input").press("Enter")
     page.wait_for_function("() => document.querySelector('.q-ask .q-out').textContent.length > 0")
-    assert page.locator(".q-ask .q-out").text_content() == says
-    assert page.locator(".q-entry", has_text="short one").count() == 0
-    assert page.locator(".q-input").input_value() == "short one", "the words are kept to mend"
+    said: str = page.locator(".q-ask .q-out").text_content()
+    return said
+
+
+@pytest.mark.parametrize(
+    ("text", "already", "says"),
+    [
+        ("short one", 0, "A question is at least 10 characters; this one is 9."),
+        ("Why is the swap made at this point?", 10,
+         "You can ask 10 questions an hour, and you have. Try again later."),
+    ],
+)  # fmt: skip
+def test_a_refusal_is_said_in_the_service_s_words_and_nothing_is_listed(
+    browser: Browser, built: Built, text: str, already: int, says: str
+) -> None:
+    """The service words its refusals for a reader, and it knows what the page does not: how
+    long this question is, and which of its two limits was met."""
+    svc = service(built, "in", asked=False)
+    svc.asked = already
+    page = opened(browser, built.with_service, svc=svc)
+    assert refused(page, text) == says
+    assert page.locator(".q-entry", has_text=text).count() == 0
+    assert page.locator(".q-input").input_value() == text, "the words are kept to mend"
+    assert svc.questions == []
+
+
+@pytest.mark.parametrize(
+    ("status", "doc", "says"),
+    [
+        # a refusal about what the page sent, not what the viewer wrote: the page's own words
+        (400, {"error": "question-invalid", "details": {"field": "t"},
+               "message": "t is at most 12, the length of the video in seconds."}, MALFORMED),
+        (400, {"error": "unknown-field", "message": "unknown field x; this route accepts t"},
+         MALFORMED),
+        # a refusal with no words of its own
+        (404, {"error": "row-unknown"},
+         "The video has changed since this page loaded. Reload the page and ask again."),
+        (502, {}, "The service answered 502."),
+        # anything else, as the service says it
+        (500, {"error": "internal", "message": "The service said no in its own words."},
+         "The service said no in its own words."),
+    ],
+)  # fmt: skip
+def test_a_refusal_the_viewer_cannot_mend_is_said_in_the_page_s_words(
+    browser: Browser, built: Built, status: int, doc: dict[str, Any], says: str
+) -> None:
+    svc = service(built, "in", asked=False)
+    svc.refuse[("POST", "/explanations/questions")] = (status, doc)
+    page = opened(browser, built.with_service, svc=svc)
+    text = "Why is the swap made at this point?"
+    assert refused(page, text) == says
+    assert page.locator(".q-entry", has_text=text).count() == 0
+    assert page.locator(".q-input").input_value() == text
+
+
+def test_the_time_sent_is_never_past_the_video_s_length(browser: Browser, built: Built) -> None:
+    """A time is sent to a tenth of a second, and rounding up at the very end of a video whose
+    length is not a whole tenth would pass its length, which the service refuses."""
+    svc = service(built, "in", asked=False)
+    svc.seconds = 11.97
+    page = opened(browser, built.with_service, svc=svc)
+    page.evaluate("() => document.querySelector('section.watch').dataset.seconds = '11.97'")
+    stand_at(page, 11.96)
+    text = "Is this the last step of the proof?"
+    page.locator(".q-input").fill(text)
+    page.locator(".q-send").click()
+    page.wait_for_function("() => document.querySelector('.q-ask .q-out').textContent.length > 0")
+    assert (
+        page.locator(".q-ask .q-out").text_content() == "Asked. It is listed as not answered yet."
+    )
+    assert svc.posts("/explanations/questions") == [
+        {"target_id": TARGET, "row": "p2r2", "t": 11.9, "text": text}
+    ]
+
+
+def test_a_question_that_is_gone_says_so_where_it_was_clicked(
+    browser: Browser, built: Built
+) -> None:
+    svc = service(built, "in")
+    page = opened(browser, built.with_service, svc=svc)
+    stand_at(page, 7.3)
+    svc.questions[:] = [q for q in svc.questions if q["id"] not in ("q-1", "q-3")]
+    for text, act in ((OTHERS, ".q-same"), (MINE, ".q-hide")):
+        entry(page, text).locator(act).click()
+        out = entry(page, text).locator(".q-out")
+        page.wait_for_function(
+            "(text) => [...document.querySelectorAll('.q-entry')]"
+            ".some(e => e.textContent.includes(text) && e.querySelector('.q-out').textContent)",
+            arg=text,
+        )
+        assert out.text_content() == "That question is not on this problem."
+    assert page.errors == []
 
 
 def test_same_question_and_hide(browser: Browser, built: Built) -> None:
@@ -624,6 +836,7 @@ def test_same_question_and_hide(browser: Browser, built: Built) -> None:
     page.wait_for_function("() => document.querySelectorAll('.q-entry').length === 4")
     assert page.locator(".q-entry", has_text=MINE).count() == 0
     assert svc.posts("/explanations/questions/hide") == [{"target_id": TARGET, "id": "q-3"}]
+    assert {c["web"] for c in svc.seen} == {"1"}, "every call, the reads too, says it is the site's"
 
 
 def test_a_moderator_may_hide_any_question(browser: Browser, built: Built) -> None:
