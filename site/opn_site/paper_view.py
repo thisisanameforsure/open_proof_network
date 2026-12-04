@@ -791,19 +791,56 @@ class Page:
 
     def time(self, gid: str) -> str:
         """F36-T8: the way from a label to the part of the video on its passage. The time itself is
-        the manifest's, so ``watch.js`` writes it in once the manifest's hash is checked."""
+        the manifest's, so ``watch.js`` writes it in once the manifest's hash is checked. A label
+        is a place holder here: which part a label with none of its own borrows depends on where
+        it falls in the paper, which ``times`` reads once the whole paper is written (F36-T13)."""
         if self.told is None:
             return ""
-        part = self.told.part_of.get(gid)
-        if part is None:
-            return '<span class="mk-time no-part">not in the video</span>'
-        via = self.told.via.get(gid)
-        about = f" ({self.name(via)})" if via else ""
+        return f"<!--mk-time:{gid}-->"
+
+    def link(self, gid: str, part: str, hidden: str, *, near: str | None = None) -> str:
+        cls, data, title = "mk-time", "", ""
+        if near is not None:
+            cls += " near"
+            data = f' data-from="{esc(near)}"'
+            plain = re.sub(r"<[^>]+>", "", self.name(near))
+            title = f' title="The video does not reach this passage. Its part on {plain}"'
         return (
-            f'<a class="mk-time" href="#part-{esc(part)}"><span class="mk-play" aria-hidden="true">'
-            f'▶</span> <span class="mk-at">video</span><span class="visually-hidden"> on '
-            f"this passage{about}</span></a>"
+            f'<a class="{cls}" href="#part-{esc(part)}"{data}{title}><span class="mk-play" '
+            f'aria-hidden="true">▶</span> <span class="mk-at">video</span><span '
+            f'class="visually-hidden"> {hidden}</span></a>'
         )
+
+    def times(self, html: str) -> str:
+        """F36-Q10 as the owner ruled it: every label has a time. One whose passage no part names,
+        and nothing carries, takes the part of the nearest label before it in the paper that has
+        one (after it, if none is before), and says the time is that passage's."""
+        if self.told is None:
+            return html
+        order = re.findall(r"<!--mk-time:([\w-]+)-->", html)
+        own = [g for g in order if g in self.told.part_of]
+        filled: dict[str, str] = {}
+        for i, gid in enumerate(order):
+            part = self.told.part_of.get(gid)
+            if part is not None:
+                via = self.told.via.get(gid)
+                about = f" ({self.name(via)})" if via else ""
+                filled[gid] = self.link(gid, part, f"on this passage{about}")
+                continue
+            before = [g for g in own if order.index(g) < i]
+            after = [g for g in own if order.index(g) > i]
+            src = before[-1] if before else after[0] if after else None
+            if src is None:
+                filled[gid] = ""
+                continue
+            filled[gid] = self.link(
+                gid,
+                self.told.part_of[src],
+                f"near this passage: the video does not reach it; this is its part on "
+                f"{self.name(src)}",
+                near=src,
+            )
+        return re.sub(r"<!--mk-time:([\w-]+)-->", lambda m: filled[m.group(1)], html)
 
     # -- a document --
 
@@ -998,7 +1035,7 @@ class Page:
             if rest
             else ""
         )
-        return f"{documents}{after}{self.record()}"
+        return self.times(f"{documents}{after}") + self.record()
 
     def html(self) -> str:
         lead = self.lead()
