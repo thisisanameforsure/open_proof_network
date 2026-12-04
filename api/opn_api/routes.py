@@ -147,6 +147,30 @@ D35_OWNED_BY_F39: frozenset[str] = frozenset(
         D35_POST_EXPLANATION_QUESTIONS_SAME,
     }
 )
+# F40's row (D-35 v3.57): the Steward Studio, draft answers for a target's stewards and the
+# curators. No tool: D-35 writes all nine routes in full (F39-Q10's lesson).
+D35_GET_STUDIO = "GET /studio"
+D35_GET_STUDIO_DRAFT = "GET /studio/draft"
+D35_POST_STUDIO_DRAFTS = "POST /studio/drafts"
+D35_POST_STUDIO_DRAFTS_WORDS = "POST /studio/drafts/words"
+D35_POST_STUDIO_DRAFTS_REVISE = "POST /studio/drafts/revise"
+D35_POST_STUDIO_DRAFTS_KEEP = "POST /studio/drafts/keep"
+D35_POST_STUDIO_DRAFTS_RESTORE = "POST /studio/drafts/restore"
+D35_POST_STUDIO_DRAFTS_DISCARD = "POST /studio/drafts/discard"
+D35_POST_STUDIO_DRAFTS_PUBLISH = "POST /studio/drafts/publish"
+D35_OWNED_BY_F40: frozenset[str] = frozenset(
+    {
+        D35_GET_STUDIO,
+        D35_GET_STUDIO_DRAFT,
+        D35_POST_STUDIO_DRAFTS,
+        D35_POST_STUDIO_DRAFTS_WORDS,
+        D35_POST_STUDIO_DRAFTS_REVISE,
+        D35_POST_STUDIO_DRAFTS_KEEP,
+        D35_POST_STUDIO_DRAFTS_RESTORE,
+        D35_POST_STUDIO_DRAFTS_DISCARD,
+        D35_POST_STUDIO_DRAFTS_PUBLISH,
+    }
+)
 
 ROUTES: tuple[RouteSpec, ...] = (
     # F05-T13, Q13: the index of this table, served at the root. Open, no D-35 row.
@@ -557,6 +581,81 @@ ROUTES: tuple[RouteSpec, ...] = (
         feature="F39",
         web=True,
     ),
+    # F40 (D-35 v3.57): the Steward Studio. All nine are the site's own: each reads the web
+    # session itself and admits a steward of the target or a curator, so the table asks no
+    # bearer of any, and each answers the site's credentialed CORS.
+    RouteSpec(
+        "GET",
+        "/studio",
+        "studio_drafts:get_studio",
+        D35_GET_STUDIO,
+        feature="F40",
+        web=True,
+    ),
+    RouteSpec(
+        "GET",
+        "/studio/draft",
+        "studio_drafts:get_draft",
+        D35_GET_STUDIO_DRAFT,
+        feature="F40",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/studio/drafts",
+        "studio_drafts:post_draft",
+        D35_POST_STUDIO_DRAFTS,
+        feature="F40",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/studio/drafts/words",
+        "studio_drafts:post_words",
+        D35_POST_STUDIO_DRAFTS_WORDS,
+        feature="F40",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/studio/drafts/revise",
+        "studio_drafts:post_revise",
+        D35_POST_STUDIO_DRAFTS_REVISE,
+        feature="F40",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/studio/drafts/keep",
+        "studio_drafts:post_keep",
+        D35_POST_STUDIO_DRAFTS_KEEP,
+        feature="F40",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/studio/drafts/restore",
+        "studio_drafts:post_restore",
+        D35_POST_STUDIO_DRAFTS_RESTORE,
+        feature="F40",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/studio/drafts/discard",
+        "studio_drafts:post_discard",
+        D35_POST_STUDIO_DRAFTS_DISCARD,
+        feature="F40",
+        web=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/studio/drafts/publish",
+        "studio_drafts:post_publish",
+        D35_POST_STUDIO_DRAFTS_PUBLISH,
+        feature="F40",
+        web=True,
+    ),
     # F13-R8, Q2: open like the tutorial precheck; a presented token is authenticated and charged
     # per identity, and an anonymous caller is charged per address, by the handler.
     RouteSpec("POST", "/check", "checks:post_check", D35_POST_CHECK, feature="F13"),
@@ -705,6 +804,21 @@ PURPOSES: dict[str, str] = {
     "curator, standing behind that reading: signed with the network's approval key, by "
     "pull request.",
     "GET /hosted-checkers.json": "Which hosted checker environment serves each pin and target.",
+    "GET /studio": "One problem's viewers' questions with the state of each one's draft answer, "
+    "for a signed-in steward of the problem or a curator.",
+    "GET /studio/draft": "One draft answer with its versions, its clip and its warnings, for a "
+    "steward of the problem or a curator; a job still running is checked on.",
+    "POST /studio/drafts": "Start, or start again, the draft answer to one question.",
+    "POST /studio/drafts/words": "Change a draft's question or written answer; a new version, "
+    "with no new clip.",
+    "POST /studio/drafts/revise": "Ask for a change to a draft, by editing its script or in "
+    "words; a job makes the new version.",
+    "POST /studio/drafts/keep": "Keep one of the renderer's warnings on a draft, with a reason.",
+    "POST /studio/drafts/restore": "Make an earlier version of a draft the current one, as a new "
+    "version.",
+    "POST /studio/drafts/discard": "Set a draft aside; its question stays.",
+    "POST /studio/drafts/publish": "Sign and publish a draft: one pull request with the answer "
+    "and the steward's signature on it.",
     # --- F05-T23, F05-T24 ---
     "GET /errors.json": "Every error code the gate and the service emit, what it means and what "
     "to do about it; ?prefix= narrows it.",

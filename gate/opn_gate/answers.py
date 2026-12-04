@@ -32,6 +32,11 @@ log = logging.getLogger(__name__)
 ANSWERS_DIR = "answers"
 SCHEMA = "explanation-answer/v1"
 SCHEMAS: frozenset[str] = frozenset({SCHEMA})
+#: F40-R19 (D-3 v3.57): a steward's or curator's signature on an answer, under
+#: ``explanation/answers/signed/<hash>-<n>.yaml``, and the one sentence it affirms.
+SIGNED_DIR = "signed"
+SIGNATURE_SCHEMA = "explanation-answer-signature/v1"
+AFFIRMATION = "I watched this clip and read its script, and it answers the question."
 #: ``asked_by``: nobody asked it and the drafter expected it, or viewers asked it on the page.
 DRAFTER = "drafter"
 VIEWERS = "viewers"

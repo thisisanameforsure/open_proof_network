@@ -410,6 +410,16 @@ WRITE_ROUTES: dict[str, Prepare] = {
     "/explanations/questions/verdict": question_write(
         {"target_id": TARGET, "answer": "a" * 64, "helped": True}
     ),
+    # F40: the Studio's seven writes, each read before the web session as the question writes are
+    "/studio/drafts": question_write({"target_id": TARGET, "question": "q-0-x"}),
+    "/studio/drafts/words": question_write({"target_id": TARGET, "id": "d-0-x", "text": "Words."}),
+    "/studio/drafts/revise": question_write({"target_id": TARGET, "id": "d-0-x", "ask": "Slower."}),
+    "/studio/drafts/keep": question_write(
+        {"target_id": TARGET, "id": "d-0-x", "warning": 0, "why": "It reads well."}
+    ),
+    "/studio/drafts/restore": question_write({"target_id": TARGET, "id": "d-0-x", "version": 1}),
+    "/studio/drafts/discard": question_write({"target_id": TARGET, "id": "d-0-x"}),
+    "/studio/drafts/publish": question_write({"target_id": TARGET, "id": "d-0-x"}),
 }
 
 
