@@ -20,11 +20,14 @@ record (D-35: nothing here is a second source of truth). Six routes, all the sit
 of a person who signed in with GitHub; anything else is ``401 not-signed-in``. A bearer token is
 not a sign-in here: a question is a person's, published under their GitHub login.
 
-**No model, no MCP (R7).** Nothing here sends a question's text anywhere but the store and the
-page that asked for it. This module imports no model client, no hosted checker and no HTTP
-client, and the MCP registry carries no operation for these routes; a test holds both
-(``test_no_question_reaches_a_model_or_the_mcp``). An answer on the record carries its filer's
-wording of a question, never a viewer's text.
+**One drafting job, no model here, no MCP (F40-R3, which replaces F39-R7).** A question that is
+accepted starts one draft answer for the target's stewards (``studio.begin_for_asked``): its
+text, the line and the second go into that job's input and nowhere else, and never the asker's
+login. This service itself calls no model: this module imports no model client, no hosted
+checker and no HTTP client, and the MCP registry carries no operation for these routes; two
+tests hold it (``test_no_question_reaches_a_model_or_the_mcp``,
+``test_a_question_reaches_only_the_drafting_job``). An answer on the record carries the wording
+its filer chose for a question.
 
 The refusals are worded for the page, which may show them as they are.
 """
@@ -41,7 +44,7 @@ from typing import TYPE_CHECKING, Any
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from opn_api import appends, auth, pending, ratelimit, session
+from opn_api import appends, auth, pending, ratelimit, session, studio
 from opn_api import identity as identitymod
 from opn_api.app import ApiError
 from opn_api.store import Question
@@ -334,7 +337,14 @@ async def post_question(ctx: Context, request: Request) -> Response:
             follows=follows,
         )
     )
-    return JSONResponse({"question": view(question, login)}, status_code=201, headers=NO_STORE)
+    # F40-R1: an accepted question starts one draft answer for the target's stewards, when a
+    # drafting job may start; whether one did is all the asker is told.
+    drafting = studio.begin_for_asked(ctx, question)
+    return JSONResponse(
+        {"question": view(question, login), "drafting": drafting},
+        status_code=201,
+        headers=NO_STORE,
+    )
 
 
 # --- the same question, hiding, answers and verdicts ----------------------------------------------

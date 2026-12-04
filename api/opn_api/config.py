@@ -137,6 +137,14 @@ Variables (prefix ``OPN_API_``):
 ``OPN_API_QUESTIONS_PER_HOUR`` / ``OPN_API_QUESTIONS_PER_DAY``
     Questions on an explanation one GitHub login may ask per hour and per day
     (``POST /explanations/questions``, F39-R5). Defaults ``10`` / ``30``.
+``OPN_API_STUDIO_REPO`` / ``OPN_API_STUDIO_WORKFLOW``
+    The studio repository (``owner/name``) a drafting job's branch is pushed to, and the workflow
+    file dispatched on it (F40-R2). Defaults: none, and ``draft.yml``. With no repository no
+    draft is started: a question is still accepted, and a steward's own start is refused.
+``OPN_API_STUDIO_DRAFTS_PER_DAY`` / ``OPN_API_STUDIO_MONTH_CEILING_USD``
+    Drafting jobs one target may have started in any 24 hours, and the dollars of recorded
+    drafting spend in a calendar month at which no further job starts (F40-R1, §7). Defaults
+    ``10`` / ``100``. ``0`` drafts a day turns drafting off, automatic and by hand.
 ``OPN_API_APPROVAL_SIGNING_KEY``
     **Secret.** The network's approval key (C8; D-32 v3.33): the OpenSSH ed25519 private key
     text that signs a steward record or a words approval made through the site, and nothing
@@ -147,6 +155,7 @@ Variables (prefix ``OPN_API_``):
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
@@ -263,6 +272,10 @@ DEFAULT_STEWARDS_PER_DAY = 5  # F23 §6
 DEFAULT_APPROVALS_PER_HOUR = 60  # F23 §6
 DEFAULT_QUESTIONS_PER_HOUR = 10  # F39 §6
 DEFAULT_QUESTIONS_PER_DAY = 30  # F39 §6
+DEFAULT_STUDIO_REPO = ""  # F40-R2: unset, and no drafting job is started
+DEFAULT_STUDIO_WORKFLOW = "draft.yml"  # F40-T5: the studio's drafting workflow
+DEFAULT_STUDIO_DRAFTS_PER_DAY = 10  # F40 §7
+DEFAULT_STUDIO_MONTH_CEILING_USD = 100.0  # F40 §7
 TABLE_FIELDS: tuple[str, ...] = ("table_identities", "table_tokens", "table_claims")
 
 
@@ -343,6 +356,11 @@ class Settings:
     # --- F39 ---
     questions_per_hour: int = DEFAULT_QUESTIONS_PER_HOUR
     questions_per_day: int = DEFAULT_QUESTIONS_PER_DAY
+    # --- F40 ---
+    studio_repo: str = DEFAULT_STUDIO_REPO
+    studio_workflow: str = DEFAULT_STUDIO_WORKFLOW
+    studio_drafts_per_day: int = DEFAULT_STUDIO_DRAFTS_PER_DAY
+    studio_month_ceiling_usd: float = DEFAULT_STUDIO_MONTH_CEILING_USD
 
     def __repr__(self) -> str:  # secrets never appear in a repr or a log (C8)
         parts = []
@@ -423,6 +441,20 @@ def _count(env: Mapping[str, str], name: str, default: int) -> int:
         raise ConfigError(msg) from exc
     if value < 0:
         msg = f"{name} must not be negative, got {value}"
+        raise ConfigError(msg)
+    return value
+
+
+def _dollars(env: Mapping[str, str], name: str, default: float) -> float:
+    """An amount of money in dollars: a finite number, zero or more (F40 §7)."""
+    raw = env.get(name, str(default))
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        msg = f"{name} must be a number of dollars, got {raw!r}"
+        raise ConfigError(msg) from exc
+    if not math.isfinite(value) or value < 0:
+        msg = f"{name} must be a number of dollars, zero or more, got {raw!r}"
         raise ConfigError(msg)
     return value
 
@@ -540,6 +572,16 @@ def load(environ: Mapping[str, str] | None = None) -> Settings:
         # --- F39 ---
         questions_per_hour=_int(env, "OPN_API_QUESTIONS_PER_HOUR", DEFAULT_QUESTIONS_PER_HOUR),
         questions_per_day=_int(env, "OPN_API_QUESTIONS_PER_DAY", DEFAULT_QUESTIONS_PER_DAY),
+        # --- F40 ---
+        studio_repo=env.get("OPN_API_STUDIO_REPO", DEFAULT_STUDIO_REPO).strip(),
+        studio_workflow=env.get("OPN_API_STUDIO_WORKFLOW", DEFAULT_STUDIO_WORKFLOW).strip()
+        or DEFAULT_STUDIO_WORKFLOW,
+        studio_drafts_per_day=_count(
+            env, "OPN_API_STUDIO_DRAFTS_PER_DAY", DEFAULT_STUDIO_DRAFTS_PER_DAY
+        ),
+        studio_month_ceiling_usd=_dollars(
+            env, "OPN_API_STUDIO_MONTH_CEILING_USD", DEFAULT_STUDIO_MONTH_CEILING_USD
+        ),
         # --- audit 2026-10-04 (F07-T68, F05-T20) ---
         precheck_poll_min_s=_count(env, "OPN_API_PRECHECK_POLL_MIN_S", DEFAULT_PRECHECK_POLL_MIN_S),
         verdict_retry_s=_count(env, "OPN_API_VERDICT_RETRY_S", DEFAULT_VERDICT_RETRY_S),

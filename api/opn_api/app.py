@@ -217,6 +217,9 @@ class Context:
     # and length, its merged answers), by target, kept while the names of the files it was read
     # from stand (``questions.Head``): a version and an answer are named for their bytes.
     explanation_heads: dict[str, Any] = field(default_factory=dict)
+    # F40-T3: when each draft's pending job last asked the host about its run (monotonic), so
+    # a steward's page reading one draft reaches the host at most once in ten seconds (§7).
+    studio_polls: dict[str, float] = field(default_factory=dict)
 
 
 Handler = Callable[[Context, Request], Awaitable[Response]]
