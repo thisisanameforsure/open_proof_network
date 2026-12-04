@@ -1350,6 +1350,76 @@ def test_while_a_change_is_being_made_nothing_else_can_be_asked_of_the_draft(
     assert fixed and all(fixed)
 
 
+# -- a field says "edit here" only while it can be edited ------------------------------------------
+
+LABELS = [
+    "The question, as the clip answers it",
+    "What the answer says",
+    "On screen, in words",
+    "The written answer",
+]
+# Each label's own words, its hint's words, and whether the hint is hidden.
+HINTS = (
+    "() => [...document.querySelectorAll('.studio-draft .studio-edit-hint')].map(h =>"
+    " [h.parentElement.firstChild.textContent, h.textContent, h.hidden])"
+)
+FIXED = "() => [...document.querySelectorAll('.studio-draft textarea')].map(t => t.readOnly)"
+
+
+def shown_words(page: Page) -> str:
+    """What a reader sees of the draft, in one case (two of the labels are set in capitals)."""
+    seen: str = page.locator(".studio-draft").inner_text()
+    return seen.lower()
+
+
+def test_a_field_that_can_be_edited_says_edit_here(browser: Browser, built: Built) -> None:
+    page = opened(browser, built, service(built))
+    open_draft(page)
+    assert shown_words(page).count("edit here") == 4
+    assert page.evaluate(HINTS) == [[words, " · edit here", False] for words in LABELS]
+    assert page.evaluate(FIXED) == [False] * 6
+
+
+@pytest.mark.parametrize("case", ["pending", "published"])
+def test_a_field_that_cannot_be_edited_does_not_say_edit_here(
+    browser: Browser, built: Built, case: str
+) -> None:
+    svc = service(built)
+    if case == "pending":
+        page = opened(browser, built, svc)
+        open_draft(page)
+        page.locator("textarea.studio-ask").fill("Explain the swap again, more slowly.")
+        page.locator(".studio-send").click()
+        page.locator(".studio-working").wait_for(state="visible")
+    else:
+        page = ready_to_sign(browser, built, svc)
+        publish(page).click()
+        page.locator(".studio-published").wait_for(state="visible")
+        page.wait_for_function(
+            "() => document.querySelector('.studio-state').textContent.startsWith('Published')"
+        )
+    assert page.evaluate(FIXED) == [True] * 6, "nothing here can be edited"
+    assert "edit here" not in shown_words(page)
+    for words in LABELS:
+        assert words.lower() in shown_words(page), "each label keeps its own words"
+    assert page.evaluate(HINTS) == [[words, " · edit here", True] for words in LABELS]
+
+
+def test_the_hint_comes_back_with_the_field(browser: Browser, built: Built) -> None:
+    svc = service(built, job_done=True)
+    page = opened(browser, built, svc, clock=True)
+    open_draft(page)
+    page.locator("textarea.studio-ask").fill("Explain the swap again, more slowly.")
+    page.locator(".studio-send").click()
+    page.locator(".studio-working").wait_for(state="visible")
+    page.clock.fast_forward(10500)
+    page.wait_for_function(
+        "() => document.querySelector('.studio-state').textContent.endsWith('version 2')"
+    )
+    assert page.evaluate(FIXED) == [False] * 6
+    assert shown_words(page).count("edit here") == 4
+
+
 def test_the_versions_are_listed_with_who_and_what_and_one_is_restored(
     browser: Browser, built: Built
 ) -> None:

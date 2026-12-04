@@ -158,3 +158,39 @@ task-6-followup-filed-1440.png, task-6-followup-filed-390.png
   ten seconds were not tuned against it.
 - With many drafts being made at once the round reads them in turn, so a round of N takes N
   answers; nothing here caps N beyond the service's cap on drafts per day.
+
+## A field that cannot be edited does not say "edit here" (the coordinator's second follow-up)
+
+On a fresh merge of origin/f40-studio (3315a3cc, a fast-forward). The four labels keep their own
+words always; " · edit here" is a span of its own (.studio-edit-hint) on each, hidden by the
+line in sync() that makes the fields read-only: while a job is pending, and on a draft that is
+not ready (published). A discarded draft leaves the view, so it shows no label at all.
+
+Red, against studio.js as merged:
+$ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+    site/tests/test_f40_studio_browser.py -k "edit_here or hint_comes_back"
+3 failed, 1 passed, 68 deselected in 7.95s
+  FAILED test_a_field_that_cannot_be_edited_does_not_say_edit_here[pending]
+           assert 'edit here' not in 'draft to re...versions · 1'
+           'edit here' is contained here:   wers it · edit here
+  FAILED test_a_field_that_cannot_be_edited_does_not_say_edit_here[published]
+           assert 'edit here' not in 'published ·...versions · 1'
+           'edit here' is contained here:   what the answer says · edit here
+                                            on screen, in words · edit here
+  FAILED test_a_field_that_can_be_edited_says_edit_here
+           assert [] == [['The question, as the clip answers it', ' · edit here', False], ...]
+  The first two are the behaviour: every field read-only (asserted first, and true) and the
+  labels still saying "edit here". The third is red only for want of the span, which proves
+  nothing by itself; its first assertion (four "edit here" on a ready draft) held before and
+  after. The one that passed, test_the_hint_comes_back_with_the_field, is a guard.
+
+Green:
+$ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+    site/tests/test_f40_studio_browser.py site/tests/test_f40_studio.py
+91 passed, 4 skipped in 56.47s     (68 browser and 23 static; the skips are the screenshot runs)
+$ make lint     exit 0   (All checks passed! 1196 files already formatted)
+$ make types    exit 0   (gate 522, api 344, site 213 source files: no issues)
+
+The note under "What was looked at" above, that a published draft still showed "The change was
+not made", no longer applies to the service: it clears a draft's reason when the draft is
+published. The page is unchanged there and shows a reason whenever it is given one.

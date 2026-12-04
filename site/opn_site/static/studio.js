@@ -414,10 +414,18 @@
     plan();
   }
 
+  // The words that say a field can be edited, in a span of their own. sync() hides every one
+  // of them from the line that makes the fields read-only, so the two cannot disagree.
+  function editable(node) {
+    var hint = el("span", { "class": "studio-edit-hint" }, " · edit here");
+    ui.hints.push(hint);
+    node.appendChild(hint);
+    return node;
+  }
   function label(words, forNode) {
     var l = el("label", { "class": "col-label" }, words);
     if (forNode) { l.htmlFor = forNode.id; }
-    return l;
+    return editable(l);
   }
   function area(cls, value, rows, id, aria) {
     var t = el("textarea", { "class": "input " + cls, rows: String(rows) });
@@ -438,7 +446,7 @@
   function build() {
     box.textContent = "";
     ui = { state: el("p", { "class": "studio-state" }),
-      note: el("p", { "class": "studio-note", role: "status", hidden: "" }) };
+      note: el("p", { "class": "studio-note", role: "status", hidden: "" }), hints: [] };
     box.appendChild(ui.state);
     box.appendChild(ui.note);
     var q = questionOf(draft);
@@ -493,7 +501,7 @@
 
     var asAnswered = el("div", { "class": "studio-block" });
     ui.question = area("studio-question", a.question, 2, "studio-question");
-    asAnswered.appendChild(label("The question, as the clip answers it · edit here", ui.question));
+    asAnswered.appendChild(label("The question, as the clip answers it", ui.question));
     asAnswered.appendChild(ui.question);
     box.appendChild(asAnswered);
 
@@ -507,8 +515,8 @@
     var script = el("div", { "class": "studio-script" });
     var head = el("div", { "class": "studio-rows-head", "aria-hidden": "true" });
     head.appendChild(el("span", {}, "Time"));
-    head.appendChild(el("span", {}, "What the answer says · edit here"));
-    head.appendChild(el("span", {}, "On screen, in words · edit here"));
+    head.appendChild(editable(el("span", {}, "What the answer says")));
+    head.appendChild(editable(el("span", {}, "On screen, in words")));
     script.appendChild(head);
     var table = el("div", { "class": "studio-rows" });
     ui.rows = (a.rows || []).map(function (r, i) {
@@ -553,7 +561,7 @@
 
     var written = el("div", { "class": "studio-block" });
     ui.text = area("studio-text", a.text, 6, "studio-text");
-    written.appendChild(label("The written answer · edit here", ui.text));
+    written.appendChild(label("The written answer", ui.text));
     written.appendChild(ui.text);
     var wordActs = el("p", { "class": "studio-acts" });
     ui.wordsOut = el("p", { "class": "form-error studio-words-out", role: "alert" });
@@ -961,6 +969,7 @@
       });
       ui.question.readOnly = fixed;
       ui.text.readOnly = fixed;
+      ui.hints.forEach(function (h) { h.hidden = fixed; });
       ui.rerender.hidden = !open;
       ui.save.hidden = !open;
       ui.rerender.disabled = busy || !(rowsDirty() || !rendered());
