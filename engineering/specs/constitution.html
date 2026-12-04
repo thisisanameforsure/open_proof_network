@@ -128,21 +128,49 @@ with its single home:
     leaking it lets its holder open pull requests as the drafter, including words labelled
     machine-drafted, which assert nothing (D-3), merge only through the gate and stay withdrawable;
     rotate it to stop that. It lapses only after long disuse (D-19 v3.29).</li>
+  <li><strong>Studio model key</strong> (<code>ANTHROPIC_API_KEY</code>): an Actions secret on the
+    <em>studio</em> repository and nowhere else in CI, read by the one step of its
+    <code>draft.yml</code> that calls the model to draft or revise an answer to a viewer's question
+    (F40-R7, R8; added 2026-12-04). That step is given a stranger's text, as quoted material, and
+    gives the model no tools. The step that runs the scene code the model wrote is a different step:
+    it runs in a container with no network and is given no secret at all. The studio's own commands
+    on the founder's machine read the same name from the studio's <code>.env</code>, a separate copy
+    with its own home. The key reaches no repository, record or service; it can spend the provider
+    account's money, so each job carries a budget, the service stops starting drafts at a monthly
+    ceiling it records (<code>OPN_API_STUDIO_MONTH_CEILING_USD</code>), and the account's own spend
+    limit is the ceiling a leak costs. Without it a job writes a result that says drafting is not
+    configured; losing it costs drafts until it is replaced.</li>
   <li><strong>GitHub App private key and client secret</strong> (the App also serves as the OAuth
     app for GitHub-proof identities, F05) and the <strong>api token-signing secret</strong>: AWS
-    Systems Manager Parameter Store (SecureString), read by the api function at startup.</li>
+    Systems Manager Parameter Store (SecureString), read by the api function at startup. Since
+    2026-12-04 the App is also installed on the <em>studio</em> repository, with contents and
+    actions read and write (F40-R2): the service pushes a branch <code>draft/&lt;job id&gt;</code>
+    holding a job's input, starts <code>draft.yml</code> on it and reads the run's result artifact,
+    exactly as it does a precheck on the scratch repository. The App can therefore write to the
+    studio repository; nothing in the studio repository is evidence (D-35 v3.54), and a clip reaches
+    a page only through a record on the graph that a steward or curator signed.</li>
   <li><strong>Deploy credentials:</strong> none stored. CI assumes an AWS role via OIDC; the role
     ARN is config, not a secret. Since 2026-10-12 a second role is assumed the same way: the
     review notice's (<code>NoticeRole</code>, F26-Q17), trusted exactly as the deploy role is and
     allowed only <code>lambda:InvokeFunction</code> on the service's function, which the nightly
     <code>review-notice.yml</code> uses to run the notice inside the function. The App key and the
-    tables stay with the function; the workflow reads no secret.</li>
+    tables stay with the function; the workflow reads no secret. Since 2026-12-04 a third:
+    the studio's drafting job's (<code>StudioJobRole</code>, in the site stack, F40-R9), assumable
+    only from a <code>draft/*</code> branch of the studio repository, named by its numeric id. It is
+    allowed the synthetic voice (<code>polly:SynthesizeSpeech</code>) and to <em>create</em> objects
+    under the site bucket's <code>media/</code>: a write is allowed only when it carries
+    <code>If-None-Match</code>, which the store refuses for a key that exists, so the job cannot
+    replace or delete a file a merged record names, and it cannot read or list the bucket. Whoever
+    can push a <code>draft/*</code> branch to the studio repository (the owner, and the App) can
+    assume it; the worst it does is spend voice characters and add unlisted files under their own
+    hashes.</li>
   <li><strong>Founder bootstrap AWS credentials:</strong> the git-ignored <code>.env</code> on the
     founder's machine only — never in GitHub, never in any deployed environment.</li>
 </ol>
 Three doors, then: the local <code>.env</code>, Parameter Store, and Actions secrets for the two
-signing keys, the graph's deploy key, the site dispatch token, the merge token and the drafter's two
-(on the network repository), each read only by the job named above. Code reads every secret through the one config module named in conventions §1; no
+signing keys, the graph's deploy key, the site dispatch token, the merge token, the drafter's two
+(on the network repository) and the studio's model key (on the studio repository), each read only
+by the job named above. Code reads every secret through the one config module named in conventions §1; no
 other module touches the environment. Secrets never appear in client bundles, logs, git history,
 generated site pages, or attestations. The authoritative gate's build step is secretless by
 construction (D-4 step 3): the job that runs it is granted no secret and no write permission; only
@@ -155,7 +183,8 @@ the gate has checked: nodes and <code>defs/</code> (D-3), attestations (D-5, D-3
 (D-25, D-35). Append-only or versioned; nothing in this repo may mutate one in place, write one
 directly, or hold a copy that could be mistaken for the original.</p>
 <p><strong>Operational</strong> — rebuildable from the graph without changing any verdict
-(D-35): the api's tables of hashed tokens, claims, precheck jobs and rate-limit counters; precheck
+(D-35): the api's tables of hashed tokens, claims, precheck jobs and rate-limit counters, viewers'
+questions on a video and the draft answers made for stewards (F39, F40); precheck
 job workspaces, deleted when the job ends; the rendered site bucket; the fast-check call log, which
 keeps each call's metadata and a content hash and never the Lean text (F13). Losing any of these is
 an outage, never a dispute.</p>
@@ -170,7 +199,9 @@ ninety days, used for aggregate counts only, never joined to ledger identities. 
 names a caller by identity id when a token is presented and otherwise by a keyed hash of the source
 address, never the address itself (F13). Contributor
 identity is whatever the token holder asserted (D-19, D-22); the network stores no email or
-credential for it at Stage 0.</p></div>
+credential for it at Stage 0. A viewer's question on a video is kept with the GitHub login that
+asked it; its text is sent to the studio's drafting job and from there to a model, and the login
+is not (F40-R3, D-35 v3.57).</p></div>
 
 <h2>Product</h2>
 <div class="rule"><strong>C10 — What this is, and what it refuses to be, is decided elsewhere.</strong>

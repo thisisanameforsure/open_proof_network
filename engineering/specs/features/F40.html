@@ -308,7 +308,7 @@ by the day's cap. Nothing sweeps them yet.</td></tr>
 </table>
 
 <h2>11. Status</h2>
-<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T2–T9 todo</p>
+<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T8 in part (the job's role in the site stack, the service's four settings as stack parameters, the three C8 entries, 6 tests red then green, both templates validated by CloudFormation; <code>engineering/evidence/F40/task-8.txt</code>; the smoke's Studio check waits for T3, the change sets for T9) · T2–T7, T9 in progress or todo</p>
 
 <h2>Tasks</h2>
 <table>
@@ -341,8 +341,8 @@ the environment's own chain, the sealed runner on a Linux runner, the workflow (
 (R20, R22).</td><td><code>static/{me,questions}.js</code>, <code>settled.py</code>, <code>model.py</code></td>
 <td>T1, T6</td><td><code>site/tests/test_f40_me_browser.py</code>, <code>site/tests/test_f40_studio.py</code></td></tr>
 <tr><td>F40-T8</td><td>Infra: the job's role, the stack's settings, the C8 entries, the deploy check.</td>
-<td><code>api/infra/api.cfn.yaml</code>, <code>engineering/specs/constitution.html</code></td><td>T3</td>
-<td><code>uv run --frozen pytest api/tests/test_infra.py</code>; a change set read before it is executed</td></tr>
+<td><code>site/infra/site.cfn.yaml</code> (the role, beside the bucket it writes), <code>api/infra/api.cfn.yaml</code> (the settings), <code>engineering/specs/constitution.html</code></td><td>T3</td>
+<td><code>uv run --frozen pytest site/tests/test_f40_studio_role.py</code>; a change set read before it is executed</td></tr>
 <tr><td>F40-T9</td><td>Live: the grants, the deploys, the re-pin, and the owner's question drafted, reviewed and
 published (AC14).</td><td>—</td><td>T2–T8</td><td>the live page and <code>engineering/evidence/F40/</code></td></tr>
 </table>
