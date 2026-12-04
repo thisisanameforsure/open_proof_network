@@ -9,23 +9,30 @@ its manifest and its captions, which the site serves from ``media/<sha256>.<ext>
 the explanation's own (D-36 v3.54). Each answer is named for its bytes and may supersede one
 earlier answer that nothing else has superseded.
 
-This module is the shared reader: the gate's checks, the service and the site read answers
-through it. What a viewer asks on the page is the service's soft state and is never here; an
-answer is commentary, and nothing here changes a status.
+A steward of the target or a curator signs an answer as
+``explanation/answers/signed/<hash>-<n>.yaml`` (``explanation-answer-signature/v1``; F40-R19,
+D-3 v3.57), repeating its video and manifest hashes: they watched that clip and read its script,
+and it answers the question.
+
+This module is the shared reader: the gate's checks, the service and the site read answers and
+their signatures through it. What a viewer asks on the page is the service's soft state and is
+never here; an answer is commentary, and nothing here changes a status.
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
 
-from opn_gate import explanations, schemas
+from opn_gate import explanations, schemas, signed
 from opn_gate.diagnostic import Diagnostic
+from opn_gate.signer import Signer
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +43,7 @@ SCHEMAS: frozenset[str] = frozenset({SCHEMA})
 #: ``explanation/answers/signed/<hash>-<n>.yaml``, and the one sentence it affirms.
 SIGNED_DIR = "signed"
 SIGNATURE_SCHEMA = "explanation-answer-signature/v1"
+SIGNATURE_SCHEMAS: frozenset[str] = frozenset({SIGNATURE_SCHEMA})
 AFFIRMATION = "I watched this clip and read its script, and it answers the question."
 #: ``asked_by``: nobody asked it and the drafter expected it, or viewers asked it on the page.
 DRAFTER = "drafter"
@@ -44,6 +52,8 @@ VIEWERS = "viewers"
 HELD_ABSENT = "it names a version of the explanation that is not on the record"
 HELD_GONE = "the line it answers is not in the current version of the explanation"
 HELD_CHANGED = "the line it answers was changed in a later version of the explanation"
+
+_SIGNATURE_RE = re.compile(r"^(?P<hash>[0-9a-f]{64})-(?P<n>[1-9][0-9]*)\.ya?ml$")
 
 
 @dataclass(frozen=True)
@@ -77,6 +87,18 @@ class Answer:
 
 
 @dataclass(frozen=True)
+class Signature:
+    """One signature on an answer, as its file reads: which answer, whose, when and how made."""
+
+    answer: str
+    signer: str
+    date: str
+    via: str
+    path: Path
+    doc: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class Shown:
     """An answer the page shows, and the row of the current explanation it is shown at."""
 
@@ -101,6 +123,10 @@ class Showing:
 
 def directory(target_dir: Path) -> Path:
     return explanations.directory(target_dir) / ANSWERS_DIR
+
+
+def signed_dir(target_dir: Path) -> Path:
+    return directory(target_dir) / SIGNED_DIR
 
 
 def document(data: bytes) -> dict[str, Any]:
@@ -178,6 +204,142 @@ def shown(target_dir: Path) -> Showing:
         else:
             out.at.append(Shown(a, now[row][0], row))
     return out
+
+
+def signature_problems(
+    path: str,
+    doc: dict[str, Any],
+    target_dir: Path,
+    signer: Signer,
+    *,
+    among: list[Answer] | None = None,
+) -> list[Diagnostic]:
+    """F40-R19: why a signature on an answer is not valid, by name; empty when it is: the answer
+    is in the tree, its video and manifest are the ones repeated, the sentence is the fixed one,
+    the signature verifies under the record's own key and the file is named for the answer.
+    ``among`` is the tree's answers, when the caller has read them already (the gate: the
+    merge's parent tree plus the pull request's own files); every answer under ``target_dir``
+    otherwise. Who signed, and whether a later answer supersedes this one, are the caller's
+    questions."""
+    found: list[Diagnostic] = []
+    details = {"path": path, "signer": doc.get("signer")}
+    digest = str(doc.get("answer"))
+    known = load(target_dir) if among is None else among
+    answer = next((a for a in known if a.hash == digest), None)
+    if answer is None:
+        found.append(
+            Diagnostic(
+                "answer-absent",
+                f"{path} signs answer {digest[:12]}…, which is not under "
+                f"{explanations.EXPLANATION_DIR}/{ANSWERS_DIR}/ of its target: a signature is on "
+                "an answer on the record, or one filed in the same pull request (F40-R19)",
+                {**details, "answer": digest},
+            )
+        )
+    else:
+        for kind in ("video", "manifest"):
+            if doc.get(kind) != answer.media.get(kind):
+                found.append(
+                    Diagnostic(
+                        "answer-media-differs",
+                        f"{path} names {kind} {str(doc.get(kind))[:12]}…, and the answer it "
+                        f"signs names {str(answer.media.get(kind))[:12]}…: a signature names "
+                        "the clip its signer watched (D-3 v3.57)",
+                        {**details, "kind": kind, "expected": answer.media.get(kind)},
+                    )
+                )
+    if doc.get("affirmation") != AFFIRMATION:
+        found.append(
+            Diagnostic(
+                "affirmation-differs",
+                f"{path}: the sentence is not the fixed one (F40-R19)",
+                details,
+            )
+        )
+    if not signed.verifies(doc, signer):
+        found.append(
+            Diagnostic(
+                "signature-invalid",
+                f"{path}: the signature does not verify under the record's key",
+                details,
+            )
+        )
+    m = _SIGNATURE_RE.match(PurePosixPath(path).name)
+    if m is None or m.group("hash") != digest:
+        found.append(
+            Diagnostic(
+                "signature-name",
+                f"{path}: a signature on an answer is {explanations.EXPLANATION_DIR}/"
+                f"{ANSWERS_DIR}/{SIGNED_DIR}/<hash>-<n>.yaml, named for the answer it signs "
+                "(F40-R19)",
+                details,
+            )
+        )
+    return found
+
+
+def load_signatures(target_dir: Path) -> list[Signature]:
+    """Every file under ``explanation/answers/signed/`` that validates as a signature, in name
+    order; one that does not is logged and passed over (it counts for nothing)."""
+    d = signed_dir(target_dir)
+    if not d.is_dir():
+        return []
+    out: list[Signature] = []
+    for path in sorted(p for p in d.iterdir() if p.is_file()):
+        try:
+            doc = schemas.load_yaml(path)
+            if doc.get("schema") not in SIGNATURE_SCHEMAS:
+                msg = f"declares {doc.get('schema')!r}, not {SIGNATURE_SCHEMA}"
+                raise schemas.SchemaError(msg)
+        except schemas.SchemaError as exc:
+            log.warning("%s counts for nothing: %s", path, exc)
+            continue
+        out.append(
+            Signature(
+                str(doc["answer"]),
+                str(doc["signer"]),
+                str(doc["date"]),
+                str(doc[signed.VIA_FIELD]),
+                path,
+                doc,
+            )
+        )
+    return out
+
+
+def valid_signatures(target_dir: Path, signer: Signer) -> dict[str, list[Signature]]:
+    """The signatures that count, by the answer they sign, each answer's in the order of their
+    numbers. Who may sign is the gate's check at merge; a reader takes what merged and
+    re-verifies the signature itself."""
+    known = load(target_dir)
+    out: dict[str, list[Signature]] = {}
+    for sig in load_signatures(target_dir):
+        problems = signature_problems(str(sig.path), sig.doc, target_dir, signer, among=known)
+        if problems:
+            log.warning("%s counts for nothing: %s", sig.path, problems[0].message)
+            continue
+        out.setdefault(sig.answer, []).append(sig)
+    for found in out.values():
+        found.sort(key=_number)
+    return out
+
+
+def _number(sig: Signature) -> int:
+    """The ``<n>`` of a valid signature's ``<hash>-<n>.yaml`` (its name has been checked)."""
+    m = _SIGNATURE_RE.match(sig.path.name)
+    return int(m.group("n")) if m is not None else 0
+
+
+def signatures(target_dir: Path, signer: Signer) -> dict[str, list[str]]:
+    """F40-R20: who signed each answer of a target's tree: the answer's hash to the logins whose
+    signature on it is valid (``valid_signatures``), each once, in the order they signed. An
+    answer nobody validly signed is not a key. The site and the service read signers through
+    this, over the checkout or over a scratch tree of the host's files, as they read the
+    explanation's (``explanations.valid_signatures``)."""
+    return {
+        digest: list(dict.fromkeys(sig.signer for sig in found))
+        for digest, found in valid_signatures(target_dir, signer).items()
+    }
 
 
 def structure_problems(path: str, doc: dict[str, Any]) -> list[Diagnostic]:
