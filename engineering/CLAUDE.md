@@ -2217,3 +2217,37 @@ The law of the project:
   fast tier green; run the browser tests after every script edit. **A static server without ranges sends
   every seek to 0**, so "the place is not kept" was the test server's fault; use one with ranges before
   debugging a player. And `-p no:logging` fails the tests that read stderr: 28 red tests were one flag.
+
+- 2026-12-01 — Eberhard's divisor-ratio paper (Erdős 964) went onto the graph as calibration target
+  `erdos-964` in one evening (graph #2349–#2380), afresh from the paper because no licence grant
+  for the existing Lean has arrived: root, the paper's theorem, ten step nodes, four proved and
+  five resting on their predecessors, the cited sieve theorem (GGPY Cor. 2.1) one open node with a
+  literature proposal. Three things worth keeping. **A hole cannot be typed `earlier step → this
+  step` when the earlier step is not to be proved**: step 7 would ask its witness for a proof of
+  the open theorem, so every hole is its bare statement and each dependent step is a partial on
+  its own node whose holes restate siblings (lemma edges, v3.38); the lane brief had said
+  otherwise and the struct agent caught it against the guide. **Words starve partials**: every
+  merge on a target moves main and re-gates each open partial, so words were held until the five
+  partials merged, then filed in one burst (22 words PRs in ten minutes). **A known-in-the-
+  literature node written from the citing paper is not the cited theorem until someone compares
+  it**: (T) follows Eberhard's sentence, not the printed IMRN corollary; the record says so.
+  Evidence in `engineering/evidence/eberhard-964/`.
+
+- 2026-12-03 — The owner asked for the existing Lean proof of Erdős 964 to be brought in overnight; what
+  could be done without the authors' grants was a dress rehearsal, and it is what made F35 real. Three
+  things worth keeping. **"Built, green in CI" on a fixture was four defects away from working on
+  Mathlib**: the first run on the real development (592 modules) found that nothing vendored a tree, that
+  one `leanchecker` on a module with 174 sub-modules is killed at 14 GiB and was reported as a kernel
+  rejection, and that the fix for the replay's speed broke the sandbox (`mktemp` under a root-owned
+  `/tmp`), which only CI's docker tier saw (F35-T13 to T17; import-rehearsal run 47024053104, READY in
+  three jobs). Rehearse a new mode on the real object, on a clone inside a runner, before the day it
+  matters. **A licence gap decides what may leave the runner, not whether to rehearse**: the sources were
+  fetched at run time, a placeholder grant lived only in the throwaway clone, the same record with
+  `grant: null` was asserted refused, and only logs and counts were uploaded. **A long CI run is a
+  window in which main moves**: the Lean tier takes two to three hours, and twice in one night another
+  session's merge (F38, decisions v3.54) made the branch conflict, which GitHub shows as a pull request
+  with no checks at all rather than a red one. Every conflict was two features adding beside each other
+  (a row, a tool, a code, a schema hash), so one script resolved 27 hunks as "ours, the closing line,
+  theirs"; the one number to re-measure was the tools-list budget. Read `mergeable` before waiting on a
+  run that never started. Left for the owner: the two grants, the imported target's id, and the
+  graph's import-build workflow (graph PR #2922, never run as a workflow).
