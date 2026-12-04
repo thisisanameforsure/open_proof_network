@@ -1,0 +1,145 @@
+F40-T7: the notices — two lists on /me/, the panel's link and line, the signer on an answer
+(R20, R22; AC13) — 2026-12-04
+
+Built against section 5 of the spec with a stubbed service; nothing live was called.
+
+Files
+  site/opn_site/model.py                answer_signers(target_dir, signer): the gate's reader
+                                        (opn_gate.answers.signatures) and nothing of the site's
+                                        own, wrapped so a signature that does not read stops no
+                                        page; TargetView.answer_signers, filled by load_site
+                                        with the signer the site already re-verifies with
+  site/opn_site/settled.py              answer_html: "Signed by <logins>." beside the question
+                                        and at the head of the folded notice, or the unsigned
+                                        words it had
+  site/opn_site/static/me.js            two sections from GET /session, each only when it has
+                                        something in it; a link the service names is followed
+                                        only when it is a path of this site
+  site/opn_site/static/questions.js     "Open the Studio" for a viewer the service says may
+                                        moderate; the drafting sentence only on drafting: true;
+                                        the ask box's line about AI systems restated
+  site/opn_site/static/site.css         ul.me-questions, ul.me-answered, .q-studio
+  site/tests/test_f40_studio.py         11 static tests added (23 in the file)
+  site/tests/test_f40_me_browser.py     27 browser tests (Playwright, page.route stubs)
+  site/tests/test_f39_questions_browser.py   the FINE constant restated (see "The ask box")
+
+## Red first
+
+1. The signer line. The seam went in first (model.answer_signers returning {} and
+   TargetView.answer_signers), so the red is the behaviour and not a missing name:
+   $ uv run --frozen pytest -q -p no:cacheprovider site/tests/test_f40_studio.py
+   4 failed, 19 passed in 6.44s
+     FAILED test_a_signed_answer_names_its_signer_and_an_unsigned_one_says_so
+     FAILED test_two_signers_are_both_named_once_each_in_the_order_they_signed
+     FAILED test_no_answer_is_said_to_be_checked_by_the_network
+     FAILED test_answer_signers_is_the_gate_s_reader_over_the_target
+       assert {} == {'4ea8273f2d1...': ['alice-steward']}
+   The seven that passed against the seam are guards: six spoiled signatures (tampered, another
+   clip, other words, filed under another answer's name, naming no answer, not a record) leave
+   the answer unsigned, and a target with no explanation reads no signers.
+   An earlier run of the same file was red for a wrong reason and is not counted: the
+   "checked by the network" pattern matched the fixture's own "Context, not from the checked
+   proof."; the pattern was narrowed before this run.
+
+2. /me/ and the panel, against today's me.js and questions.js. A first run failed in the test's
+   own wait (an empty list is not "visible") and is not counted; with the wait fixed:
+   $ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+       site/tests/test_f40_me_browser.py
+   13 failed, 11 passed in 57.61s
+     FAILED test_me_lists_the_waiting_questions_and_the_answered_ones_with_their_links
+     FAILED test_the_studio_s_link_opens_the_studio
+     FAILED test_an_answered_question_s_link_opens_the_video
+     FAILED test_only_the_list_that_has_something_is_shown
+     FAILED test_a_link_never_leaves_the_site_and_words_are_shown_as_text[4 cases]
+     FAILED test_both_lists_fit_the_page[1440] [390]
+     FAILED test_a_steward_or_curator_is_linked_to_the_studio
+     FAILED test_an_asker_is_told_a_draft_is_being_made_when_one_was_started
+       - Asked. It is listed as not answered yet. A draft answer is being made for this
+         problem's stewards to review.
+       + Asked. It is listed as not answered yet.
+     FAILED test_the_ask_box_says_who_may_read_a_question
+   The 11 that passed are guards that hold before and after: no list is shown when the session
+   has none (an older service, empty lists, values that are not lists); nobody but a moderator
+   is offered the Studio (signed in, signed out, service down, no service); the asked line is
+   unchanged when drafting is false, absent, the text "true" or the number 1.
+
+## Green
+
+$ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+    site/tests/test_f40_me_browser.py site/tests/test_f39_questions_browser.py \
+    site/tests/test_me_reviews.py site/tests/test_watch_browser.py \
+    site/tests/test_f40_studio.py site/tests/test_f39_questions.py \
+    site/tests/test_f40_studio_role.py
+115 passed in 64.86s (0:01:04)
+  (test_f40_me_browser.py alone: 27 passed in 19.75s)
+
+$ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+    site/tests/test_f40_me_browser.py site/tests/test_f39_questions_browser.py \
+    site/tests/test_me_reviews.py site/tests/test_watch_browser.py \
+    site/tests/test_f40_studio_browser.py
+104 passed in 88.13s (0:01:28)          (before the last two tests were added to the first file)
+
+$ uv run --frozen pytest -q -p no:cacheprovider site/tests -m "not lean and not docker"
+1369 passed, 100 skipped in 226.87s (0:03:46)     (the skips are the Playwright files)
+
+$ make lint     exit 0   (All checks passed! 1191 files already formatted)
+$ make types    exit 0   (gate 522, api 339, site 213 source files: no issues)
+
+## Mutants (each run against the test named; the files are restored after each)
+
+KILLED  a page off the site is followed            test_a_link_never_leaves_the_site_...
+KILLED  an empty waiting list is shown             test_a_list_with_nothing_in_it_is_not_shown
+KILLED  an empty answered list is shown            test_a_list_with_nothing_in_it_is_not_shown
+KILLED  the Studio link ignores the session's page test_me_lists_the_waiting_questions_...
+KILLED  any truthy drafting counts                 test_an_asker_is_not_told_so_otherwise
+KILLED  the drafting line is never said            test_an_asker_is_told_a_draft_is_being_made_...
+KILLED  everyone signed in is offered the Studio   test_nobody_else_is_offered_the_studio
+KILLED  the Studio link is never shown             test_a_steward_or_curator_is_linked_to_the_studio
+KILLED  the phone's Studio link keeps its height   test_a_steward_or_curator_is_linked_to_the_studio
+KILLED  every answer reads as unsigned             test_a_signed_answer_names_its_signer_...
+KILLED  a signed answer keeps "unverified"         test_no_answer_is_said_to_be_checked_by_the_network
+KILLED  the site reads no signatures               test_answer_signers_is_the_gate_s_reader_...
+12 of 12.
+
+## What was looked at (screenshots in this folder, taken by the tests with OPN_SHOTS set)
+
+task-7-me-1440.png, task-7-me-390.png
+  /me/ for a steward with two problems' questions waiting and two answered questions, one of them
+  four lines long. Both lists sit after "Questions waiting for your answer" (the review
+  questions, F26) and before the literature list. The long question wraps; nothing scrolls
+  sideways at either width.
+task-7-signer-1440.png, task-7-signer-390.png
+  The problem's page with no service and no media, as it reads without the panel: the signed
+  answer says "Asked by viewers. Signed by alice-steward." and its fold opens on
+  "Signed by alice-steward. An AI system drafted this answer, …"; the other says "A question the
+  drafter expected. Not signed. It may be wrong." and keeps "Commentary, unverified until
+  signed." The panel and the pop-in take these same lines from the page (the panel copies the
+  line beside the question; the pop-in moves the folded notice into itself), so they need no
+  code of their own.
+task-7-panel-1440.png, task-7-panel-390.png
+  The questions panel for a moderator: one line, "Open the Studio to read, change and sign
+  draft answers.", between the questions and the ask box. The first 390 capture showed the
+  sentence breaking with a tall gap, because the link alone was made 44 px tall inside a
+  wrapping line; on a phone the link now has a line of its own and the rest follows under it.
+
+## The ask box
+
+Under the ask box the page said "No question is sent to an AI system." (F39-R7). F40 reverses
+that: a question may start a draft, which a model writes from the question and the record,
+without the asker's name (the spec's summary, R7, AC1, and section 8). The brief did not name
+this sentence; leaving it would have been a false statement on a public page from the day the
+service starts drafting. It now reads: "An AI system may read your question, without your name,
+to draft an answer for the stewards to review." The F39 browser test's constant was restated
+with it. Proposed as a judgment call for the spec's section 10.
+The service's route description still says "sent to no model" (api/opn_api/routes.py:748),
+which is not this task's file.
+
+## Not verified
+
+- Against the live service: GET /session's `questions` and `answered`, and `drafting` in the
+  ask's answer, are read as section 5 writes them; the service's own tests are another task's.
+- An answered question's link goes where the session says, /problems/<id>/#video: the video,
+  not the one answer. The page has an anchor per answer, but the contract's `page` does not
+  carry it.
+- The panel with a signed answer in it was not driven in a browser (the panel's fixture has no
+  signed answer); what the panel copies is the line the static test and the screenshot show.

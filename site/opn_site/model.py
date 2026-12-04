@@ -39,6 +39,7 @@ from opn_gate import (
 from opn_gate import answers as answersmod
 from opn_gate import graph as graphmod
 from opn_gate import writeup as writeupmod
+from opn_gate.signer import Signer
 
 #: The product schema versions this generator can render. A consumer parses by version and old
 #: snapshots keep rendering (D-34), so this is a set per product, not a pin: `targets-index/v2`
@@ -744,6 +745,9 @@ class TargetView:
     #: those shown at a row of the version the page plays, and those held back with the reason.
     #: ``None`` when the page plays no explanation.
     answers: answersmod.Showing | None = None
+    #: F40-R20: who signed each of those answers: the answer's hash to the logins whose signature
+    #: on it is valid, re-verified at render; an answer nobody validly signed is not a key.
+    answer_signers: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def root(self) -> str:
@@ -1828,6 +1832,22 @@ def _load_answers(
     return answersmod.shown(target_dir) if explanation is not None else None
 
 
+def answer_signers(target_dir: Path, signer: Signer) -> dict[str, list[str]]:
+    """F40-R20: who signed each answer of a target: the answer's hash to the logins whose
+    signature on it is valid, in the order they signed. An answer nobody validly signed is not a
+    key, so a caller reads ``.get(hash, [])``.
+
+    This is the gate's reader (``answers.signatures``) and nothing of the site's own: who may sign
+    is the gate's check at merge, and the site re-verifies each signature at render, as it does
+    the explanation's. A display aid's defect never decides whether the graph has a site (C7), so
+    a signature that does not read leaves every answer unsigned, with a warning."""
+    try:
+        return answersmod.signatures(target_dir, signer)
+    except schemas.SchemaError as exc:
+        log.warning("%s: an answer's signature does not read: %s", target_dir.name, exc)
+        return {}
+
+
 def load_site(root: Path, commit: str) -> Site:
     """Load a checkout and its products; raise ``SiteError`` on anything unrenderable."""
     root = root.resolve()
@@ -1883,5 +1903,10 @@ def load_site(root: Path, commit: str) -> Site:
             groupings=_load_groupings(root, target_dir),
             explanation=explanation,
             answers=_load_answers(target_dir, explanation),
+            answer_signers=(
+                answer_signers(target_dir, signed.default_signer())
+                if explanation is not None
+                else {}
+            ),
         )
     return site

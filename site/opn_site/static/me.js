@@ -10,6 +10,9 @@
 // steward sees their problems' lists, a curator every problem's, each row with Confirm, drawn by
 // literature.js (F04-T54: the same control as the node page's), which calls
 // POST /literature/confirm with the proposal's own fields.
+// F40-T7 (R22): two more lists from GET /session, each shown only when it has something in it:
+// the problems whose viewers' questions wait for an answer (a link to each one's Studio), and the
+// reader's own questions that were answered (a link to the video).
 (function () {
   "use strict";
   var root = document.querySelector(".me[data-me]");
@@ -23,6 +26,12 @@
     s.appendChild(el("h2", {}, title));
     root.appendChild(s);
     return s;
+  }
+
+  // A link the service names is followed only when it is a path of this site: one slash, then
+  // anything but a second slash or a backslash. Anything else, and the page builds the link itself.
+  function sitePath(page, otherwise) {
+    return typeof page === "string" && /^\/(?![\/\\])[^\\\s]*$/.test(page) ? page : otherwise;
   }
 
   function stepDown(li, target, login) {
@@ -236,6 +245,50 @@
       qlist.appendChild(item);
     });
     if (qs.length) { asked.appendChild(qlist); }
+
+    // F40-T7 (R22): what the Studio has for the reader, from GET /session. `questions` is, for a
+    // steward or curator, each problem whose viewers' questions wait for an answer, with how many
+    // wait and how many drafts are ready to read; each links to that problem's Studio. `answered`
+    // is the reader's own questions that now have an answer; each links to the video. A list with
+    // nothing in it is not shown, heading and all, so most people see neither.
+    function count(n, one, many) { return String(n) + " " + (n === 1 ? one : many); }
+    function whole(n) { return typeof n === "number" && n >= 0 ? Math.floor(n) : 0; }
+    var waiting = (Array.isArray(s.questions) ? s.questions : []).filter(function (w) {
+      return w && typeof w.target === "string" && w.target;
+    });
+    if (waiting.length) {
+      var wsec = section("Questions waiting for an answer");
+      wsec.appendChild(el("p", { "class": "cue" },
+        "Viewers asked these on a problem's video. In the Studio you read a draft answer, " +
+        "change it, and sign it."));
+      var wlist = el("ul", { "class": "me-questions" });
+      waiting.forEach(function (w) {
+        var item = el("li", {});
+        var studio = "/problems/" + encodeURIComponent(w.target) + "/studio/";
+        item.appendChild(el("a", { href: sitePath(w.page, studio) }, w.target));
+        var ready = whole(w.to_read);
+        item.appendChild(document.createTextNode(
+          " · " + count(whole(w.waiting), "question waiting", "questions waiting") + " · " +
+          (ready ? count(ready, "draft ready to read", "drafts ready to read") : "no draft to read yet")));
+        wlist.appendChild(item);
+      });
+      wsec.appendChild(wlist);
+    }
+    var answered = (Array.isArray(s.answered) ? s.answered : []).filter(function (a) {
+      return a && typeof a.target === "string" && a.target && typeof a.text === "string";
+    });
+    if (answered.length) {
+      var asec = section("Your questions that were answered");
+      var alist = el("ul", { "class": "me-answered" });
+      answered.forEach(function (a) {
+        var item = el("li", {});
+        var at = "/problems/" + encodeURIComponent(a.target) + "/#video";
+        item.appendChild(el("a", { href: sitePath(a.page, at) }, a.text));
+        item.appendChild(document.createTextNode(" · " + a.target));
+        alist.appendChild(item);
+      });
+      asec.appendChild(alist);
+    }
 
     // F04-T38: the literature records waiting for a steward's or curator's confirmation — the
     // steward's problems, or for a curator every problem the shell carries a list for.

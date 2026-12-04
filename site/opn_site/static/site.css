@@ -967,6 +967,8 @@ ol.ladder .rung.reached { color: var(--bg); background: var(--accent); border-co
 .vote-ctl { display: inline-flex; gap: var(--s2); margin-left: var(--s3); vertical-align: middle; }
 .btn-small { padding: 3px 12px; font-size: 13px; }
 ul.me-votes, ul.me-invitations { padding-left: 1.2rem; }
+/* F40-T7: the Studio's two lists on /me/; a viewer's question can be one long line */
+ul.me-questions, ul.me-answered { padding-left: 1.2rem; overflow-wrap: anywhere; }
 table.rules { font-size: 13.5px; }
 table.rules td { vertical-align: top; overflow-wrap: break-word; } /* F34-T3: anywhere let a cell shrink to one letter */
 table.rules td:first-child { width: 22%; }
@@ -2069,7 +2071,7 @@ a.mk-time.near:hover, a.mk-time.near:focus-visible { background: var(--muted); c
 .figure-proof { margin: 0; font-family: var(--sans); font-size: 13px; line-height: 1.5; color: var(--muted); }
 
 /* F39-T4 (R8, R13): questions on the video, as the page reads with no script. Under each part, the
-   answers the record holds for its lines: the question, who asked, that nobody signed it, a link to
+   answers the record holds for its lines: the question, who asked, who signed it or that nobody has, a link to
    the clip, and the prose and the clip's words folded. The Questions block under the player's
    notice lists them all by part; the page's script turns that block into the panel. */
 .q-static { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--rule-strong); }
@@ -2132,6 +2134,9 @@ a.mk-time.near:hover, a.mk-time.near:focus-visible { background: var(--muted); c
 .q-askrow:focus-within { outline: 2px solid var(--proved); outline-offset: 1px; }
 .q-send { flex: none; padding: 6px 14px; }
 .q-fine { margin-top: 8px; font-size: 12.5px; }
+/* F40-T7: a steward's or curator's way from the questions to the Studio */
+.q-studio { margin: 10px 0 0; font-family: var(--sans); font-size: 13px; line-height: 1.5; color: var(--muted); }
+.q-studio a { color: var(--ink); }
 .q-ask .q-out { margin-top: 6px; }
 .q-follow { margin-bottom: 8px; color: var(--ink); overflow-wrap: anywhere; }
 .q-signin a, .q-cannot { color: var(--ink); }
@@ -2173,6 +2178,8 @@ a.mk-time.near:hover, a.mk-time.near:focus-visible { background: var(--muted); c
   .q-link { padding: 0 2px; }
   .q-input { min-height: 44px; }
   .q-signin a { display: inline-flex; align-items: center; min-height: 44px; }
+  /* the link on a line of its own, tall enough to touch; the rest of its sentence under it */
+  .q-studio a { display: flex; align-items: center; min-height: 44px; }
   .popin-banner { flex-direction: column; align-items: stretch; }
   .popin-tab { flex: 1 1 0; }
 }
