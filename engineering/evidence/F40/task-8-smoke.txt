@@ -1,0 +1,29 @@
+F40-T8 (remainder): the deploy smoke asks the Studio, signed out
+
+RED (the seam studio_closed exists and checks nothing, which is today's smoke):
+E       assert 0 == 1
+E        +  where 0 = len([])
+E       assert 0 == 1
+E        +  where 0 = len([])
+E       assert 0 == 1
+E        +  where 0 = len([])
+E       assert 0 == 1
+E        +  where 0 = len([])
+E       assert 0 == 1
+E        +  where 0 = len([])
+E       AssertionError: assert '/studio?target_id=tutorial' in ['/health', '/info.json', '/frontier.json', '/claims.json', '/check']
+FAILED api/tests/test_f40_smoke_studio.py::test_the_smoke_reports_a_studio_that_answers_anything_else[200-body0]
+FAILED api/tests/test_f40_smoke_studio.py::test_the_smoke_reports_a_studio_that_answers_anything_else[404-body1]
+FAILED api/tests/test_f40_smoke_studio.py::test_the_smoke_reports_a_studio_that_answers_anything_else[401-body2]
+FAILED api/tests/test_f40_smoke_studio.py::test_the_smoke_reports_a_studio_that_answers_anything_else[403-body3]
+FAILED api/tests/test_f40_smoke_studio.py::test_the_smoke_reports_a_studio_that_answers_anything_else[500-Internal Server Error]
+FAILED api/tests/test_f40_smoke_studio.py::test_the_read_only_smoke_asks_the_studio
+6 failed, 1 passed, 2 warnings in 0.34s
+
+GREEN:
+7 passed, 2 warnings in 0.30s
+
+LIVE (2026-12-04, after the deploy of 67b79b04; the read-only smoke as the deploy runs it):
+GET /health -> 200 {'ok': True, 'store': 'dynamodb', 'host_budget': None}
+GET /studio signed out -> 401 not-signed-in
+smoke: ok
