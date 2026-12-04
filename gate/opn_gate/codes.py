@@ -4416,6 +4416,28 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Ask a steward of the problem or a curator; GET /session says which roles the person "
         "signed in holds.",
     ),
+    # --- F40-T2 (R19; D-3 v3.57): a signature on an answer, at the gate -------------------------
+    "answer-absent": (
+        "gate",
+        None,
+        "The signature names an answer that is not under the target's explanation/answers/ in "
+        "the tree the pull request merges into, and the pull request does not file it.",
+        "Sign an answer that has merged, or file the answer in the same pull request as its "
+        "signature (F40-R19).",
+    ),
+    "answer-media-differs": (
+        "gate",
+        None,
+        "The signature on an answer repeats a video or manifest hash other than the answer's.",
+        "Sign the answer whose clip you watched, repeating its media.video and media.manifest; "
+        "a new render is a new answer.",
+    ),
+    "answer-superseded": (
+        "gate",
+        None,
+        "The signature is on an answer that a later answer supersedes.",
+        "Watch and sign the answer that replaced it, the one the page can show (F40-R19).",
+    ),
 }
 
 CATALOG: dict[str, Code] = {code: Code(*row) for code, row in _ROWS.items()}

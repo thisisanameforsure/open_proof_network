@@ -1,0 +1,202 @@
+F40-T2 — the gate admits and checks a signature on an answer (R19, R20's reader, AC8; D-3 v3.57).
+Worktree agent-a2d3a3db07841857d, branch f40-gate, base 0b9b6aff (the contract commit, F40-T0/T1).
+Model: explanation-signature (F38-T2) for the record, explanation-answer (F39-T1) for the tree.
+2026-12-04. Every command below was run from the worktree with
+  export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+
+The short answer the brief asked for first: ONE PULL REQUEST CAN CARRY AN ANSWER AND ITS
+SIGNATURE, with no deeper change to the append mode. Both roles are append roles, so the pair
+classifies as "append"; the signature's check reads the answers of the merge's parent tree plus
+the pull request's own files (the F38-Q6 reading the answer's own check already used).
+Tested in both file orders, and with a new explanation version in the same diff.
+
+== Baseline (before any change) ==
+$ uv run --frozen pytest -q -p no:cacheprovider gate/tests/test_explanation_mode.py \
+    gate/tests/test_answer_mode.py gate/tests/test_answers_reader.py \
+    gate/tests/test_explanations_reader.py gate/tests/test_schemas.py \
+    gate/tests/test_error_codes.py api/tests/test_finding_error_catalog.py
+170 passed
+
+(The brief's command names gate/tests/test_finding_error_catalog.py. There is no such file:
+"ERROR: file or directory not found". The catalog test is api/tests/test_finding_error_catalog.py,
+and that is the path used throughout.)
+
+== Red 1: the test file written first, nothing else changed ==
+gate/tests/test_answer_signature_mode.py, 21 tests.
+
+$ uv run --frozen pytest -q -p no:cacheprovider gate/tests/test_answer_signature_mode.py
+FFFFFFFFFFFFFFF.FFFF.
+19 failed, 2 passed in 3.28s
+  test_the_path_has_a_role_of_its_own               assert (None is not None)   [paths.locate]
+  test_the_role_is_in_every_table_...               'explanation-answer-signature' not in
+                                                    paths.APPEND_ROLES
+  test_a_steward_or_a_curator_signs_an_answer       assert (None is not None)   [paths.locate]
+  11 x Classification(mode=None, ... problems=(Diagnostic(code='path-forbidden', ...
+       every test that classifies the file: today the path is nobody's, so the classifier
+       refuses it whole (the one-pull-request test among them)
+  test_another_video_or_manifest_is_refused         assert [] == ['answer-media-differs']
+  test_the_service_judges_a_signature_...           assert ['path-forbidden'] == []
+  3 x AttributeError: module 'opn_gate.answers' has no attribute 'signatures'
+       the three reader tests. A missing name, which proves nothing; hence red 2.
+  passed: the two tests that hold what must not change (a modified or deleted signature is
+          path-forbidden; the ledger credits nothing for one).
+
+== The seam at today's behaviour, then red 2 ==
+Added and nothing else: the role in paths.Role, APPEND_ROLES and SCHEMAS_FOR_ROLE, the
+locate() branch, and answers.signatures() as a stub returning {} ("nothing reads a signature
+on an answer"). With the seam the file is an append like any other, checked against its
+schema by the append fallthrough and by nothing of its own.
+
+$ uv run --frozen pytest -q -p no:cacheprovider gate/tests/test_answer_signature_mode.py
+...FFF.FFFFFFFF.FFFF.
+15 failed, 6 passed in 3.61s
+  test_someone_who_is_neither_is_refused            assert [] == ['signer-unlisted']
+  test_a_signature_is_held_to_its_key_and_...       assert [] == ['signature-invalid']
+  test_an_answer_that_is_nowhere_is_refused         assert [] == ['answer-absent']
+  test_the_answer_is_on_the_parent_tree_or_...      assert [] == ['answer-absent']
+  test_a_signature_for_another_target_is_refused    assert [] == ['explanation-target']
+  test_another_video_or_manifest_is_refused         assert [] == ['answer-media-differs']
+  test_another_sentence_is_refused                  assert [] == ['affirmation-differs']
+  test_a_file_named_for_another_answer_is_refused   assert [] == ['signature-name']
+  test_a_record_that_is_not_the_schema_is_refused   {'append-invalid'} == {'record-invalid'}
+  test_a_superseded_answer_is_not_signed            assert [] == ['answer-superseded']
+  test_a_superseding_answer_counts_from_...         assert [] == ['answer-superseded']
+  test_the_service_judges_a_signature_...           mallory: assert [] == ['signer-unlisted']
+  test_the_reader_names_who_signed_each_answer      assert {} == {'07a0…': ['alice-steward']}
+  test_a_bad_signature_is_not_returned_...          assert {} == {'07a0…': [<the curator>]}
+  test_the_readers_beside_it_do_not_take_...        assert {} == {'07a0…': ['alice-steward']}
+Every failure is the behaviour: an unchecked signature merges whoever signed it, whatever it
+names. Read honestly, the six that pass under the seam are the two table tests, the two that
+were green in red 1, and the two happy paths (a steward or curator signs; an answer and its
+signature in one pull request): an unchecked append passes a valid record too. That those two
+bite is shown by the mutants below (no-check fails 12; ignores-pr-files fails the
+one-pull-request test).
+
+== Green ==
+gate/opn_gate/paths.py    the role, its path, its tables (not content-hashed, not modifiable)
+gate/opn_gate/answers.py  Signature, signed_dir, signature_problems(..., among=),
+                          load_signatures, valid_signatures, signatures
+gate/opn_gate/modes.py    check_explanation_answer_signature and its dispatch in check();
+                          _answers_merging (the answers a pull request merges into, shared
+                          with _answers_beside); the role in classify's opener tuple
+gate/opn_gate/codes.py    answer-absent, answer-media-differs, answer-superseded (one block
+                          at the end of _ROWS)
+
+$ uv run --frozen pytest -q -p no:cacheprovider gate/tests/test_answer_signature_mode.py
+21 passed in 6.03s
+
+== An older test that pinned the old shape, restated ==
+$ uv run --frozen pytest -q -p no:cacheprovider <the verification set, below>
+1 failed, 190 passed, 2 warnings in 15.84s
+  gate/tests/test_answer_mode.py::test_the_path_has_a_role_of_its_own
+      it listed explanation/answers/signed/<hash>-1.yaml among the paths that are nobody's
+      (F39-Q7: an answer had no signature). That is the rule F40-R19 changes, so the path left
+      the stray list and the test now asserts it is the signature's role, and still not an
+      answer's. Nothing else in the test moved.
+
+== The task's verification command (after ruff format on the touched files) ==
+$ uv run --frozen pytest -q -p no:cacheprovider gate/tests/test_answer_signature_mode.py \
+    gate/tests/test_explanation_mode.py gate/tests/test_answer_mode.py \
+    gate/tests/test_answers_reader.py gate/tests/test_explanations_reader.py \
+    gate/tests/test_schemas.py gate/tests/test_error_codes.py \
+    api/tests/test_finding_error_catalog.py
+191 passed, 2 warnings in 15.82s
+(170 before + 21 new. The two warnings are starlette's anyio deprecation, as before.)
+
+== Neighbours that read the role tables, the classifier, the ledger or the answers ==
+$ uv run --frozen pytest -q -p no:cacheprovider -m "not lean and not docker" \
+    gate/tests/test_modes.py gate/tests/test_paths.py gate/tests/test_shelving_mode.py \
+    gate/tests/test_ledger.py gate/tests/test_finding_merge_actor_words.py \
+    gate/tests/test_modes_registration.py gate/tests/test_literature.py \
+    gate/tests/test_finding_guide_curator_records.py api/tests/test_explanation_answers.py \
+    api/tests/test_explanations.py site/tests/test_f39_questions.py
+323 passed, 92 skipped, 2 warnings in 25.52s
+The 92 skips are gate/tests/test_finding_merge_actor_words.py: "the graph repo is not checked
+out beside this repo" (a worktree has no sibling graph). A skip is evidence of nothing, so the
+merge actor's reading of the new path is NOT tested here; see "Not verified".
+
+== Mutants: each test fails under some wrong implementation ==
+Fourteen patched in memory by a pytest plugin (no file touched), PYTHONDONTWRITEBYTECODE=1:
+$ MUTANT=<name> PYTHONPATH=<scratch>/mutants uv run --frozen pytest -q -p no:cacheprovider \
+    -p mutants_f40 gate/tests/test_answer_signature_mode.py
+no-check           12 failed, 9 passed    the role admitted, nothing checked
+ignores-pr-files   2 failed, 19 passed    only the parent tree's answers count
+                                          (test_an_answer_and_its_signature_in_one_pull_request_pass,
+                                           test_the_answer_is_on_the_parent_tree_or_...)
+reads-checkout     2 failed, 19 passed    the checkout's answers always count (a replay)
+no-superseded      2 failed, 19 passed
+no-media           2 failed, 19 passed
+no-absent          3 failed, 18 passed
+no-affirmation     2 failed, 19 passed
+no-verify          2 failed, 19 passed    the signature is not verified
+no-name            2 failed, 19 passed
+anyone-signs       2 failed, 19 passed    signer-unlisted dropped
+no-opener          1 failed, 20 passed    check_signer_opener answers nothing
+no-approval-key    1 failed, 20 passed    check_approval_signature answers nothing
+reader-unchecked   2 failed, 19 passed    the reader names every signer on file
+reader-repeats     1 failed, 20 passed    the reader names a login once per signature
+One on disk, the file copied aside first and restored ("restored: identical" by cmp):
+  the role left out of classify's opener tuple
+      FAILED test_a_steward_or_a_curator_signs_an_answer
+      FAILED test_a_signature_is_held_to_its_key_and_its_opener
+      2 failed, 19 passed in 7.48s
+Fifteen of fifteen killed.
+
+== make lint, make types (bare; exit statuses read, no pipe) ==
+First lint run failed ("make: *** [lint] Error 1"):
+  RUF100 Unused `noqa` directive (non-enabled: PLR0913), gate/tests/test_answer_signature_mode.py:72
+Removed. Second failed too: ruff check passed, ruff format --check said "2 files would be
+reformatted" (two calls it wanted on one line, in paths.py and the test file); ruff format run
+on the touched files, and the verification set re-run after it (the 191 above). Final:
+$ make lint ; echo $?
+uv run --frozen ruff check .
+All checks passed!
+uv run --frozen ruff format --check .
+1186 files already formatted
+0
+$ make types ; echo $?
+uv run --frozen mypy gate
+Success: no issues found in 522 source files
+uv run --frozen mypy api
+Success: no issues found in 339 source files
+uv run --frozen mypy site
+Success: no issues found in 208 source files
+0
+
+== What the gate now says of a signature on an answer ==
+A file targets/<id>/explanation/answers/signed/<hash>-<n>.yaml is an append. Its check, in
+order:
+  record-invalid         it does not validate as explanation-answer-signature/v1
+  explanation-target     its `target` is not the target it sits under
+  answer-absent          the answer it names is neither on the merge's parent tree nor filed
+                         by this pull request                                       (new)
+  answer-media-differs   its video or manifest is not the answer's                   (new)
+  affirmation-differs    its sentence is not answers.AFFIRMATION
+  signature-invalid      it does not verify under its own key
+  signature-name         the file is not named <the answer's hash>-<n>.yaml
+  answer-superseded      an answer in that same tree supersedes the one signed       (new)
+  signer-unlisted        the signer is neither an active steward of the target nor a listed
+                         curator
+  (approval key)         a via: approval-key signature carries the parent tree's key, as every
+                         record signed that way (check_approval_signature)
+  signer-not-opener      a via: ssh signature is its signer's own act (check_signer_opener)
+A signature that changed or was deleted is path-forbidden, as every append. It changes no
+status and the ledger credits nothing for it.
+
+The reader: answers.signatures(target_dir, signer) -> {answer hash: [login, ...]}, each login
+once, in the order of the files' numbers; an answer nobody validly signed is not a key. It
+re-verifies each signature and its facts (the first five of the list above bar the schema's);
+who may sign and whether the answer is superseded are the gate's questions at merge, exactly
+as explanations.valid_signatures leaves them.
+
+== Not verified ==
+- make verify and the whole suite: not run (the brief forbids it for an agent).
+- The lean and docker tiers: not run; nothing here touches Lean.
+- The merge actor on the live graph: read, not run. The graph's merge.yml gives no inert role
+  to anything under targets/<id>/explanation/, so a signature on an answer is a building
+  append in its target's lane, as an explanation's signature is (F38-Q5), and no graph change
+  is needed. The network's tests of that workflow skip in a worktree.
+- The service's pre-flight and filing of the pair, and the site's use of the reader: other
+  agents' tasks; only check_as_service over a scratch tree is tested here.
+- The api's Python verifier (no ssh-keygen in the Lambda) behind answers.signatures: the tests
+  here use the gate's own signer.

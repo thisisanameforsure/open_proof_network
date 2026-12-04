@@ -765,8 +765,11 @@ def classify(  # noqa: PLR0911, PLR0912 — one return and one branch per reject
     # the signer's act as a gloss signature is (``check_literature_record``).
     # F31-R1 (D-14 v3.47): and of an SSH-signed shelving record (``check_shelving_record``).
     # F38-R4 (D-3 v3.54): and of an SSH-signed explanation signature, the signer's act too.
+    # F40-R19 (D-3 v3.57): and of an SSH-signed signature on an answer, read the same way.
     literature = any(
-        loc.role in ("literature", "shelving", "explanation-signature") for loc in located
+        loc.role
+        in ("literature", "shelving", "explanation-signature", "explanation-answer-signature")
+        for loc in located
     )
     who = author if pointers or literature or mode == "explainer" else None
     return Classification(
@@ -1478,6 +1481,14 @@ def check(  # noqa: PLR0912, PLR0915 — one branch per role with a check of its
         elif located.role == "explanation-answer":
             # F39-R1, R2 (D-3 v3.56): an answer to a question on a settled target's explanation.
             problems.extend(check_explanation_answer(graph_root, located, base=base, added=added))
+        elif located.role == "explanation-answer-signature":
+            # F40-R19 (D-3 v3.57): a steward's or curator's signature on an answer, which may
+            # be one this pull request files (``added``).
+            problems.extend(
+                check_explanation_answer_signature(
+                    graph_root, located, classification, signer=signer, base=base, added=added
+                )
+            )
         elif located.role in paths.APPEND_ROLES:
             problems.extend(check_append_file(graph_root, located, mode=classification.mode))
         elif located.role == "explainer":
@@ -4981,11 +4992,96 @@ def _answers_beside(
     would read as its own rival. The pull request's other answers count, so two in one diff that
     supersede the same answer are each refused."""
     stem = PurePosixPath(located.path).stem
+    return [a for a in _answers_merging(graph_root, located, base, added) if a.hash != stem]
+
+
+def _answers_merging(
+    graph_root: Path, located: Located, base: BaseReader | None, added: frozenset[str]
+) -> list[answers.Answer]:
+    """The target's answers as they stood on the base plus the pull request's own files; the
+    checkout's, without a base (``check_as_service``, the service's pre-flight). An answer that
+    sits in the checkout only because it merged later (a replay on a newer main) is not one."""
     found = answers.load(graph_root / "targets" / str(located.target_id))
-    if base is not None:
-        present = _on_base(graph_root, base, added)
-        found = [a for a in found if present(a.path)]
-    return [a for a in found if a.hash != stem]
+    if base is None:
+        return found
+    present = _on_base(graph_root, base, added)
+    return [a for a in found if present(a.path)]
+
+
+def check_explanation_answer_signature(  # noqa: PLR0913 — the record, the pull request, the base
+    graph_root: Path,
+    located: Located,
+    classification: Classification,
+    *,
+    signer: Signer | None = None,
+    base: BaseReader | None = None,
+    added: frozenset[str] = frozenset(),
+) -> list[Diagnostic]:
+    """F40-R19 (D-3 v3.57): a signature on an answer validates, sits under the target it names,
+    and is valid (``answers.signature_problems``: the answer is in the tree, the video and
+    manifest are the answer's, the sentence is the fixed one, the signature verifies, the file
+    is named for the answer). The answer is read on the base plus the pull request's own files
+    (F38-Q6), so the answer and its signature may arrive together (F40-Q5) and a replay on a
+    later tip is judged as the merge was. No answer in that tree supersedes the one signed, as
+    a signature on the video is on the head. Then, exactly as an explanation's signature: the
+    signer is an active steward of the target or a listed curator (``real_identities``), an
+    approval-key signature carries the parent tree's approval key, and an SSH one is its
+    signer's (``check_signer_opener``). It changes no status and earns nothing."""
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    problems = _check_schema(located, data, code="record-invalid")
+    if problems:
+        return problems
+    doc = _document(located, data)
+    if isinstance(doc, Diagnostic):
+        return [doc]
+    if doc.get("target") != located.target_id:
+        return [
+            Diagnostic(
+                "explanation-target",
+                f"{located.path} signs an answer on the explanation of {doc.get('target')!r}, "
+                f"and it sits under targets/{located.target_id}/ (F40-R19)",
+                {"path": located.path, "target": doc.get("target")},
+            )
+        ]
+    verifier = signer or signed.default_signer()
+    target_dir = graph_root / "targets" / str(located.target_id)
+    known = _answers_merging(graph_root, located, base, added)
+    found = answers.signature_problems(located.path, doc, target_dir, verifier, among=known)
+    digest = str(doc["answer"])
+    newer = next((a for a in known if a.supersedes == digest), None)
+    if newer is not None and any(a.hash == digest for a in known):
+        found.append(
+            Diagnostic(
+                "answer-superseded",
+                f"{located.path} signs answer {digest[:12]}…, which {newer.hash[:12]}… "
+                "supersedes: a signature is on an answer the page can show, so sign the one "
+                "that replaced it (F40-R19)",
+                {"path": located.path, "answer": digest, "superseded_by": newer.hash},
+            )
+        )
+    who = str(doc["signer"])
+    if who not in real_identities(graph_root, str(located.target_id), signer=verifier):
+        found.append(
+            Diagnostic(
+                "signer-unlisted",
+                f"{located.path}: {who!r} is neither an active steward of {located.target_id} nor "
+                "a listed curator; an answer is signed by one of them (F40-R19; D-22)",
+                {"path": located.path, "signer": who},
+            )
+        )
+    found.extend(check_approval_signature(graph_root, located, doc, base))
+    if found or _by_approval_key(doc):
+        return found  # an approval-key signature is the service's act for the login it names
+    return check_signer_opener(
+        graph_root,
+        located,
+        classification,
+        signer_name=who,
+        key=str(doc.get(signed.KEY_FIELD) or ""),
+        verifier=verifier,
+    )
 
 
 def check_explanation_signature(  # noqa: PLR0913 — the record, the pull request, the base
