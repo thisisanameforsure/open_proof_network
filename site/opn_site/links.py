@@ -66,6 +66,7 @@ def _check_page(  # noqa: PLR0913 — one argument per rule the page is checked 
     repo_url: str,
     is_foreign: bool,
     cited: frozenset[str] = frozenset(),
+    stored: frozenset[str] = frozenset(),
 ) -> list[str]:
     problems: list[str] = []
     if not is_foreign:
@@ -87,7 +88,7 @@ def _check_page(  # noqa: PLR0913 — one argument per rule the page is checked 
             )
             if off_site:
                 problems.append(f"{rel}: external link {href}")
-        elif target not in files:
+        elif target not in files and href not in stored:
             problems.append(f"{rel}: internal link {href} does not resolve")
     for src in scan.resources:
         target = resolve(src)
@@ -104,6 +105,7 @@ def check(
     repo_url: str,
     foreign: frozenset[str] = frozenset(),
     cited: frozenset[str] = frozenset(),
+    stored: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Every problem in ``files`` (path -> content); ``foreign`` pages skip the balance check
     and may link anywhere (the copied decisions document and its cited sources).
@@ -112,6 +114,10 @@ def check(
     names — a target's source or its D-10 posting (F11-R1, R10). The allowlist is a set of exact
     urls rather than a rule, so the renderer still cannot invent an outbound link, and a page that
     cites a source the graph does not is a build failure like any other (R13).
+
+    ``stored`` is the same rule for the media store (F39-R8): the site's own paths that are served
+    from it and are not among the generated files, each one a file a record the site read names by
+    its hash. A link to any other path under the site that no generated file answers still fails.
     """
     problems: list[str] = []
     for rel, html in sorted(files.items()):
@@ -120,6 +126,7 @@ def check(
         scan = _Scan()
         scan.feed(html)
         problems += _check_page(
-            rel, scan, files, repo_url=repo_url, is_foreign=rel in foreign, cited=cited
-        )
+            rel, scan, files, repo_url=repo_url, is_foreign=rel in foreign, cited=cited,
+            stored=stored,
+        )  # fmt: skip
     return problems

@@ -3707,6 +3707,8 @@ class Renderer:
             + '<script src="/graph.js"></script>'
             + ('<script src="/panel.js"></script>' if self.api_url else "")
             + ('<script src="/watch.js"></script>' if tv.explanation is not None else "")  # F38
+            # F39-T5: questions on the video; after watch.js, whose checked manifest it waits for
+            + ('<script src="/questions.js"></script>' if tv.explanation is not None else "")
             + ('<script src="/settled.js"></script>' if self.is_settled(tv) else "")  # F36-T7
             + (
                 SHELVE_SCRIPT.replace("$repo", esc(self.repo_url))
@@ -3728,7 +3730,8 @@ class Renderer:
             )
         # the words open the folded proof, with no heading of their own (feedback item 20)
         told = re.sub(r"<h2>.*?</h2>", "", values["proved_in_words"], count=1, flags=re.S)
-        return settled.Settled(self, tv).html(
+        page = settled.Settled(self, tv)
+        return page.html(
             {
                 "proof": f'{told}<div class="statements-section">'
                 f"{piece('proof', proved_in_words='', grouping='')}</div>",
@@ -3736,7 +3739,7 @@ class Renderer:
                 "statement": f'<div class="detail">{piece("statement")}</div>',
                 "record": f'<div class="detail">{values["calibration"]}'
                 f'<p class="provenance-line">{values["provenance"]}</p>{values["registrations"]}'
-                f"{piece('record')}</div>",
+                f"{piece('record')}{page.held()}</div>",  # F39-R3
             }
         )
 
@@ -9282,6 +9285,17 @@ def target_proofs(tv: TargetView) -> list[dict[str, Any]]:
     return list(tv.graph.get("target_proofs") or [])
 
 
+def stored_media(site: Site) -> frozenset[str]:
+    """F39-R8: the paths in the media store a page may link: the clip of each answer shown, named
+    by the hash its merged record carries (D-36 v3.54). No other link into the store resolves."""
+    return frozenset(
+        "/" + shown.answer.media_path("video")
+        for tv in site.targets.values()
+        if tv.answers is not None
+        for shown in tv.answers.at
+    )
+
+
 def cited_urls(site: Site) -> frozenset[str]:
     """Every off-site url a validated record names (F11-R1): a target's sources and its D-10
     posting, and since F15 each active steward's identity link and each valid write-up's url —
@@ -9465,6 +9479,7 @@ def render_site(  # noqa: PLR0913 — one keyword per configured part of the sit
         repo_url=r.repo_url,
         foreign=frozenset(extra),
         cited=cited_urls(site) | live_urls(r.api_url) | COPY_LINKS,
+        stored=stored_media(site),
     )
     if problems:  # R13: a link that would not resolve is a build failure, not a 404
         msg = "rendered site has broken links: " + "; ".join(problems[:5])
