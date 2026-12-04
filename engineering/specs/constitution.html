@@ -132,8 +132,11 @@ with its single home:
     <em>studio</em> repository and nowhere else in CI, read by the one step of its
     <code>draft.yml</code> that calls the model to draft or revise an answer to a viewer's question
     (F40-R7, R8; added 2026-12-04). That step is given a stranger's text, as quoted material, and
-    gives the model no tools. The step that runs the scene code the model wrote is a different step:
-    it runs in a container with no network and is given no secret at all. The studio's own commands
+    gives the model no tools. The scene code the model wrote runs inside that step, but only in a
+    container with no network, a read-only file system and none of the step's environment (the
+    studio's sealed runner passes the container five variables of its own and nothing of the host's),
+    so neither the key nor the role's credentials are in its reach. Dependencies are installed and the
+    image pulled in an earlier step, before any credential is in the environment. The studio's own commands
     on the founder's machine read the same name from the studio's <code>.env</code>, a separate copy
     with its own home. The key reaches no repository, record or service; it can spend the provider
     account's money, so each job carries a budget, the service stops starting drafts at a monthly

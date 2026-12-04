@@ -1,0 +1,40 @@
+F40-T5 — the drafting job, in opn-studio (S03-T1 to T4), 2026-12-04
+
+Built by the studio agent on branch `drafts`, merged to opn-studio `main` as 7bdcade (pull request
+#1 there). Its own evidence is in opn-studio `evidence/S03/task-1.txt` to `task-4.txt`.
+
+Commits: 6c95bcb, a5570d2 (S03-T1), ca3a82d (S03-T2), 2403a22 (S03-T3), 0011c5e, 6348428 (S03-T4).
+
+CI on a hosted Linux runner (opn-studio `ci`):
+  47350838291  red   every render died with PermissionError: '/out/media' (the container's user
+                     could not write the host's directory); the open risk named in the plan
+  47353482328  green after a5570d2 (the sealed runner writes as the host's user)
+  47375792105  green make verify 326 passed, 2 skipped; make verify-docker 21 passed, 1 skipped,
+                     the job end to end at quality h and a revise after it
+
+The lead's review of .github/workflows/draft.yml
+- permissions: contents read, id-token write. One step is given the model key.
+- The four pinned actions were checked against their tags with `gh api repos/<a>/git/ref/tags/<t>`:
+  aws-actions/configure-aws-credentials v4.3.1 7474bc46…, actions/upload-artifact v4.6.2 ea165f8d…,
+  actions/checkout v7.0.1 3d3c42e5…, astral-sh/setup-uv v10.0.1 20cfd1bf… — all four match.
+- Dependencies are installed and the image pulled before any credential is in the environment.
+- The model-written scene runs in the same step as the key, inside the sealed container:
+  `docker run --network none`, read-only, and `-e` for five variables of the studio's own; no host
+  environment is passed (studio/sandbox.py). C8's wording was corrected to say exactly this.
+- No ${{ }} expression inside a script; the job id reaches the shell as an environment variable.
+- The artifact step is `if: always()`, named result-<job id>, one file result.json.
+
+The two halves against each other's code (they were built separately)
+1. The job's results through the service's validator: the studio agent imported the service's
+   `read_result` and `checked_result` read-only and ran 16 results (ready, declined, failed, revise,
+   fifty warnings, the container's two): all taken. Three results the job could have sent would
+   have been refused (over 50 warnings, a row over 2,000 characters, a clip over 300 seconds); each
+   was seen red and the job changed.
+2. The service's inputs through the job's check (lead): a scratch test dumped the inputs the
+   service really pushes for a draft job and a revise job, and the studio's `job.Input` validated
+   both:
+     input-0-draft.json  OK kind draft
+     input-1-revise.json OK kind revise
+
+Not verified here: the workflow on a hosted runner (it could not be dispatched before it was on
+`main`), a real model call, the real voice, the real bucket, a real 412. All are T9's.
