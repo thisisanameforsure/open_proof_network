@@ -167,6 +167,9 @@ class Context:
     # ``(number, head)``: kept for the process's life (bounded), so an abandoned pull request
     # costs one state read, not one per window; a pull request that is pushed has a new head.
     idle_red_heads: set[tuple[int, str]] = field(default_factory=set)
+    # F07-T92: idle pull requests whose gate was read and was not red, by ``(number, head,
+    # updated_at)`` as the listing gave them, with when that was (monotonic).
+    idle_not_red: dict[tuple[int, str, str], float] = field(default_factory=dict)
     # F05-T13: the commit ``main`` pointed to when last asked, and when that was. Every committed
     # file is read at it; ``None`` until the API has answered once.
     head: str | None = None

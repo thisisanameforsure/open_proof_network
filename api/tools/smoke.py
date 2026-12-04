@@ -93,6 +93,7 @@ def read_only(
     if status != 200 or schemas.violations(claims, "claims/v1"):
         problems.append(f"claims.json is {status} / does not validate")
     hazards_mode(base, problems)
+    studio_closed(base, problems)
     return frontier if isinstance(frontier, dict) else {}
 
 
@@ -123,6 +124,22 @@ def hazards_mode(base: str, problems: list[str]) -> None:
             f"the hazard program did not run on the hosted checker: hazards_status {ran}, "
             f"{doc.get('hazards_error') or doc.get('user_error')}"
         )
+
+
+#: The Studio is asked about the tutorial: on every graph, and the refusal comes before any lookup.
+STUDIO_TARGET = "tutorial"
+
+
+def studio_closed(base: str, problems: list[str]) -> None:
+    """F40-T8: the Studio answers nobody who is not signed in. A draft holds a viewer's question
+    and an unsigned answer (F40-R4), and the smoke has no session, so the only right answer to it
+    is ``401 not-signed-in``; a 404 means the deploy does not carry the route. Only the status
+    and the code are printed: whatever else came back is not the smoke's to repeat."""
+    status, doc = call(f"{base}/studio?target_id={STUDIO_TARGET}")
+    code = doc.get("error") if isinstance(doc, dict) else None
+    print(f"GET /studio signed out -> {status} {code}")
+    if status != 401 or code != "not-signed-in":
+        problems.append(f"the Studio answered a signed-out caller {status} {code}, not 401")
 
 
 ABSENT_NODE = "opn-smoke-no-such-node"

@@ -825,31 +825,68 @@ def slot_filled(ctx: Context, record: Submission | None) -> bool:
     return raw is not None and not layout.mentions_sorry(raw.decode("utf-8", "replace"))
 
 
-def idle_red(ctx: Context, entry: OpenPullRequest | None) -> bool:
-    """F07-T80 (b): the listing says the pull request has not been updated for longer than
-    ``queue_idle_red_days`` and its gate failed at the head the listing names. The age is the
-    listing's, free; the gate's word costs one state read for such a pull request only, cached
-    as every state is (``live_state``), and a red head is remembered (``idle_red_heads``), so an
-    abandoned pull request costs one read per process, not one per window. A state the host
-    cannot give, or a head that moved, keeps it in the queue: the position stays an upper
-    bound (C7)."""
+#: F07-T92: how many idle pull requests one answer asks the host about. A state read is four
+#: host calls and about 2.3 s live, and the function is stopped at 29 s: one round on the pool
+#: (``reconcile_concurrency``), whatever the queue's length.
+IDLE_READS_PER_ANSWER = 8
+#: F07-T92: how long an idle pull request read as not red is taken to be so. Its gate can be run
+#: again without the pull request moving, so the word is not kept for ever; a push, a review or a
+#: comment moves ``updated_at``, and then it is not idle at all.
+IDLE_NOT_RED_S = 3600
+
+
+def idle(ctx: Context, entry: OpenPullRequest | None) -> bool:
+    """F07-T80 (b), the free half: the listing says the pull request has not been updated for
+    longer than ``queue_idle_red_days``."""
     if entry is None or not entry.updated_at:
         return False
     try:
         updated = clockmod.parse(entry.updated_at)
     except ValueError:
         return False
-    if ctx.clock.now() - updated <= timedelta(days=ctx.settings.queue_idle_red_days):
-        return False
-    key = (entry.number, entry.head_sha)
-    if key in ctx.idle_red_heads:
-        return True
-    state, _ = live_state(ctx, entry.number)
-    red = state is not None and state.head_sha == entry.head_sha and state.waiting_on == GATE_FAILED
-    if red:
-        if len(ctx.idle_red_heads) >= MAX_REMEMBERED:
-            ctx.idle_red_heads.clear()
-        ctx.idle_red_heads.add(key)
+    return ctx.clock.now() - updated > timedelta(days=ctx.settings.queue_idle_red_days)
+
+
+def idle_reds(ctx: Context, entries: list[OpenPullRequest]) -> set[int]:
+    """F07-T80 (b): which of these idle pull requests have a gate that failed at the head the
+    listing names. The gate's word costs a state read, cached as every state is
+    (``live_state``), and the word is remembered: a red head for the process's life
+    (``idle_red_heads``), one that is not red for ``IDLE_NOT_RED_S`` as the listing gave it
+    (``idle_not_red``), so an abandoned pull request costs one read per process and a waiting
+    one a read an hour, not one per window.
+
+    F07-T92: an answer asks about at most ``IDLE_READS_PER_ANSWER`` it has no word on, together
+    on the pool the unlisted records are read on (F07-T39), so its time does not grow with the
+    queue. One not asked about, one the host cannot describe and one whose head moved stay in
+    the queue: the position stays an upper bound (C7), and a later answer asks."""
+    now = time.monotonic()
+    red: set[int] = set()
+    unknown: list[OpenPullRequest] = []
+    for entry in entries:
+        seen = ctx.idle_not_red.get((entry.number, entry.head_sha, entry.updated_at or ""))
+        if (entry.number, entry.head_sha) in ctx.idle_red_heads:
+            red.add(entry.number)
+        elif seen is None or now - seen >= IDLE_NOT_RED_S:
+            unknown.append(entry)
+    ask = unknown[:IDLE_READS_PER_ANSWER]
+    width = min(ctx.settings.reconcile_concurrency, len(ask))
+    if width > 1:
+        with ThreadPoolExecutor(width, thread_name_prefix="idle") as pool:
+            reads = list(pool.map(lambda e: live_state(ctx, e.number), ask))
+    else:
+        reads = [live_state(ctx, e.number) for e in ask]
+    for entry, (state, _) in zip(ask, reads, strict=True):
+        if state is None or state.head_sha != entry.head_sha:
+            continue  # no word on the head the listing names
+        if state.waiting_on == GATE_FAILED:
+            if len(ctx.idle_red_heads) >= MAX_REMEMBERED:
+                ctx.idle_red_heads.clear()
+            ctx.idle_red_heads.add((entry.number, entry.head_sha))
+            red.add(entry.number)
+        else:
+            if len(ctx.idle_not_red) >= MAX_REMEMBERED:
+                ctx.idle_not_red.clear()
+            ctx.idle_not_red[(entry.number, entry.head_sha, entry.updated_at or "")] = now
     return red
 
 
@@ -859,7 +896,9 @@ def passed_over(
     """F07-T80: the pull requests of ``order`` no answer names as ahead of another (the
     owner, 2026-11-19: drop them from ``ahead`` only, close nothing). The merge actor passes over
     both anyway; ``queue_order`` stays the actor's own list."""
-    return {n for n in order if slot_filled(ctx, records.get(n)) or idle_red(ctx, listed.get(n))}
+    filled = {n for n in order if slot_filled(ctx, records.get(n))}
+    waiting = [listed[n] for n in order if n not in filled and idle(ctx, listed.get(n))]
+    return filled | idle_reds(ctx, waiting)
 
 
 def entry_queue(

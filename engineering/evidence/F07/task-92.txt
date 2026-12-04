@@ -1,0 +1,32 @@
+F07-T92: an answer's reads of idle pull requests are bounded, pooled and remembered
+
+LIVE (2026-12-04): GET /submissions.json -> 500 after 29.68 s (connect 0.20 s); MCP get_node -> 500;
+api-deploy run 47402334360 red at its MCP smoke. Request 2a13fd8b: 12 pull requests read in turn
+(pull, reviews, runs, jobs: 48 host calls in 29 s), then platform.runtimeDone status timeout.
+19 service pull requests on the graph were last updated 2026-12-01 15:35Z-19:40Z; idle window 3 days.
+
+RED (seam at today's behaviour: no bound, nothing remembered but a red head):
+E       AssertionError: 1
+E       assert 1 < 1
+E       AssertionError: [1, 2, 3, 4, 5, 6, ...]
+E       assert 10 == 4
+E       AssertionError: a green idle pull request was read again a window on
+E       assert [1, 2, 3] == []
+E       assert [1, 2] == [1]
+E       assert [1, 2] == [1]
+E       assert 1000000 <= 8
+FAILED api/tests/test_finding_idle_queue_reads.py::test_idle_pull_requests_are_asked_about_together_not_in_turn
+FAILED api/tests/test_finding_idle_queue_reads.py::test_one_answer_asks_about_a_bounded_number_and_later_answers_about_the_rest
+FAILED api/tests/test_finding_idle_queue_reads.py::test_a_pull_request_that_is_not_red_is_not_asked_about_every_window
+FAILED api/tests/test_finding_idle_queue_reads.py::test_a_pull_request_that_moved_is_judged_as_it_is_now
+FAILED api/tests/test_finding_idle_queue_reads.py::test_one_the_host_cannot_describe_is_asked_about_again
+FAILED api/tests/test_finding_idle_queue_reads.py::test_the_bounds_are_what_the_function_can_afford
+6 failed, 2 warnings in 0.97s
+
+GREEN:
+47 passed, 2 warnings in 1.80s
+api/tests: 3177 passed; make types: no issues in 213 source files; ruff clean.
+
+The three wrong implementations are the seam itself (no bound, in turn, nothing remembered),
+which the red run above is: each of the six tests fails under it.
+Live check after the deploy: appended below.
