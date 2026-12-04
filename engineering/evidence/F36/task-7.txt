@@ -1,0 +1,31 @@
+F36-T7, T8 — the paper and the video on one page (the owner's feedback of 2026-12-03, sections A and B,
+items 15, 16, 20, 21, 23). Built test first.
+
+RED   .venv/bin/python -m pytest site/tests/test_f36_one_page.py      15 failed, 2 passed (task-7-red.txt;
+      the mapping module existed and answered nothing, so no failure is a missing name)
+GREEN the same file                                                   18 passed
+      site/tests, fast tier: 1247 passed, 94 skipped. 28 failures and 1 error in that run were the
+      runner's flag (-p no:logging breaks the tests that read stderr): the same files, without it, 50 passed
+BROWSER uv run --frozen --with 'playwright==1.58.0' python -m pytest site/tests/test_f36_one_page_browser.py
+      site/tests/test_watch_browser.py site/tests/test_f36_paper_browser.py      18 passed
+
+On the live record (graph 11602bd2, erdos-753 rendered alone, the real video behind a server with ranges),
+at 1440 and 390: opens on the paper; scrollWidth equals the window; from Corollary 1.2 one click stands the
+video at 49.867 s with "The answer and the map" marked; one click back restores the scroll exactly (1599 and
+3444 px); 12 labels carry a time, 20 say "not in the video" (Q10); no script error. The only console error is
+the api refusing a localhost origin.
+
+Found while doing it: `var player` beside `function player()` in watch.js (the page threw, and every fast test
+was green); a static server without ranges sends every seek to 0, so the first check of "keeps your place"
+failed for the wrong reason. The place rule no longer depends on where the video stands unless it has played.
+
+Restated tests, none deleted: test_watch (the section is headed "The video"), test_watch_browser (the class
+watch-checked is times-ready: nothing of the video is "checked"), test_grouping_outline (the checked box is the
+claim plus a fold with the imports and the name).
+
+Not built, on purpose (item 14): questions pinned to a time, the corner player, the Studio page.
+Screenshots: kept out of this repository, because they show the paper's text. Taken of both views at both
+widths and compared with the two pictures in proposed/.
+
+Merged with section-c.txt's four commits: site fast tier 1321 passed, 97 skipped; F36 and watch browser files 66
+passed; erdos-753 re-rendered, both views at both widths looked at.

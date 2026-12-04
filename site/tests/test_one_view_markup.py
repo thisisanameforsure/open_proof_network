@@ -88,7 +88,9 @@ def test_every_line_of_every_view_is_drawn_once_and_off_route_ones_are_hidden() 
     vs = one_view.views(g, routes.read(g, []))
     want = {f"{s}>{t}" for v in vs.values() for s, t, _k in v.lines}
     assert set(keys) == want
-    assert d.toggle and "1 more" in d.toggle and 'href="#not-on-route"' in d.toggle
+    # F36-T10: the link counts every statement no end of the picker draws, as §2 lists them
+    off = {str(n["node_id"]) for n in g["nodes"]} - d.on_route
+    assert "u" in off and f"{len(off)} more" in d.toggle and 'href="#not-on-route"' in d.toggle
 
 
 def test_no_toggle_when_every_statement_is_on_a_route() -> None:
@@ -155,8 +157,8 @@ def test_the_root_tops_the_selector_when_the_first_split_is_lower() -> None:
 
 
 def test_a_proof_is_a_leaf_of_the_selector(tmp_path: Path) -> None:
-    """AC7 (Q4): a proved target's proofs hang from the selector as leaves, with the proof note
-    beneath, keyed by view; two proofs are two leaves in record order."""
+    """AC7 (Q4): a proved target's proofs hang from the selector as leaves, each said in a note;
+    two proofs are two leaves in record order."""
     root = erdos_shape(tmp_path)
     resolves_variant(root, "variant-later", 9, "carol")
     page = render_tree(root)[PAGE]
@@ -164,7 +166,9 @@ def test_a_proof_is_a_leaf_of_the_selector(tmp_path: Path) -> None:
     sel = sel[: sel.index("</svg>")]
     leaves = re.findall(r'<g class="sel-node kind-proof"[^>]*data-view="(proof/\d)"', sel)
     assert leaves == ["proof/0", "proof/1"]
-    assert re.search(r'<p class="proof-note" data-view="proof/0"[^>]*>', page)
+    # F36-T11: no numbered route here, so the notes stand in the figure, not beneath the picker
+    assert page.count('<p class="figure-proof">') == 2 and "proof-note" not in page
+    assert 'href="#view=proof/1">Draw it in Figure 1</a>' in page
     lays = layouts_in(page)
     assert set(lays["proof/0"]["nodes"]) == {ROOT_NODE, "tutorial-and-swap"}
 

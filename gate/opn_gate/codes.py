@@ -171,6 +171,13 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "An appended file could not be read from the checkout.",
         "Check the file is committed as a regular UTF-8 file and push again.",
     ),
+    "answer-too-large": (
+        "api",
+        None,
+        "The MCP operation's answer is larger than the service can send in one response.",
+        "Ask for less: leave out `full`, page with `limit` and `cursor`, or name one `target_id` "
+        "or the `fields` you need. The whole file is in the graph's repository.",
+    ),
     "arguments-invalid": (
         "api",
         None,

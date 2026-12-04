@@ -39,7 +39,7 @@ from opn_gate import glosses as glossesmod
 from opn_gate import graph as graphmod
 from opn_gate import ledger as ledgermod
 from opn_gate import names as namesmod
-from opn_site import activity, dag, links, one_view, paper_view, prose
+from opn_site import activity, dag, links, one_view, paper_view, prose, rule_numbers, settled
 from opn_site.config import DEFAULT_TEST_IDENTITIES
 from opn_site.model import (
     ADMITTED_BY_CURATOR,
@@ -1200,6 +1200,22 @@ def collection_label(record: dict[str, Any] | None) -> str:
     return re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", segment)
 
 
+#: F36-T12: a record's source by its kind (``target/v4``'s enum), in words.
+SOURCE_KINDS: dict[str, str] = {
+    "erdos": "the Erdős problems site",
+    "formal-conjectures": "Formal Conjectures",
+    "arxiv": "arXiv",
+    "other": "an outside source",
+}
+
+
+def licence_words(licence: str) -> str:
+    """A source's licence, escaped; ``none-stated`` is a real answer (F11-R10), said in words."""
+    if licence == "none-stated":
+        return "the source states no licence"
+    return f"licence {esc(licence)}"
+
+
 #: F34-T29: the longest title head the kicker takes as the problem's name.
 PROBLEM_NAME_MAX = 40
 #: F34-T49: how many routes "also used by" names before it counts the rest.
@@ -1396,20 +1412,33 @@ FIGURE_CAPTION = (
     "nothing open, which is drawn whole. Select a statement to read it in the panel."
 )
 PLAIN_CAPTION = "Select a statement to see its record."
+#: F36-T11: a problem with one route: there is nothing to choose, so nothing says to.
+ONE_ROUTE_CUE = (
+    "The problem is taken apart into the Lean statements below, which together would settle it. "
+    "Select any statement to read it in the panel."
+)
+ONE_ROUTE_CAPTION = FIGURE_CAPTION.replace("The selected route as a tree", "The route as a tree")
 
 
-def picker_hint(*, refutes: bool) -> str:
+def picker_hint(*, refutes: bool, proofs: bool = False) -> str:
     """F34-T53: the one line under the picker's tree. The colours are named only when a route
-    of the other colour is there to tell apart."""
+    of the other colour is there to tell apart, and (F36-T11) the ends marked P when there is
+    a finished proof."""
     sides = (
         ' <strong>Black</strong>: proves the problem. <strong class="hint-rust">Rust</strong>: '
         "would disprove it, through a counterexample statement."
         if refutes
         else ""
     )
+    ends_p = (
+        " An end marked <strong>P</strong> is a finished proof: it draws the statements that "
+        "proof&rsquo;s Lean term rests on."
+        if proofs
+        else ""
+    )
     return (
         '<p class="picker-hint"><span class="hint-ends">Each numbered end is a route; click one '
-        f"to draw it below.</span>{sides}</p>"
+        f"to draw it below.</span>{ends_p}{sides}</p>"
     )
 
 
@@ -1580,6 +1609,21 @@ def static_files() -> tuple[dict[str, str], dict[str, bytes]]:
     return text, binary
 
 
+def without_slot(lean: str) -> tuple[str, str]:
+    """F36-T9: a proved statement's Lean without the closing ``sorry``, the slot a proof fills
+    (``paper_view.statement_lean`` decides what that is), and the sentence saying what was taken
+    out. Its comments stay unless one stands inside the slot; Lean with no slot is left alone."""
+    plain = paper_view.statement_lean(lean)
+    if plain == paper_view.without_comments(lean):
+        return lean, ""
+    head, tail = (part.strip() for part in lean.rsplit(":=", 1))
+    comments = ""
+    if paper_view.without_comments(tail) != tail or paper_view.statement_lean(head) != plain:
+        head, comments = plain, "its comments and without "
+    without = "the closing <code>sorry</code>, the slot a proof fills."
+    return head, f"Shown without {comments}{without}"
+
+
 def sorry_note(statement: str) -> str:
     """F22-T18 (P, Q): the note a statement's Lean carries when it is written with ``sorry``."""
     return SORRY_NOTE if "sorry" in statement else ""
@@ -1733,6 +1777,17 @@ class Renderer:
 
     # -- pages -------------------------------------------------------------------------------
 
+    def rules_line(self, rules: Sequence[str]) -> str:
+        """F36-T12: the protocol rules a page's sentences rest on, for its "Source of this page"."""
+        if not rules:
+            return ""
+        href = "/docs/architecture-decisions.html"
+        doc = f'<a href="{href}">architecture decisions</a>' if self.docs_listed(href) else ""
+        return (
+            '<p class="rules">Protocol rules this page&rsquo;s sentences rest on'
+            f"{f' ({doc})' if doc else ''}: {esc(' · '.join(rules))}</p>"
+        )
+
     def page(  # noqa: PLR0913 — one argument per part of the frame
         self,
         title: str,
@@ -1743,10 +1798,12 @@ class Renderer:
         head: str = "",
         script: str = "",
         motto: str = MOTTO,
+        rules: Sequence[str] = (),
     ) -> str:
         """The frame: masthead, the body, the provenance bar (R2). ``path`` marks the current
         nav entry; ``head`` and ``script`` are the page's own same-origin extras (R10); ``motto``
-        is the footer's line, which a page of unchecked commentary replaces (F36-T5)."""
+        is the footer's line, which a page of unchecked commentary replaces (F36-T5); ``rules`` are
+        the decisions taken out of the body's sentences, kept in the source fold (F36-T12)."""
         links_ = []
         for p, label in NAV:
             current = ' aria-current="page"' if p == path else ""
@@ -1788,6 +1845,7 @@ class Renderer:
             head=head,
             body=body,
             motto=esc(motto),
+            rules=self.rules_line(rules),
             script=session + script,
             commit=esc(commit),
             commit_short=esc(commit[:12]),
@@ -1970,10 +2028,12 @@ class Renderer:
         # proof" or "not needed"; an unmeasured closure is said in the proof's note.
         return (*line_keys, *pointed)
 
-    def proof_notes(self, tv: TargetView) -> str:
+    def proof_notes(self, tv: TargetView, picture: one_view.Drawing | None = None) -> str:
         """F18-T2 (R3), restated by F30 (Q4): one note per way the problem is proved, each
         keyed by its proof view and shown when that leaf of the selector is selected; nothing
-        for a problem nobody has proved."""
+        for a problem nobody has proved. F36-T11: ``picture`` is given where the picker is not
+        shown: the notes stand in the figure, and a proof that draws other statements than the
+        page opened on has a link that draws it."""
         proofs = target_proofs(tv)
         if not proofs:
             return ""
@@ -1995,9 +2055,17 @@ class Renderer:
                 f' <a href="{esc(self.reading_path(tv.target_id, p))}">Read proof {k + 1}, '
                 "dependencies first, every step beside its Lean →</a>"
             )
-            notes.append(
-                f'<p class="proof-note" data-view="proof/{k}" hidden>{esc(words)}{read}</p>'
+            if picture is None:
+                notes.append(
+                    f'<p class="proof-note" data-view="proof/{k}" hidden>{esc(words)}{read}</p>'
+                )
+                continue
+            draw = (
+                ""
+                if f"proof/{k}" in picture.proofs_at_home
+                else f' · <a class="route-ref" href="#view=proof/{k}">Draw it in Figure 1</a>'
             )
+            notes.append(f'<p class="figure-proof">{esc(words)}{read}{draw}</p>')
         return "".join(notes)
 
     @staticmethod
@@ -2306,10 +2374,11 @@ class Renderer:
             return self.origin_words(tv)
         parts = []
         for s in sources:
-            kind, licence = esc(str(s.get("kind", "source"))), esc(str(s.get("licence", "")))
-            parts.append(
-                f'Imported from <a href="{esc(str(s["url"]))}">{kind}</a>'
-                + (f" ({licence})" if licence else "")
+            kind, licence = str(s.get("kind", "other")), str(s.get("licence", ""))
+            parts.append(  # F36-T12: in words, never the record's keys
+                f'The statement comes from <a href="{esc(str(s["url"]))}">'
+                f"{esc(SOURCE_KINDS.get(kind, kind))}</a>"
+                + (f"; {licence_words(licence)}" if licence else "")
             )
         forum = ((tv.record.get("prior_art") or {}).get("forum_url")) if tv.record else None
         if forum:
@@ -2668,7 +2737,7 @@ class Renderer:
         }
         return " ".join(f'data-{k}="{esc(v)}"' for k, v in attrs.items())
 
-    def stage_mark(self, tv: TargetView) -> str:
+    def stage_mark(self, tv: TargetView, *, worded: bool = False) -> str:
         """F34-T5 (handoff §2.3): proved → explained → written up as three dots on a line, each
         filled once reached, with the words for a reader who cannot see it."""
         digestion = tv.digestion or {}
@@ -2680,6 +2749,14 @@ class Renderer:
             ("written up", state == "written-up"),
         )
         words = " · ".join(f"{w}: {'yes' if on else 'not yet'}" for w, on in reached)
+        if worded:  # F36-T7: the settled page's status line says each stage beside its dot
+            named = '<span class="stage-line"></span>'.join(
+                f'<span class="stage-dot{" on" if on else ""}"></span>'
+                f'<span class="stage-word{"" if on else " off"}">{esc(w)}'
+                f'{"" if on else "<span class=visually-hidden> (not yet)</span>"}</span>'
+                for w, on in reached
+            )  # fmt: skip
+            return f'<span class="stage-mark worded">{named}</span>'
         dots = '<span class="stage-line"></span>'.join(
             f'<span class="stage-dot{" on" if on else ""}"></span>' for _w, on in reached
         )
@@ -3369,7 +3446,7 @@ class Renderer:
             return f'<p class="sources">{self.origin_words(tv)}</p>'
         items = "".join(
             f'<li><a href="{esc(str(s["url"]))}">{esc(str(s["url"]))}</a> &mdash; '
-            f"{esc(str(s['attribution']))}; licence {esc(str(s['licence']))}; "
+            f"{esc(str(s['attribution']))}; {licence_words(str(s['licence']))}; "
             f"{esc(str(s['quote_policy']))} only</li>"
             for s in sources
         )
@@ -3454,8 +3531,12 @@ class Renderer:
             if opening
             else ""
         )
+        # F36-T11 (item 19): with one route at most there is nothing to pick. The picker stays in
+        # the page, hidden: graph.js reads each end's name, counts and view from it.
+        choice = picture.route_ends > (1 if opening else 0)
         figure_cap = (
-            '<p class="figure-cap"><span class="figure-n">Figure 1 · the selected route</span> '
+            '<p class="figure-cap"><span class="figure-n">Figure 1 · '
+            f"the {'selected ' if choice else ''}route</span> "
             f"<strong>{esc(opening[0])} · {esc(opening[1])}</strong></p>"
             if opening
             else ""
@@ -3476,9 +3557,11 @@ class Renderer:
             +
             # F34-T38 (REMINDERS item 21): the phone's one line of help under the selector
             '<p class="sel-tap">Tap a numbered end to draw that route below.</p>'
-            f"{self.proof_notes(tv)}"
+            f"{self.proof_notes(tv) if choice else ''}"
             '<p class="sel-tip" hidden></p></div>'
-            + picker_hint(refutes="side-refutes" in picture.table)
+            + picker_hint(
+                refutes="side-refutes" in picture.table, proofs="kind-proof" in picture.selector
+            )
             if picture.selector
             else ""
         )
@@ -3496,7 +3579,8 @@ class Renderer:
         # the harder routes' quiet control (F34-T48) and "Drawn below" close it.
         if picture.selector:
             selector_block = (
-                '<div class="picker-card card"><div class="picker-head">'
+                f'<div class="picker-card card"{"" if choice else " hidden"}>'
+                '<div class="picker-head">'
                 '<h3 class="picker-title">Routes</h3>'
                 f"{ROUTE_TABS if picture.table else ''}</div>"
                 f'<div id="sets-tree">{selector_block}</div>'
@@ -3535,9 +3619,8 @@ class Renderer:
         )
         e = tv.index_entry
         resolved = str(tv.index_entry["status"]) == "resolved"
-        body = _template("target.html").substitute(
+        values = dict(
             agents_href=esc(self.agents_href),  # F34-T6: the fast check is in AGENTS.md
-            watch=self.watch_section(tv),  # F38-R6, R7
             # F04-T31: the section names the first stage as the problem reached it.
             digestion_heading=esc(self.resolution(tv).capitalize() if resolved else "Proved"),
             target_id=esc(tid),
@@ -3561,14 +3644,17 @@ class Renderer:
             calibration=self.calibration_label(tv),
             registrations=self.registration_lines(tv),
             steward_card=self.steward_card(tv),
-            cue=ROUTES_CUE
-            if picture.selector
+            cue=(ROUTES_CUE if choice else ONE_ROUTE_CUE)
+            if picture.route_ends
             else esc(f"{n} statement{'' if n == 1 else 's'}") + ". " + PLAIN_CUE,
-            dag_caption=FIGURE_CAPTION if picture.selector else PLAIN_CAPTION,
+            dag_caption=(FIGURE_CAPTION if choice else ONE_ROUTE_CAPTION)
+            if picture.route_ends
+            else PLAIN_CAPTION,
             legend=self.graph_legend(tv, picture, toggle=False),
             # F34-T21: beside the folded key, never inside it; F27-R14 the harder toggle beside
             view_toggle=picture.toggle,
-            figure_cap=figure_cap,  # F34-T33
+            # F34-T33; F36-T11: and, with no picker, the finished proofs in words
+            figure_cap=figure_cap + ("" if choice else self.proof_notes(tv, picture)),
             # F34-T55 (the owner, 2026-11-28): one row under the heading — the fold control
             # (T47) and "Retire this route…" (T41) — and nothing else above the drawing
             figure_acts=f'<div class="figure-acts">{figure_folds}{picture.retire}</div>'
@@ -3596,6 +3682,7 @@ class Renderer:
             graph_link=self.file_link(f"targets/{tid}/graph.json"),
             fast_check=esc(self.fast_check(e.get("mathlib_sha"))),
         )
+        body = self.target_body(tv, values)
         # F20-T8: the panels' glosses and the definition modules' are rendered here too.
         glossed = [p for nid in tv.nodes for p in self.gloss_renders(tv, nid, kinds=("statement",))]
         renders = [
@@ -3603,19 +3690,24 @@ class Renderer:
             *(["frontier.json"] if picture.sets else []),
             *(f.path for f in tv.definitions),
             *self.grouping_renders(tv),  # F35-T9
+            *(self.paper_texts(tv) if self.is_settled(tv) else []),
             *self.gloss_renders(tv, None),
             *glossed,
         ]
+        body, rules = rule_numbers.take_out(body)  # F36-T12: the rules stand in the source fold
         return self.page(
             tid,
             body,
+            rules=rules,
             renders=list(dict.fromkeys(renders)),
             path=PROBLEMS_PATH,
+            motto=paper_view.MOTTO if self.is_settled(tv) else MOTTO,
             head=MATH_HEAD,
             script=MATH_SCRIPTS
             + '<script src="/graph.js"></script>'
             + ('<script src="/panel.js"></script>' if self.api_url else "")
             + ('<script src="/watch.js"></script>' if tv.explanation is not None else "")  # F38
+            + ('<script src="/settled.js"></script>' if self.is_settled(tv) else "")  # F36-T7
             + (
                 SHELVE_SCRIPT.replace("$repo", esc(self.repo_url))
                 if self.api_url and 'class="retire-act"' in picture.table + picture.retire
@@ -3623,74 +3715,42 @@ class Renderer:
             ),
         )
 
-    # -- F38-T4 (R6-R8; D-36 v3.54): the Watch section -----------------------------------------
+    def target_body(self, tv: TargetView, values: dict[str, str]) -> str:
+        """The page's own pieces in the order the problem's state calls for: a settled problem with
+        a paper or a video opens on those (F36-T7), every other one on its proof."""
 
-    def watch_section(self, tv: TargetView) -> str:
-        """F38-R6, R7: the head explanation as a video, its label, parts and transcript.
+        def piece(name: str, **over: str) -> str:
+            return _template(f"target_{name}.html").substitute({**values, **over})
 
-        Shown only when the root is proved and the target has an explanation (the loader says
-        both by returning one). The video and its captions are the site's own ``/media/`` files,
-        named by the hashes the merged record names (D-36 v3.54); ``watch.js`` checks the
-        manifest's hash (carried in ``data-manifest``) before it turns any part into a jump, and
-        hides the player when the manifest is missing or differs (R8). Every word of the record is
-        contributor text and is escaped here; the script sets only text, never markup."""
-        ex = tv.explanation
-        if ex is None:
-            return ""
-        doc = ex.doc
-        drafted = doc.get("drafted_with")
-        label = (
-            "An AI system drafted this explanation, and a synthetic voice reads it. Drafted with "
-            f'<span class="watch-model">{esc(drafted)}</span>.'
-            if drafted
-            else f"Drafted by {esc(doc.get('author'))}, with no model named; "
-            "a synthetic voice reads it."
-        )
-        signed_line = (
-            f'<p class="watch-signed">Signed by {esc(", ".join(ex.signers))}.</p>'
-            if ex.signers
-            else '<p class="watch-unsigned">Not signed. It may be wrong.</p>'
-        )
-        parts = []
-        rows = []
-        for part in doc.get("parts") or []:
-            names = [str(s["id"]) for s in part.get("statements") or []]
-            about = (
-                '<p class="watch-about">About: '
-                + ", ".join(
-                    self.node_link(tv.target_id, n) if n in tv.nodes else f"<code>{esc(n)}</code>"
-                    for n in names
-                )
-                + "</p>"
-                if names
-                else '<p class="watch-about">In a steward&rsquo;s own words.</p>'
+        if not self.is_settled(tv):
+            return _template("target.html").substitute(
+                values, **{k: piece(k) for k in ("proof", "statement", "record")}
             )
-            parts.append(
-                f'<li data-part="{esc(part["id"])}"><p class="watch-part-head">'
-                f'<strong class="watch-part-title">{esc(part["title"])}</strong></p>'
-                f'<p class="watch-says">{esc(part["says"])}</p>{about}</li>'
-            )
-            for row in part.get("rows") or []:
-                mark = (
-                    '<span class="watch-context">Context, not from the checked proof.</span> '
-                    if row.get("context")
-                    else ""
-                )
-                rows.append(f'<li data-row="{esc(row["id"])}">{mark}{esc(row["narration"])}</li>')
-        return (
-            f'<section class="watch" id="watch" data-manifest="{esc(doc["media"]["manifest"])}">'
-            '<h2 id="watch-heading">Watch</h2>'
-            f'<p class="watch-title">{esc(doc.get("title"))}</p>'
-            '<div class="watch-grid"><div class="watch-player">'
-            f'<video controls preload="metadata" src="{esc(ex.media_path("video"))}">'
-            '<track kind="captions" srclang="en" label="English" default '
-            f'src="{esc(ex.media_path("captions"))}"></video></div>'
-            '<p class="watch-unavailable" hidden>The video is unavailable.</p>'
-            f'<div class="watch-label"><p class="watch-ai">{label}</p>{signed_line}</div></div>'
-            f'<ol class="watch-parts">{"".join(parts)}</ol>'
-            '<details class="watch-transcript"><summary>Transcript</summary>'
-            f"<ol>{''.join(rows)}</ol></details></section>"
+        # the words open the folded proof, with no heading of their own (feedback item 20)
+        told = re.sub(r"<h2>.*?</h2>", "", values["proved_in_words"], count=1, flags=re.S)
+        return settled.Settled(self, tv).html(
+            {
+                "proof": f'{told}<div class="statements-section">'
+                f"{piece('proof', proved_in_words='', grouping='')}</div>",
+                "off_route": values["not_on_route"],
+                "statement": f'<div class="detail">{piece("statement")}</div>',
+                "record": f'<div class="detail">{values["calibration"]}'
+                f'<p class="provenance-line">{values["provenance"]}</p>{values["registrations"]}'
+                f"{piece('record')}</div>",
+            }
         )
+
+    def is_settled(self, tv: TargetView) -> bool:
+        """F36-T7: resolved, with a paper to read or a video to watch."""
+        shown = tv.explanation is not None or (
+            tv.groupings is not None and self.paper_reading(tv) is not None
+        )
+        return shown and str(tv.index_entry["status"]) == "resolved"
+
+    @staticmethod
+    def statement_unchecked(tv: TargetView) -> bool:
+        """Whether nobody has signed that the statement's Lean says what the problem asks."""
+        return FIDELITY_KEYS.get(str(tv.index_entry.get("fidelity") or "")) == "unchecked"
 
     # -- F26-T12 (R16, R17; D-9 v3.39): the review's state line and its page ---------------
 
@@ -3765,13 +3825,20 @@ class Renderer:
         shown = [view.shown_path] if view.shown_path else []
         return [f"targets/{tv.target_id}/{GROUPINGS_FILE}", *shown]
 
+    def paper_texts(self, tv: TargetView) -> list[str]:
+        """The held sources whose text is shown."""
+        reading = self.paper_reading(tv) if tv.groupings is not None else None
+        if reading is None or tv.groupings is None:
+            return []
+        return [tv.groupings.held[str(t.doc["id"])] for t in reading.texts if t.paper]
+
     def paper_page(self, tv: TargetView) -> str:
         """``/problems/<id>/paper/``: what the network checked, then the paper, complete, with
         the drafter's labels beside it (``paper_view``)."""
         view = tv.groupings
         assert view is not None
         reading = self.paper_reading(tv)
-        texts = [view.held[str(t.doc["id"])] for t in (reading.texts if reading else ()) if t.paper]
+        texts = self.paper_texts(tv)
         body = paper_view.page_body(self, tv, view, reading)
         return self.page(
             f"{tv.target_id}: the paper and the Lean",
@@ -3787,7 +3854,9 @@ class Renderer:
         status = self.problem_status(tv)
         tag = self.status_tag(tv)
         body = tag[tag.index('<span class="term-card"') :].removesuffix("</span>")
-        dot = {"open": "open", "resolved": "proved"}.get(status, "blocked")
+        # F36-T7: a resolved problem's word is "proved" (T31), never "resolved", so the dot had
+        # been the neutral ring beside it
+        dot = {"open": "open", "proved": "proved", "disproved": "refuted"}.get(status, "blocked")
         return (
             f'<span class="status-head">{self.dot(dot)}'
             f'<span class="term" tabindex="0">{esc(status)}{body}</span></span>'
@@ -4544,7 +4613,7 @@ class Renderer:
 
     def off_route_places(self, tv: TargetView, on_route: frozenset[str]) -> dict[str, str]:
         """Each statement no route uses, and the key of its group in "Not on a route"."""
-        off = [nid for nid in tv.nodes if nid not in on_route]
+        off = one_view.off_route(tv.nodes, on_route)  # F36-T10: and the figure's link's count
         where = {nid: self.off_route_group(tv.nodes[nid]) for nid in off}
         # A statement no route reaches that an off-route statement rests on (a proposed
         # statement's holes, say) joins that statement's group: the handoff's small trees.
@@ -5106,16 +5175,23 @@ class Renderer:
         where the history, the controls and the cue for writing them are."""
         return f"{self.node_path(tv.target_id, nv.node_id)}#{STATEMENT_WORDS_ID}"
 
+    @staticmethod
+    def shown_lean(nv: NodeView, cls: str, *, page: bool) -> str:
+        """A statement's declaration. F36-T9: a proved one, on the problem page, is shown without
+        the closing ``sorry`` and says so; its own page (``page``) shows it as it is filed."""
+        text, said = declaration_only(nv.statement), ""
+        if nv.status == "proved" and not page:
+            text, said = without_slot(text)
+        note = f'<p class="cue slot-note">{said}</p>' if said else ""
+        return f'<pre class="{esc(cls)}">{esc(text)}</pre>{note}'
+
     def claim_block(self, tv: TargetView, nv: NodeView, *, page: bool = False) -> str:
         """What is claimed. A current statement gloss that opens with math (F20-T16) leads with
         that math and its convention notes, one mark saying whether it is signed, and the Lean
         folded; otherwise the Lean leads, a gloss that is not math first follows as its first
         sentence, and "Explain this" goes to where the words are written."""
         state = self.node_state(nv)
-        lean = (
-            f'<pre class="lean statement st-{esc(state)}">'
-            f"{esc(declaration_only(nv.statement))}</pre>"
-        )
+        lean = self.shown_lean(nv, f"lean statement st-{state}", page=page)
         note = sorry_note(nv.statement)
         if page and note:  # F04-T50: on the statement's page the Lean says why, one click away
             lean += (
@@ -5514,10 +5590,10 @@ class Renderer:
             f'<a href="{esc(self.node_href(tv.target_id, child.node_id, page=page))}">'
             f"{shown}</a> ({self.dot(self.dot_state(state))}"
             f"{esc(self.state_label(state))})</span>"
-            f"{self.hole_statement(tv, child)}</li>"
+            f"{self.hole_statement(tv, child, page=page)}</li>"
         )
 
-    def hole_statement(self, tv: TargetView, child: NodeView) -> str:
+    def hole_statement(self, tv: TargetView, child: NodeView, *, page: bool = False) -> str:
         """T46: the first block of the child's current statement gloss when the gloss opens with
         math (F20-T16's contract), rendered for the math renderer; otherwise its Lean
         declaration."""
@@ -5527,7 +5603,7 @@ class Renderer:
                 first = v.body.strip().split("\n\n", 1)[0]
                 html = breakable_opening(prose.render(first, math=True))
                 return f'<div class="prose split-gloss">{html}</div>'
-        return f'<pre class="lean split-stmt">{esc(declaration_only(child.statement))}</pre>'
+        return self.shown_lean(child, "lean split-stmt", page=page)
 
     def split_lean(self, pv: PartialView | None, rel: str) -> str:
         """T47 (Q46): the partial's Lean from its theorem line on (the statement panel's trim,
@@ -5935,6 +6011,26 @@ class Renderer:
             bits.append(f'DOI <a href="{esc(url)}">{esc(item["doi"])}</a>')
         return " · ".join(bits)
 
+    def paper_here(self, tv: TargetView) -> str:
+        """F36-T7 (item 21): a published paper shown on this page is said before "no write-up"."""
+        if not self.is_settled(tv) or tv.groupings is None:
+            return ""
+        reading = self.paper_reading(tv)
+        held = [t.doc for t in (reading.texts if reading else ()) if t.paper]
+        if not held:
+            return ""
+        out = ""
+        for d in held:
+            source = tv.groupings.sources.get(str(d["id"])) or {}
+            grant = source.get("permission") or {}
+            licence = str(source.get("licence") or grant.get("licence") or "")
+            terms = f" under {esc(licence)}, its author&rsquo;s licence" if licence else ""
+            out += (
+                f'<p>The paper is on this page{terms}: <a href="#paper">{esc(d["title"])}</a>, '
+                f"{esc(', '.join(str(a) for a in d['authors']))}.</p>"
+            )
+        return out
+
     def writeup_section(self, tv: TargetView) -> str:
         """R9: the official write-up (D-32 v3.34: the highest stage, newest within it), its
         stage on the whole ladder so a reader sees what comes next, its authors and who has
@@ -5962,7 +6058,8 @@ class Renderer:
             return "<p>This index predates write-up stages (targets-index/v9).</p>"
         if not items:
             return (
-                "<p>No write-up has been recorded for this problem yet. Anyone signed in may "
+                self.paper_here(tv)
+                + "<p>No write-up has been recorded for this problem yet. Anyone signed in may "
                 "record one; it then climbs the ladder: "
                 + ", ".join(WRITEUP_LADDER)
                 + ".</p>"
@@ -6302,7 +6399,8 @@ class Renderer:
         attempts = e.get("attempts") or {}
         counted, recorded = attempts.get("counted", 0), attempts.get("recorded", 0)
         parts.append(
-            f'<p class="attempts">Documented external attempts counting toward D-9\'s M: '
+            f'<p class="attempts">Documented external attempts counted as evidence for the '
+            f"statement (D-9): "
             f"<strong>{counted}</strong> against the statement as it stands"
             + (
                 f"; {recorded - counted} recorded against an earlier revision no longer count."
@@ -9340,7 +9438,9 @@ def render_site(  # noqa: PLR0913 — one keyword per configured part of the sit
         files[f"targets/{tid}/index.html"] = r.redirect(r.target_path(tid))
         files[f"steward/{tid}/index.html"] = r.steward_page(tv)  # F23-R7
         if tv.groupings is not None:  # F36-T5: the proof beside its paper
-            files[f"problems/{tid}/paper/index.html"] = r.paper_page(tv)
+            files[f"problems/{tid}/paper/index.html"] = (
+                r.redirect(r.target_path(tid)) if r.is_settled(tv) else r.paper_page(tv)
+            )
         if tv.review_records is not None:  # F26-R16: one review page per target with one
             files[f"problems/{tid}/review/index.html"] = r.review_page(tv)
         for nid, nv in tv.nodes.items():

@@ -287,8 +287,10 @@ def test_the_checked_box_holds_the_network_s_lean_and_no_reading(built: Built) -
     box = built.box("checked")
     nv = built.site.targets[TARGET].nodes[NODE]
     said = "\n".join(unescape(x) for x in re.findall(r'<span class="ll i\d+">(.*?)</span>', box))
-    for line in paper_view.statement_lean(nv.statement).splitlines():
-        assert line.strip() in said
+    # F36-T7: the claim is shown and what stands before it is folded; together, the statement
+    for part in paper_view.statement_parts(nv.statement):
+        for line in part.splitlines():
+            assert line.strip() in said
     assert "sorry" not in said and "/-" not in said
     assert blob(nv.statement_path) in box
     assert nv.attestation_path is not None and blob(nv.attestation_path) in box

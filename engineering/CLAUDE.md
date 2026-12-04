@@ -2197,3 +2197,23 @@ The law of the project:
   A test that scans a document asserts how much it read (`found == set(BY_NAME)`). And "the output
   blocks are not compared", said after a grep that found nothing, was false: the runner was one import
   away. An empty grep is not a finding (F10-T51).
+
+- 2026-12-03 — F36 carried live (graph re-pin 5822ab1e, source #2894, grouping #2900, page 200 at 15:22) and
+  F14-T38/T39, F09-T84 with it. Five things worth keeping. **A gap may never come**: the re-pin waited half an hour
+  for a moment with no post-merge job while agents submitted without a break. `publish` in gate.yml already
+  answers a pin that moves under a job (it dispatches a replay), so pushing was safe and cost about fifteen
+  replays; read the workflow before waiting on a rule written before it. **A full render is three minutes at 945
+  targets and loses to any busier `main`**: the first one under the new pin was refused six times and gave up, and
+  the products stood stale for an hour. **The next limit hides behind the one just fixed**: the handshake's 826
+  reads (F14-T38) had been masking a 4.7 MB answer Lambda refuses with a bare 500; read the function's own log, the
+  413 was one line. **Two requests on a busy graph read two heads**, so a smoke compares again before it calls a
+  difference a defect. **zsh ate a path a fourth time** (`$I:aaea…` is the `:a` modifier, and the image became an
+  absolute path): a script that writes pins runs under bash, with whole strings, and asserts what it wrote.
+- 2026-12-03 — The owner's feedback on the paper page and the video (F36-T7–T12): one page for a settled
+  problem. Three things worth keeping. **Two lists that must agree are drawn from one mapping**
+  (`explained.read`), and the mapping may honestly have no answer: 20 of 753's 32 labels say "not in the
+  video", because a neighbour's time would claim an explanation that is not there (Q10). **A name clash in
+  a script is invisible to every fast test**: `var player` beside `function player()` threw on load with the
+  fast tier green; run the browser tests after every script edit. **A static server without ranges sends
+  every seek to 0**, so "the place is not kept" was the test server's fault; use one with ranges before
+  debugging a player. And `-p no:logging` fails the tests that read stderr: 28 red tests were one flag.

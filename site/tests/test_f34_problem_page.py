@@ -21,7 +21,7 @@ import fixture
 import pytest
 from harness import TARGET
 
-from opn_site import model, render
+from opn_site import model, render, rule_numbers
 
 REPO = "https://github.com/example/graph"
 
@@ -82,7 +82,12 @@ def test_nothing_on_the_page_is_dropped(built: tuple[render.Renderer, dict[str, 
     r, pages = built
     for tid, tv in r.site.targets.items():
         page = pages[f"problems/{tid}/index.html"]
-        missing = [name for name, html in fragments(r, tv).items() if html and html not in page]
+        # F36-T12: the rule numbers of the site's sentences stand in the page's source fold
+        missing = [
+            name
+            for name, html in fragments(r, tv).items()
+            if html and rule_numbers.take_out(html)[0] not in page
+        ]
         assert missing == [], (tid, missing)
 
 

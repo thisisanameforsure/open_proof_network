@@ -305,16 +305,17 @@ def test_a_steward_shelves_unshelves_and_retires_from_the_site(served: str) -> N
         assert POSTED[-1]["body"]["node_id"] == SHELVED
         # Retire a route from the problem page.
         page.goto(served + f"/problems/{TARGET}/")
-        # F34-T12 (R14), T47: the List tab's row of the route, its control behind "Retire…".
-        page.locator('.route-tabs [aria-controls="sets-list"]').click()
-        page.locator("li.route-row .route-retire summary").first.click()
-        page.wait_for_selector("li.route-row .retire-act button")
-        first = page.locator("li.route-row .retire-act").nth(0)
+        # F36-T11: one route, so no picker and no List tab; the figure's "Retire this route…" is
+        # the control (F34-T41). The List's own is driven in test_shelving_progress.py.
+        assert not page.locator(".picker-card").is_visible()
+        page.locator(".figure-acts summary.retire-route").first.click()
+        page.wait_for_selector(".figure-acts .retire-act button")
+        first = page.locator(".figure-acts .retire-act").nth(0)
         partial = first.get_attribute("data-partial")
         first.locator("button").click()
         first.locator("textarea").fill("A distraction.")
         first.locator("button.send").click()
-        page.wait_for_selector(".retire-act .receipt a")
+        page.wait_for_selector(".figure-acts .retire-act .receipt a")
         assert POSTED[-1]["body"] == {
             "node_id": ROOT_NODE,
             "action": "shelved",

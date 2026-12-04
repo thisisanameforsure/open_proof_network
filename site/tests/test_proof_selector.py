@@ -118,13 +118,15 @@ def test_every_way_the_problem_is_proved_is_offered_in_record_order(tmp_path: Pa
     assert "variant-later" in entries[2] and "carol" in entries[2]
     # The script shows one view per leaf; the root's proof is index 0.
     assert set(layouts(page)["proof/1"]["nodes"]) == {"variant-earlier"}
-    assert page.count('<p class="proof-note" data-view="proof/') == 3
+    # F36-T11: with no route to pick between, the notes stand in the figure, one per proof
+    assert page.count('<p class="figure-proof">') == 3
 
 
 def test_an_open_problem_has_no_proof_to_draw(tmp_path: Path) -> None:
     page = render_page(copy_graph(tmp_path, publish=True))
     assert proof_leaves(page) == []
-    assert "proof/" not in layouts(page) and "proof-note" not in page
+    assert "proof/" not in layouts(page)
+    assert "proof-note" not in page and "figure-proof" not in page
 
 
 def test_an_unmeasured_proof_says_so(tmp_path: Path) -> None:
@@ -135,4 +137,4 @@ def test_an_unmeasured_proof_says_so(tmp_path: Path) -> None:
     gate_attest(root, B, n=2, footprint={"nodes": []})
     gate_attest(root, ROOT_NODE, n=3, artifact_hash=proof_hash(root, ROOT_NODE), footprint=None)
     page = render_page(root)
-    assert re.search(r'class="proof-note"[^>]*>[^<]*not yet measured', page)
+    assert re.search(r'class="figure-proof">[^<]*not yet measured', page)

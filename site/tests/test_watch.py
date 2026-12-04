@@ -126,7 +126,7 @@ def unsigned(tmp_path_factory: pytest.TempPathFactory) -> str:
 
 def test_the_page_plays_the_head_version_from_the_media_store(unsigned: str) -> None:
     w = watch_of(unsigned)
-    assert re.search(r"<h2[^>]*>[^<]*Watch", w)
+    assert re.search(r"<h2[^>]*>The video", w)
     assert f'<video controls preload="metadata" src="/media/{VIDEO}.mp4">' in w
     assert (
         f'<track kind="captions" srclang="en" label="English" default src="/media/{CAPTIONS}.vtt">'

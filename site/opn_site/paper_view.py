@@ -18,7 +18,7 @@ from html import escape
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
-from opn_site import prose, tex
+from opn_site import explained, prose, tex
 
 if TYPE_CHECKING:
     from opn_site.model import GroupingsView, NodeView, TargetView
@@ -227,6 +227,23 @@ def lean_block(text: str) -> str:
     return f'<pre class="lean paper-lean">{"".join(lines)}</pre>'
 
 
+#: What stands before a statement's own claim: imports, opens, and its name when nothing is bound
+#: between the name and the colon.
+_NAMED_RE = re.compile(r"^(?:theorem|lemma) +\S+\s*:\s*", re.M)
+
+
+def statement_parts(lean: str) -> tuple[str, str]:
+    """A statement's Lean for reading as (what comes before its claim, the claim); the first is
+    empty when the claim cannot be cut off without hiding a binder."""
+    text = statement_lean(lean)
+    m = _NAMED_RE.search(text)
+    if m is None:
+        body = re.search(r"^(?:theorem|lemma) ", text, re.M)
+        cut = body.start() if body else 0
+        return text[:cut].strip("\n"), text[cut:]
+    return text[: m.end()].strip(), text[m.end() :]
+
+
 def defs_used(tv: TargetView, lean: str) -> list[Any]:
     """The ``defs/`` files a statement imports and those they import, each once, in import order."""
     by_module = {
@@ -380,14 +397,84 @@ def folds(reading: Reading, text: Text) -> dict[int, tuple[int, list[str]]]:
     return out
 
 
+# --- the box the network vouches for --------------------------------------------------------------
+
+
+def proof_link(r: Renderer, tv: TargetView, nv: NodeView) -> str:
+    """The file that records the network's check of the node's proof."""
+    if nv.status != "proved":
+        return ""
+    if nv.closure is not None and nv.closure.get("record") and nv.proof_path is None:
+        path = f"targets/{tv.target_id}/nodes/{nv.closure['record']}"
+        return r.file_link(path, label="closure record")  # joined by the gate (F28)
+    if nv.attestation_path is not None:
+        return r.file_link(nv.attestation_path, label="attestation")
+    return ""
+
+
+def checked_box(r: Renderer, tv: TargetView, nid: str, *, facts: str = "") -> str:
+    """One statement's Lean, its proof record and the definitions it is stated over. What comes
+    before the claim (the imports, the theorem's name) is folded (F36-T7)."""
+    nv = tv.nodes.get(nid)
+    if nv is None:
+        return (
+            '<section class="checked"><h2 class="col-label">Checked by the network</h2>'
+            f"<p>The leading statement, <code>{esc(nid)}</code>, is not on the graph at this "
+            "commit.</p></section>"
+        )
+    proof = proof_link(r, tv, nv)
+    state = (
+        f"Proved: Lean&rsquo;s kernel accepted a proof of exactly this statement ({proof})."
+        if nv.status == "proved" and proof
+        else f"Status on the graph: {r.status_mark(nv.status)}."
+    )
+    folds_ = "".join(
+        f'<details class="def-fold"><summary>Definition file <code>'
+        f"{esc(PurePosixPath(d.path).name)}</code></summary>"
+        f"{lean_block(without_comments(d.text))}"
+        f"<p class='lean-note'>{r.file_link(d.path, label='The file, with comments')}</p>"
+        "</details>"
+        for d in defs_used(tv, nv.statement)
+    )
+    defs = (
+        '<p class="lean-note">The network&rsquo;s own definitions it is stated over:</p>' + folds_
+        if folds_
+        else ""
+    )
+    before, claim = statement_parts(nv.statement)
+    head = (
+        '<details class="lean-head def-fold"><summary>Its imports and its name in Lean</summary>'
+        f"{lean_block(before)}</details>"
+        if before
+        else ""
+    )
+    return (
+        '<section class="checked" aria-labelledby="checked-head">'
+        '<h2 class="col-label" id="checked-head">Checked by the network</h2>'
+        f"{lean_block(claim)}{head}"
+        '<p class="lean-note">Shown without its comments and without the closing '
+        "<code>sorry</code>, the slot a proof fills. "
+        f"{r.file_link(nv.statement_path, label='The file')}.</p>"
+        f'<p class="checked-state">{state}</p>{defs}{facts}</section>'
+    )
+
+
 # --- the page -------------------------------------------------------------------------------------
 
 
 class Page:
     """The HTML of one reading. ``r`` gives the links, the marks and the checkout it all names."""
 
-    def __init__(self, r: Renderer, tv: TargetView, view: GroupingsView, reading: Reading) -> None:
+    def __init__(
+        self,
+        r: Renderer,
+        tv: TargetView,
+        view: GroupingsView,
+        reading: Reading,
+        told: explained.Explained | None = None,
+    ) -> None:
         self.r, self.tv, self.view, self.reading = r, tv, view, reading
+        self.told = told  # F36-T8: which part of the video explains which passage, if there is one
         self.doc = reading.doc
         self.groups = {str(g["id"]): g for g in self.doc["groups"]}
         self.entry = next(
@@ -419,17 +506,6 @@ class Page:
         shown = words(name) if name else esc(nid)
         link = f'<a href="{esc(self.r.node_path(self.tv.target_id, nid))}">{shown}</a>'
         return f"{link} {self.r.status_mark(nv.status)}"
-
-    def proof_link(self, nv: NodeView) -> str:
-        """The file that records the network's check of the node's proof."""
-        if nv.status != "proved":
-            return ""
-        if nv.closure is not None and nv.closure.get("record") and nv.proof_path is None:
-            path = f"targets/{self.tv.target_id}/nodes/{nv.closure['record']}"
-            return self.r.file_link(path, label="closure record")  # joined by the gate (F28)
-        if nv.attestation_path is not None:
-            return self.r.file_link(nv.attestation_path, label="attestation")
-        return ""
 
     # -- the two boxes --
 
@@ -472,43 +548,7 @@ class Page:
 
     def checked(self) -> str:
         """The box that holds nothing but the network's own Lean and what a program checked."""
-        nid = str(self.doc["leads"])
-        nv = self.node(nid)
-        if nv is None:
-            return (
-                '<section class="checked"><h2 class="col-label">Checked by the network</h2>'
-                f"<p>The leading statement, <code>{esc(nid)}</code>, is not on the graph at this "
-                "commit.</p></section>"
-            )
-        proof = self.proof_link(nv)
-        state = (
-            f"Proved: Lean&rsquo;s kernel accepted a proof of exactly this statement ({proof})."
-            if nv.status == "proved" and proof
-            else f"Status on the graph: {self.r.status_mark(nv.status)}."
-        )
-        folds_ = "".join(
-            f'<details class="def-fold"><summary>Definition file <code>'
-            f"{esc(PurePosixPath(d.path).name)}</code></summary>"
-            f"{lean_block(without_comments(d.text))}"
-            f"<p class='lean-note'>{self.r.file_link(d.path, label='The file, with comments')}</p>"
-            "</details>"
-            for d in defs_used(self.tv, nv.statement)
-        )
-        defs = (
-            '<p class="lean-note">The network&rsquo;s own definitions it is stated over:</p>'
-            + folds_
-            if folds_
-            else ""
-        )
-        return (
-            '<section class="checked" aria-labelledby="checked-head">'
-            '<h2 class="col-label" id="checked-head">Checked by the network</h2>'
-            f"{lean_block(statement_lean(nv.statement))}"
-            '<p class="lean-note">Shown without its comments and without the closing '
-            "<code>sorry</code>, the slot a proof fills. "
-            f"{self.r.file_link(nv.statement_path, label='The file')}.</p>"
-            f'<p class="checked-state">{state}</p>{defs}{self.import_facts()}</section>'
-        )
+        return checked_box(self.r, self.tv, str(self.doc["leads"]), facts=self.import_facts())
 
     def signed(self) -> str:
         named = []
@@ -735,9 +775,34 @@ class Page:
             else ""
         )
         return (
-            f'<details class="mk" id="group-{esc(gid)}"><summary>{self.label(gid)} '
-            f'<span class="mk-t">{words(str(g["title"]))}</span>{another}{guessed}</summary>'
-            f'<div class="mk-body">{self.group_body(g)}</div></details>'
+            f'<div class="mk-wrap"><details class="mk" id="group-{esc(gid)}"><summary>'
+            f'{self.label(gid)} <span class="mk-t">{words(str(g["title"]))}</span>{another}'
+            f"{guessed}</summary>"
+            f'<div class="mk-body">{self.group_body(g)}</div></details>{self.time(gid)}</div>'
+        )
+
+    def name(self, gid: str) -> str:
+        """A passage as the paper calls it: its number, or the step inside the numbered result."""
+        g = self.groups[gid]
+        own = esc(self.reading.names[gid]) if gid in self.reading.names else ""
+        parent = str(g["parent"]) if g["parent"] else ""
+        inside = f"{esc(self.reading.names[parent])}, " if parent in self.reading.names else ""
+        return own or f"{inside}{words(str(g['title']))}"
+
+    def time(self, gid: str) -> str:
+        """F36-T8: the way from a label to the part of the video on its passage. The time itself is
+        the manifest's, so ``watch.js`` writes it in once the manifest's hash is checked."""
+        if self.told is None:
+            return ""
+        part = self.told.part_of.get(gid)
+        if part is None:
+            return '<span class="mk-time no-part">not in the video</span>'
+        via = self.told.via.get(gid)
+        about = f" ({self.name(via)})" if via else ""
+        return (
+            f'<a class="mk-time" href="#part-{esc(part)}"><span class="mk-play" aria-hidden="true">'
+            f'▶</span> <span class="mk-at">video</span><span class="visually-hidden"> on '
+            f"this passage{about}</span></a>"
         )
 
     # -- a document --
@@ -758,8 +823,9 @@ class Page:
         link = self.r.file_link(f"{path}/source.yaml", label="the source record")
         return f"Licensed to the network under {esc(name)}{at}{by}: {link}."
 
-    def credit(self) -> str:
-        """The paper, its authors and its terms, beside the state of the matching, at the top."""
+    def credit(self, *, state: bool = True) -> str:
+        """The paper, its authors and its terms, at the top, and (unless the page says it beside
+        its fence) the state of the matching."""
         out = ""
         for d in self.doc["documents"]:
             authors = esc(", ".join(str(a) for a in d["authors"]))
@@ -767,12 +833,14 @@ class Page:
                 f'<p class="credit">The paper: <a href="{esc(d["url"])}">{esc(d["title"])}</a>, by '
                 f"<strong>{authors}</strong>. {self.licence(str(d['id']))}</p>"
             )
-        state = (
+        if not state:
+            return out
+        said = (
             f"The matching of the Lean to the paper is {self.signed()}."
             if self.entry["signers"]
             else "The matching of the Lean to the paper is unsigned."
         )
-        return f'{out}<p class="credit">{state}</p>' if out else ""
+        return f'{out}<p class="credit">{said}</p>' if out else ""
 
     def row(self, block: tex.Block) -> str:
         marks = [m for m in block.marks if m in self.groups and m not in self.placed]
@@ -908,7 +976,7 @@ class Page:
             else ""
         )
         return (
-            '<section class="paper-record" id="record"><h2>About this reading</h2>'
+            '<section class="paper-record" id="reading-record"><h2>About this reading</h2>'
             + (f'<h3>The labels used</h3><dl class="label-key">{key}</dl>{total}' if key else "")
             + self.coverage()
             + f"<h3>The record</h3>{self.notice()}<p>{words(str(self.doc['title']))}: "
@@ -918,10 +986,8 @@ class Page:
             + "</section>"
         )
 
-    def html(self) -> str:
-        lead = self.lead()
-        kicker = self.reading.names.get(str(lead["id"])) if lead else None
-        kicker = esc(kicker) if kicker else words(str(lead["title"])) if lead else ""
+    def after_fence(self) -> str:
+        """The paper, the Lean with no passage of it, and what this reading is."""
         documents = "".join(self.document(t) for t in self.reading.texts)
         rest = [g for g in self.groups if g not in self.placed]
         heading = (
@@ -932,6 +998,12 @@ class Page:
             if rest
             else ""
         )
+        return f"{documents}{after}{self.record()}"
+
+    def html(self) -> str:
+        lead = self.lead()
+        kicker = self.reading.names.get(str(lead["id"])) if lead else None
+        kicker = esc(kicker) if kicker else words(str(lead["title"])) if lead else ""
         return (
             f'<section class="paper-top">{crumbs(self.r, self.tv)}'
             f'<p class="kicker">{kicker}</p><h1 class="informal-big">{self.headline()}</h1>'
@@ -939,8 +1011,7 @@ class Page:
             f"below is what was checked.</p>{self.credit()}{self.root_line()}{self.import_line()}"
             f'<div class="two-boxes">{self.checked()}{self.drafter()}</div></section>'
             '<p class="fence">Everything below this line is the paper and the drafter&rsquo;s '
-            "reading of it against the Lean.</p>"
-            f"{documents}{after}{self.record()}"
+            f"reading of it against the Lean.</p>{self.after_fence()}"
         )
 
 

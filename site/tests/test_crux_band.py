@@ -203,18 +203,21 @@ def test_the_drawing_puts_the_band_beside_the_tree_with_lit_only_links() -> None
     assert "edge proposed" not in d.svg and "edge proposed" not in d.band
     # The pill's words say what the pointer says, since no line does.
     assert f"proposed for: {rf.ROOT_LABEL}" in band_svg
-    # The toggle counts no band statement: here every other statement is on a route.
-    assert d.hidden == 0 and d.toggle == ""
+    # F36-T10: the link under the drawing counts §2's rows, and the proposed statements are there
+    # (F34-T26 moved the column into §2's small trees); here nothing else is off a route.
+    assert d.hidden == 4 and "4 more statements" in d.toggle
 
 
-def test_the_toggle_counts_off_route_statements_but_not_the_band() -> None:
+def test_the_toggle_counts_off_route_statements_and_the_band() -> None:
+    """F36-T10 (the owner, 2026-12-03: one count, nothing in both places) restates "but not the
+    band": the column is §2's now, and the link counts what §2 lists."""
     g = rf.doc()
     g["nodes"].append(
         # F30-T16: an authored statement nothing joins (a related variant is in the column)
         {**node("u", origin="authored"), "uses": [], "proposed_for": None}
     )
     d = one_view.drawing(g, [], href=hrefs(g), prefix=rf.ROOT)
-    assert d.hidden == 1 and "1 more statement is not on a route" in d.toggle
+    assert d.hidden == 5 and "5 more statements are not on a route" in d.toggle
 
 
 def test_the_layouts_json_has_no_crux_ids() -> None:

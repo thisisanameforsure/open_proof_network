@@ -1,0 +1,257 @@
+FFFFFFFFFFFF.FFF.                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_the_paper_and_the_video_are_one_page_paper_first _____________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_the_paper_and_the_video_are_one_page_paper_first(both: Site) -> None:
+        page = both.page
+>       assert page.index('id="paper"') < page.index('id="video"')
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+site/tests/test_f36_one_page.py:98: ValueError
+---------------------------- Captured stderr setup -----------------------------
+notices: /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/one-page0/graph/targets/propositional/imports/alon-choice does not read and is left out: cannot read YAML /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/one-page0/graph/targets/propositional/imports/alon-choice/import.yaml: [Errno 2] No such file or directory: '/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/one-page0/graph/targets/propositional/imports/alon-choice/import.yaml'
+attempt record /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/one-page0/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml is invalid and counted as such: cannot read YAML /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/one-page0/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml: while parsing a flow sequence
+  in "<unicode string>", line 1, column 8:
+    route: [oops
+           ^
+expected ',' or ']', but got '<stream end>'
+  in "<unicode string>", line 2, column 1:
+    
+    ^
+_______________ test_the_switch_names_both_views_and_the_length ________________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_the_switch_names_both_views_and_the_length(both: Site) -> None:
+        switch = re.search(r'<div class="view-switch".*?</div>', both.page, re.S)
+>       assert switch is not None
+E       assert None is not None
+
+site/tests/test_f36_one_page.py:106: AssertionError
+_____________ test_the_old_paper_address_goes_to_the_problem_page ______________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_the_old_paper_address_goes_to_the_problem_page(both: Site) -> None:
+        old = both.files[OLD]
+>       assert f'content="0; url=/problems/{TARGET}/"' in old
+E       assert 'content="0; url=/problems/propositional/"' in '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,...></script><script src="/vendor/katex/auto-render.min.js"></script><script src="/math.js"></script>\n</body>\n</html>\n'
+
+site/tests/test_f36_one_page.py:117: AssertionError
+_________ test_nothing_of_the_video_or_the_reading_is_above_the_fence __________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_nothing_of_the_video_or_the_reading_is_above_the_fence(both: Site) -> None:
+        page = both.page
+>       fence = page.index('class="fence"')
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+site/tests/test_f36_one_page.py:123: ValueError
+_________ test_the_paper_s_result_leads_and_the_root_is_named_under_it _________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_the_paper_s_result_leads_and_the_root_is_named_under_it(both: Site) -> None:
+>       head = between(both.page, '<section class="paper-top', 'class="two-boxes"')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+site/tests/test_f36_one_page.py:130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+page = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,...<script src="/math.js"></script><script src="/graph.js"></script><script src="/watch.js"></script>\n</body>\n</html>\n'
+start = '<section class="paper-top', end = 'class="two-boxes"'
+
+    def between(page: str, start: str, end: str) -> str:
+>       return page[page.index(start) : page.index(end, page.index(start))]
+                    ^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+site/tests/test_f36_one_page.py:83: ValueError
+_____________________________ test_one_status_line _____________________________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_one_status_line(both: Site) -> None:
+>       head = between(both.page, '<section class="paper-top', 'class="two-boxes"')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+site/tests/test_f36_one_page.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+page = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,...<script src="/math.js"></script><script src="/graph.js"></script><script src="/watch.js"></script>\n</body>\n</html>\n'
+start = '<section class="paper-top', end = 'class="two-boxes"'
+
+    def between(page: str, start: str, end: str) -> str:
+>       return page[page.index(start) : page.index(end, page.index(start))]
+                    ^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+site/tests/test_f36_one_page.py:83: ValueError
+___________________ test_the_old_sections_are_folded_beneath ___________________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_the_old_sections_are_folded_beneath(both: Site) -> None:
+        page = both.page
+>       after = page[page.index("<!-- /video -->") :]
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+site/tests/test_f36_one_page.py:147: ValueError
+________ test_the_checked_box_shows_the_statement_and_folds_the_imports ________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_the_checked_box_shows_the_statement_and_folds_the_imports(both: Site) -> None:
+>       box = between(both.page, '<section class="checked"', "</section>")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+site/tests/test_f36_one_page.py:163: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+page = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,...<script src="/math.js"></script><script src="/graph.js"></script><script src="/watch.js"></script>\n</body>\n</html>\n'
+start = '<section class="checked"', end = '</section>'
+
+    def between(page: str, start: str, end: str) -> str:
+>       return page[page.index(start) : page.index(end, page.index(start))]
+                    ^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+site/tests/test_f36_one_page.py:83: ValueError
+___________________ test_the_write_up_says_the_paper_is_here ___________________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_the_write_up_says_the_paper_is_here(both: Site) -> None:
+        people = both.page[both.page.index('id="people"') :]
+        said = words(people)
+>       assert "The paper is on this page" in said and 'href="#paper"' in people
+E       assert ('The paper is on this page' in 'id="people"> §4 Stewards, panel and write-up Steward Steward Committed to understand and write up whatever the networ...59d96c897cfb3e1f14ae2461f3ff5f06e47159bedfd5c618b46a633eaf6.yaml , targets/propositional/glosses.json frontier.json ↗ ')
+
+site/tests/test_f36_one_page.py:174: AssertionError
+_________ test_no_raw_id_in_the_reader_s_text_of_the_top_and_the_video _________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_no_raw_id_in_the_reader_s_text_of_the_top_and_the_video(both: Site) -> None:
+>       top = both.page[both.page.index('<section class="paper-top') : both.page.index('id="proof"')]
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+site/tests/test_f36_one_page.py:178: ValueError
+___________________________ test_the_two_lists_agree ___________________________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_the_two_lists_agree(both: Site) -> None:
+        marks, parts = paper_marks(both.page), video_marks(both.page)
+>       assert marks and list(parts) == ["p1", "p2"]
+E       assert ({})
+
+site/tests/test_f36_one_page.py:221: AssertionError
+__________ test_a_passage_with_no_part_takes_its_carrier_s_or_says_so __________
+
+both = <site.tests.test_f36_one_page.Site object at 0x1074efe00>
+
+    def test_a_passage_with_no_part_takes_its_carrier_s_or_says_so(both: Site) -> None:
+        marks = paper_marks(both.page)
+>       assert marks["carried"][1] == "p2"
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'carried'
+
+site/tests/test_f36_one_page.py:234: KeyError
+_____________________ test_the_mapping_is_the_record_s_own _____________________
+
+    def test_the_mapping_is_the_record_s_own() -> None:
+        groups = [
+            {"id": "a", "members": [{"node": "n1"}], "parent": None, "covered_by": None},
+            {"id": "b", "members": [{"node": "n2"}], "parent": "a", "covered_by": None},
+            {"id": "c", "members": [], "parent": "b", "covered_by": None},
+            {"id": "d", "members": [], "parent": None, "covered_by": "a"},
+            {"id": "e", "members": [], "parent": None, "covered_by": None},
+        ]
+        parts = [
+            {"id": "p1", "statements": [{"id": "n1"}]},
+            {"id": "p2", "statements": [{"id": "n2"}]},
+            {"id": "p3", "statements": [{"id": "n1"}, {"id": "n2"}]},
+        ]
+        got = explained.read({"groups": groups}, {"parts": parts})
+>       assert got.groups_of == {"p1": ["a"], "p2": ["b"], "p3": ["a", "b"]}
+E       AssertionError: assert {} == {'p1': ['a'],...': ['a', 'b']}
+E         
+E         Right contains 3 more items:
+E         {'p1': ['a'], 'p2': ['b'], 'p3': ['a', 'b']}
+E         Use -v to get more diff
+
+site/tests/test_f36_one_page.py:259: AssertionError
+______________ test_a_settled_problem_with_no_video_has_no_switch ______________
+
+tmp_path = PosixPath('/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no0')
+keys = {'thisisanameforsure': PosixPath('/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytes...th('/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/one-page-keys0/mallory')}
+
+    def test_a_settled_problem_with_no_video_has_no_switch(
+        tmp_path: Path, keys: dict[str, Path]
+    ) -> None:
+        page = Site(settled_root(tmp_path, keys, video=False)).page
+>       assert 'class="paper-text"' in page and "view-switch" not in page and "<video" not in page
+E       assert ('class="paper-text"' in '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,...tex/auto-render.min.js"></script><script src="/math.js"></script><script src="/graph.js"></script>\n</body>\n</html>\n')
+
+site/tests/test_f36_one_page.py:272: AssertionError
+----------------------------- Captured stderr call -----------------------------
+notices: /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no0/graph/targets/propositional/imports/alon-choice does not read and is left out: cannot read YAML /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no0/graph/targets/propositional/imports/alon-choice/import.yaml: [Errno 2] No such file or directory: '/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no0/graph/targets/propositional/imports/alon-choice/import.yaml'
+attempt record /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no0/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml is invalid and counted as such: cannot read YAML /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no0/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml: while parsing a flow sequence
+  in "<unicode string>", line 1, column 8:
+    route: [oops
+           ^
+expected ',' or ']', but got '<stream end>'
+  in "<unicode string>", line 2, column 1:
+    
+    ^
+__________ test_a_settled_problem_with_no_paper_shows_the_video_alone __________
+
+tmp_path = PosixPath('/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no1')
+keys = {'thisisanameforsure': PosixPath('/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytes...th('/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/one-page-keys0/mallory')}
+
+    def test_a_settled_problem_with_no_paper_shows_the_video_alone(
+        tmp_path: Path, keys: dict[str, Path]
+    ) -> None:
+        files = Site(settled_root(tmp_path, keys, video=True, paper=False))
+        assert "<video" in files.page and "view-switch" not in files.page
+        assert 'class="paper-text"' not in files.page and OLD not in files.files
+>       assert files.page.index('class="fence"') < files.page.index("<video")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: substring not found
+
+site/tests/test_f36_one_page.py:282: ValueError
+----------------------------- Captured stderr call -----------------------------
+notices: /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no1/graph/targets/propositional/imports/alon-choice does not read and is left out: cannot read YAML /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no1/graph/targets/propositional/imports/alon-choice/import.yaml: [Errno 2] No such file or directory: '/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no1/graph/targets/propositional/imports/alon-choice/import.yaml'
+attempt record /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no1/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml is invalid and counted as such: cannot read YAML /private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-167/test_a_settled_problem_with_no1/graph/targets/propositional/nodes/and-swap-reassoc/attempts/2026-09-02-b.yaml: while parsing a flow sequence
+  in "<unicode string>", line 1, column 8:
+    route: [oops
+           ^
+expected ',' or ']', but got '<stream end>'
+  in "<unicode string>", line 2, column 1:
+    
+    ^
+=========================== short test summary info ============================
+FAILED site/tests/test_f36_one_page.py::test_the_paper_and_the_video_are_one_page_paper_first
+FAILED site/tests/test_f36_one_page.py::test_the_switch_names_both_views_and_the_length
+FAILED site/tests/test_f36_one_page.py::test_the_old_paper_address_goes_to_the_problem_page
+FAILED site/tests/test_f36_one_page.py::test_nothing_of_the_video_or_the_reading_is_above_the_fence
+FAILED site/tests/test_f36_one_page.py::test_the_paper_s_result_leads_and_the_root_is_named_under_it
+FAILED site/tests/test_f36_one_page.py::test_one_status_line - ValueError: su...
+FAILED site/tests/test_f36_one_page.py::test_the_old_sections_are_folded_beneath
+FAILED site/tests/test_f36_one_page.py::test_the_checked_box_shows_the_statement_and_folds_the_imports
+FAILED site/tests/test_f36_one_page.py::test_the_write_up_says_the_paper_is_here
+FAILED site/tests/test_f36_one_page.py::test_no_raw_id_in_the_reader_s_text_of_the_top_and_the_video
+FAILED site/tests/test_f36_one_page.py::test_the_two_lists_agree - assert ({})
+FAILED site/tests/test_f36_one_page.py::test_a_passage_with_no_part_takes_its_carrier_s_or_says_so
+FAILED site/tests/test_f36_one_page.py::test_the_mapping_is_the_record_s_own
+FAILED site/tests/test_f36_one_page.py::test_a_settled_problem_with_no_video_has_no_switch
+FAILED site/tests/test_f36_one_page.py::test_a_settled_problem_with_no_paper_shows_the_video_alone
+15 failed, 2 passed in 98.12s (0:01:38)

@@ -45,7 +45,10 @@ def panels(page: str) -> dict[str, str]:
 
 def theorem_line(root: Path, node: str) -> str:
     text = (root / "targets" / TARGET / "nodes" / node / "Statement.lean").read_text("utf-8")
-    return next(line for line in text.splitlines() if line.startswith("theorem "))
+    line = next(line for line in text.splitlines() if line.startswith("theorem "))
+    # F36-T9: a proved statement's panel leaves out the closing ":= by sorry", so what every panel
+    # carries is what the theorem says, up to that slot
+    return line.partition(" :=")[0]
 
 
 def test_every_panel_carries_its_nodes_theorem(built: tuple[Path, str]) -> None:
