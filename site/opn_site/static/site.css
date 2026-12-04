@@ -2002,7 +2002,8 @@ dl.label-key dd { margin: 2px 0 6px; font-family: var(--sans); font-size: 13px; 
 .views .mk-wrap > .mk > summary { padding-right: 96px; }
 .mk-time { position: absolute; top: 4px; right: 0; font-family: var(--mono); font-size: 12.5px; line-height: 18px; padding: 0 7px; border: 1px solid var(--proved); border-radius: 3px; background: var(--surface); color: var(--proved); text-decoration: none; white-space: nowrap; }
 a.mk-time:hover, a.mk-time:focus-visible { background: var(--proved); color: var(--paper); }
-.mk-time.no-part { border: 0; background: none; padding: 0; font-family: var(--sans); color: var(--muted); }
+.mk-time.near { border-style: dashed; border-color: var(--muted); color: var(--muted); }
+a.mk-time.near:hover, a.mk-time.near:focus-visible { background: var(--muted); color: var(--paper); }
 .mk-wrap.told > .mk > summary, .watch-parts > li.now { background: color-mix(in srgb, var(--proved) 11%, var(--paper)); }
 
 /* F38-T4 (R6-R8), F36-T8: the video. The player, its nine-part line, the caption under the picture

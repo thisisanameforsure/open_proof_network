@@ -114,7 +114,7 @@ def test_the_page_fits_and_its_controls_can_be_touched(
         )
         assert small == 0
     over = page.evaluate(
-        "() => [...document.querySelectorAll('a.mk-time, .no-part')].filter(t => {"
+        "() => [...document.querySelectorAll('a.mk-time')].filter(t => {"
         " const a = t.getBoundingClientRect(), s = t.parentElement.querySelector('summary .mk-t');"
         " const r = document.createRange(); r.selectNodeContents(s);"
         " return [...r.getClientRects()].some(b => b.right > a.left + 1 && b.top < a.bottom"
