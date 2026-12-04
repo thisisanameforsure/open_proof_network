@@ -1,0 +1,66 @@
+schema: target/v2
+id: erdos-964
+title: 'Erdős problem 964 (calibration): Eberhard''s theorem on ratios of consecutive divisor counts'
+informal: null
+paraphrase: 'Are the ratios d(n+1)/d(n) of consecutive values of the divisor function dense in (0, infinity)? Yes: Eberhard showed that every positive rational is d(n+1)/d(n) for infinitely many n.'
+track: formalization
+calibration: true
+source:
+  kind: erdos
+  ref: Erdős problem 964
+  url: https://www.erdosproblems.com/964
+curator: thisisanameforsure
+prior_art:
+  arxiv_query: null
+  forum_url: https://www.erdosproblems.com/964
+  summary: 'A known result, on the calibration track (Stages v3.17, F15-R14). The question
+    is from P. Erdős, Some problems on number theory, Proceedings of the seventeenth Southeastern
+    international conference on combinatorics, graph theory, and computing (Boca Raton, Fla.,
+    1986), Congr. Numer. 54 (1986), 225-244. It was answered by S. Eberhard, Ratios of
+    consecutive values of the divisor function, arXiv:2505.00727, who proves more: every
+    positive rational is d(n+1)/d(n) for infinitely many n. The paper builds on E. Hasanalizade,
+    Distribution of the divisor function at consecutive integers, Bull. Aust. Math. Soc. 103
+    (2021), 244-247, and J.-C. Schlage-Puchta, On a problem by Erdős and Mirsky on the ratio of
+    the number of divisors of consecutive integers, arXiv:2504.11463. Its one cited input is its
+    Theorem 1, the special case b_1 = b_2 = b_3 = 1 of Corollary 2.1 of D. A. Goldston, S. W.
+    Graham, J. Pintz and C. Y. Yıldırım, Small gaps between almost primes, the parity problem,
+    and some conjectures of Erdős on consecutive integers, Int. Math. Res. Not. IMRN 2011, no. 7,
+    1439-1450. That theorem is NOT proved here: it is one open statement, marked known in the
+    literature, so the root is expected to rest on it and to read as proved by its decomposition
+    except for that one known theorem. The Lean statement is the network''s own, written from
+    the paper with Mathlib''s divisor count and no definitions; it is not the Formal Conjectures
+    registry''s statement (to which it is equivalent, see PLAN.md) and not taken from any
+    existing Lean proof. The aim is the paper''s proof step by step: Theorem 1, the three ratio
+    computations, the three candidate values, the modified values, the equalised value, the
+    choice of a and r with its product identity, the subgroup G inside R, and G = Q_{>0} by
+    induction on primes. PLAN.md beside this record lists every statement and each place the
+    Lean is more precise than the paper.'
+library_coverage:
+  mathlib_sha: 0df444a360eaa60ab8c11dca51a86af692955474
+  missing_prerequisites: []
+provenance:
+  statement_source: network
+  author: Open Proof Network
+  adversarially_reviewed: false
+  upstream_commit: null
+sources:
+- kind: erdos
+  url: https://www.erdosproblems.com/964
+  accessed: '2026-12-01'
+  licence: none-stated
+  attribution: 'T. F. Bloom, Erdős Problem #964, https://www.erdosproblems.com/964'
+  quote_policy: cite
+- kind: arxiv
+  url: https://arxiv.org/abs/2505.00727
+  accessed: '2026-12-01'
+  licence: CC-BY-4.0
+  attribution: 'S. Eberhard, Ratios of consecutive values of the divisor function, arXiv:2505.00727v2'
+  quote_policy: quote
+attack_routes:
+- 'the literature proof: S. Eberhard, Ratios of consecutive values of the divisor function,
+  arXiv:2505.00727, resting on Goldston, Graham, Pintz and Yıldırım, Int. Math. Res. Not. IMRN
+  2011, no. 7, 1439-1450, Corollary 2.1'
+posting: null
+domains:
+- number-theory
+qa_summary: null
