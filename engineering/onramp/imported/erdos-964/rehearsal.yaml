@@ -1,0 +1,27 @@
+# The inputs of the Erdős 964 import (F35-T11), as the dress rehearsal plays them (F35-T14).
+# Everything named here is the network's own text. Nothing of the imported development is in
+# this directory: plan.yaml names where it is fetched from, at which commits.
+target: erdos-964-imported   # the rehearsal's id; the real target's id is the owner's call
+root: erdos-964-imported
+curator: thisisanameforsure
+reviewer: rehearsal-reviewer
+record: target.yaml
+statement: root/Statement.lean
+witness: root/Witness.lean
+hazards: root/hazards.yaml
+memory_mib: 7168             # F35-Q10
+spec_like: erdos-964         # a live Mathlib target whose gate settings the new one inherits
+plan: plan.yaml
+nodes:
+  - nodes/eberhard-every-rational
+proofs:
+  - node: erdos-964-imported
+    theorem: Erdos964.erdos_964
+    term_file: proofs/root.term
+  - node: eberhard-every-rational
+    theorem: Erdos964.R_set_contains_pos_rationals
+    term_file: proofs/eberhard-every-rational.term
+# No drafted grouping (F36-Q3): the pilot (engineering/evidence/F35/pilot/964/grouping.yaml) is
+# grouping/v1, which the gate no longer reads (D-37 v3.55). It is redrafted on grouping/v2 before
+# this import merges, without its group `gpy-not-imported`, whose modules are not vendored (F35-Q30).
+arxiv: 2505.00727v2

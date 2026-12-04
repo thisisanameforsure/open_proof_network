@@ -53,6 +53,12 @@ So the diff is classified into exactly one mode before anything else runs:
                  D-14 v3.26): which node of its target the statement was proposed for, by the
                  node's proposer or a listed curator (``check_proposed_for``). Nothing is built
                  and nothing is derived from it. A proposal may carry its node's first record
+``import``       an imported development (F35-R1 to R3, D-38 v3.53): a new
+                 ``targets/<id>/imports/<name>/import.yaml`` and the files under its ``src/``,
+                 and nothing else, by a listed curator. Read as bytes and never built: the
+                 record validates, the tree hashes to what it records, every file is Lean or a
+                 licence text supplied by exactly one licensed source, and a merged import is
+                 never changed (``check_import``); a correction is a new ``<name>``
 ===============  ==========================================================================
 
 A diff that fits none of them is rejected at step 2, naming the paths — never guessed at.
@@ -86,8 +92,10 @@ from opn_gate import (
     config,
     defs,
     evidence,
+    explanations,
     fidelity,
     glosses,
+    imports,
     intake,
     layout,
     ledger,
@@ -102,6 +110,7 @@ from opn_gate import (
     steward,
 )
 from opn_gate import graph as graphmod
+from opn_gate import sources as sourcesmod
 from opn_gate.diagnostic import Diagnostic
 from opn_gate.paths import Change, Located, Role
 from opn_gate.signer import Signer
@@ -132,6 +141,8 @@ Mode = Literal[
     "review-signature",
     "review-job",
     "pair-proof",  # F26-T16 (R8): a contributor's settled pair direction
+    "import",  # F35-R2 (D-38 v3.53): an imported development, vendored by a listed curator
+    "source",  # F35-T7 (R11; D-37 v3.53): a paper's source text, added whole by a curator
 ]
 
 #: F25-R5, R6 (D-3, D-10 v3.37): the two records outside the node, each a mode of its own and
@@ -163,6 +174,9 @@ RECORD_MODES: dict[Role, Mode] = {
 PANEL_ROLES: tuple[Role, ...] = ("steward", "writeup", "motion", "vote")
 #: The modes that run the Lean pipeline; the others never build a proof (R9, R10; F08-R2).
 BUILDING_MODES: tuple[Mode, ...] = ("proof", "partial", "alternate")
+#: The curator's own modes: step 9 is a second listed curator when there is one (F08-R8, D-22),
+#: and waived as ``single-curator`` when there is not. An import is taken in as a target is.
+CURATOR_REVIEWED_MODES: tuple[Mode, ...] = ("curator", "intake", "import")
 #: F08-R8: the graph's role file — the founder's, and the only one at Stage 0 (F08 §7).
 CURATORS_FILE = "curators.json"
 #: F08-R8, D-22: why step 9 is not asked of a curator PR while the founder is the only curator.
@@ -321,7 +335,7 @@ class Classification:
         """Step 9 is a review of a *statement's* claim; an append makes none (F07-Q4), a
         proposal is admitted mechanically (D-29), and a curator record needs a second curator
         only when there is one (F08-R8)."""
-        if self.mode in ("curator", "intake"):
+        if self.mode in CURATOR_REVIEWED_MODES:
             return bool(self.reviewers)
         if self.mode == "alternate":
             # D-4 v3.13: the statement met step 9 when the first proof merged, and a later proof
@@ -345,7 +359,7 @@ class Classification:
     @property
     def review_waived(self) -> str | None:
         """Why step 9 is not asked when the mode would otherwise ask it — for the record."""
-        if self.mode in ("curator", "intake") and not self.reviewers:
+        if self.mode in CURATOR_REVIEWED_MODES and not self.reviewers:
             return WAIVER_SINGLE_CURATOR
         return None
 
@@ -624,8 +638,16 @@ def classify(  # noqa: PLR0911, PLR0912 — one return and one branch per reject
 
     # F25-R5, R6: a registration or a display name is a pull request of its own.
     roles_present = {loc.role for loc in located}
+    # F35-T7 (R11): so is a source directory, added whole by a listed curator.
+    if roles_present & set(paths.SOURCE_ROLES):
+        return _classify_source(located, target_id, roles_present, author, curators or Curators())
     if roles_present & set(RECORD_MODES):
         return _classify_record(located, target_id, roles_present, author, service_login)
+    # F35-R2: an imported development is a pull request of its own, and a curator's.
+    if roles_present & set(paths.IMPORT_ROLES):
+        return _classify_import(
+            located, target_id, roles_present, author=author, curators=curators or Curators()
+        )
 
     # A new node directory is one whose definition files are added; a status record outside
     # every new directory, or a versioned directory, is a curator's act (F08-R8).
@@ -741,7 +763,10 @@ def classify(  # noqa: PLR0911, PLR0912 — one return and one branch per reject
     # F08-T40: and the opener of an SSH-signed literature confirmation (D-32 v3.35), which is
     # the signer's act as a gloss signature is (``check_literature_record``).
     # F31-R1 (D-14 v3.47): and of an SSH-signed shelving record (``check_shelving_record``).
-    literature = any(loc.role in ("literature", "shelving") for loc in located)
+    # F38-R4 (D-3 v3.54): and of an SSH-signed explanation signature, the signer's act too.
+    literature = any(
+        loc.role in ("literature", "shelving", "explanation-signature") for loc in located
+    )
     who = author if pointers or literature or mode == "explainer" else None
     return Classification(
         mode,
@@ -795,6 +820,98 @@ def _classify_record(
         author=author,
         by_service=author is not None and author == service_login,
     )
+
+
+def _classify_import(
+    located: list[Located],
+    target_id: str,
+    roles: set[Role],
+    *,
+    author: str | None,
+    curators: Curators,
+) -> Classification:
+    """F35-R2 (D-38 v3.53): import records and vendored files, alone, by a listed curator.
+
+    Every change is an addition under ``imports/<name>/``: ``_locate_change`` has already
+    refused a modification or deletion (``import-immutable``) and a file that is neither the
+    record nor under ``src/`` (``import-path``). The shape and the author are all the diff can
+    say; the record, the tree's hash, the file kinds, the licences and whether the directory is
+    already merged or attested are ``check_import``'s, which reads the tree. Nothing is built
+    and nothing is admitted: the development is built once, by the import build (R4).
+    """
+    if not roles <= set(paths.IMPORT_ROLES):
+        return Classification(None, target_id, None, tuple(located), (_mixed(roles),))
+    if author is None or author not in curators.logins:
+        who = "unknown" if author is None else repr(author)
+        return Classification(
+            None,
+            target_id,
+            None,
+            tuple(located),
+            (
+                Diagnostic(
+                    "curator-unlisted",
+                    f"a development is imported by a curator (D-38, F35-R2) and the pull "
+                    f"request's author ({who}) is not listed in {CURATORS_FILE}",
+                    {"author": author, "listed": sorted(curators.logins)},
+                ),
+            ),
+        )
+    reviewers = tuple(sorted(curators.logins - {author}))
+    return Classification(
+        "import", target_id, None, tuple(located), reviewers=reviewers, author=author
+    )
+
+
+def _classify_source(
+    located: list[Located],
+    target_id: str,
+    roles: set[Role],
+    author: str | None,
+    curators: Curators,
+) -> Classification:
+    """F35-T7 (R11; D-37 v3.53): one or more source directories, each arriving whole — its
+    ``source.yaml`` and its files in the same pull request — with nothing else, opened by a
+    listed curator. Every path here is an addition (``_locate_change`` refused the rest), so a
+    directory whose record is not among them already has one: it merged, and is immutable."""
+    if not roles <= set(paths.SOURCE_ROLES):
+        return Classification(None, target_id, None, tuple(located), (_mixed(roles),))
+    directory = {loc.path: "/".join(loc.path.split("/")[:4]) for loc in located}
+    with_record = {directory[loc.path] for loc in located if loc.role == "source-record"}
+    stray = sorted(loc.path for loc in located if directory[loc.path] not in with_record)
+    if stray:
+        return Classification(
+            None,
+            target_id,
+            None,
+            tuple(located),
+            (
+                Diagnostic(
+                    "source-not-whole",
+                    f"{', '.join(stray[:5])}: a source directory arrives whole, with its "
+                    f"{paths.SOURCE_RECORD_FILE}, and is never added to afterwards (F35-R11); "
+                    "a changed text is a new source under its own hash",
+                    {"paths": stray},
+                ),
+            ),
+        )
+    if author is None or author not in curators.logins:
+        who = "unknown" if author is None else repr(author)
+        return Classification(
+            None,
+            target_id,
+            None,
+            tuple(located),
+            (
+                Diagnostic(
+                    "curator-unlisted",
+                    f"a paper's source text is added by a curator (F35-R11) and the pull "
+                    f"request's author ({who}) is not listed in {CURATORS_FILE}",
+                    {"author": author, "listed": sorted(curators.logins)},
+                ),
+            ),
+        )
+    return Classification("source", target_id, None, tuple(located), author=author)
 
 
 def _classify_curator(  # noqa: PLR0913 — the diff, its located paths and the host's one fact
@@ -1152,6 +1269,31 @@ def _locate_change(change: Change, located: list[Located]) -> list[Diagnostic]:
             )
         ]
     where = paths.locate(change.path)
+    inside = paths.import_parts(change.path)
+    if inside is not None and inside[2] not in paths.IMPORT_JOB_FILES:
+        # F35-R2: inside an import directory the refusals have names of their own. Its two job
+        # files (the attestation, the declaration index) stay no submission's path, below.
+        _target, name, _rest = inside
+        if where is None:
+            return [
+                Diagnostic(
+                    "import-path",
+                    f"{change.path}: an import directory holds {paths.IMPORT_RECORD_FILE} and "
+                    f"the vendored files under {paths.IMPORT_SRC_DIR}/, and nothing else "
+                    "(F35-R2)",
+                    {"path": change.path, "status": change.status, "import": name},
+                )
+            ]
+        if change.status != "A":
+            return [
+                Diagnostic(
+                    "import-immutable",
+                    f"{change.path}: a merged import's files may not be "
+                    f"{_verb(change.status)}; a correction is a new import beside {name!r}, "
+                    "under a name of its own (F35-R2, D-38)",
+                    {"path": change.path, "status": change.status, "import": name},
+                )
+            ]
     if where is None:
         return [
             Diagnostic(
@@ -1178,7 +1320,17 @@ def _locate_change(change: Change, located: list[Located]) -> list[Diagnostic]:
 #: A withdrawal reaches this table only when it withdraws a gloss or explainer version (F20-R7):
 #: ``classify`` sends every other withdrawal to the curator mode first.
 EXPLAINER_FAMILY: frozenset[Role] = frozenset(
-    {"explainer", "explainer-signature", "gloss", "gloss-signature", "withdrawal"}
+    {
+        "explainer",
+        "explainer-signature",
+        "gloss",
+        "gloss-signature",
+        "withdrawal",
+        # F35-T7 (R9, R10; D-37 v3.53): a grouping is accepted "in the explainer mode's way" —
+        # path, schema, content hash, no build, from anyone — and signed as an explainer is.
+        "grouping",
+        "grouping-signature",
+    }
 )
 
 
@@ -1312,6 +1464,16 @@ def check(  # noqa: PLR0912, PLR0915 — one branch per role with a check of its
             problems.extend(
                 check_shelving_record(graph_root, located, classification, signer=signer, base=base)
             )
+        elif located.role == "explanation":
+            # F38-R1 to R3 (D-3 v3.54): a settled target's script, one chain per target.
+            problems.extend(check_explanation(graph_root, located, base=base, added=added))
+        elif located.role == "explanation-signature":
+            # F38-R4: a steward's or curator's signature on the head version.
+            problems.extend(
+                check_explanation_signature(
+                    graph_root, located, classification, signer=signer, base=base, added=added
+                )
+            )
         elif located.role in paths.APPEND_ROLES:
             problems.extend(check_append_file(graph_root, located, mode=classification.mode))
         elif located.role == "explainer":
@@ -1341,6 +1503,23 @@ def check(  # noqa: PLR0912, PLR0915 — one branch per role with a check of its
         elif located.role == "gloss-signature":
             problems.extend(
                 check_gloss_signature(graph_root, located, classification, signer=signer, base=base)
+            )
+        elif located.role == "grouping":
+            # F35-T7 (R9; D-37 v3.53): checked for form, never built.
+            problems.extend(check_grouping(graph_root, located, base=base, added=added))
+        elif located.role == "grouping-signature":
+            problems.extend(
+                check_grouping_signature(
+                    graph_root, located, classification, signer=signer, base=base
+                )
+            )
+        elif located.role == "source-record":
+            # F35-T7 (R11): the record's check reads its whole directory, so a source-file
+            # has no branch of its own.
+            problems.extend(
+                sourcesmod.check_record(
+                    graph_root, located.path, located.target_id, author=classification.author
+                )
             )
         elif located.role == "statement-evidence":
             problems.extend(check_evidence(graph_root, located))
@@ -1386,6 +1565,8 @@ def check(  # noqa: PLR0912, PLR0915 — one branch per role with a check of its
             problems.extend(check_target_record(graph_root, located))
     if classification.mode == "curator":
         problems.extend(check_definitions(graph_root, classification))
+    if classification.mode == "import":
+        problems.extend(check_import(graph_root, classification, base))
     if classification.mode == "proposal":
         problems.extend(check_proposal(graph_root, classification, base))
     if classification.mode == "fidelity":
@@ -1499,6 +1680,88 @@ def _gloss_anchor_warnings(graph_root: Path, located: Located) -> list[Diagnosti
             {"path": located.path},
         )
     ]
+
+
+def check_import(
+    graph_root: Path, classification: Classification, base: BaseReader | None
+) -> list[Diagnostic]:
+    """F35-R1 to R3 (D-38 v3.53): each import directory the pull request adds to, read as bytes.
+
+    In order, stopping at the first that refuses a directory: it is not attested, on the base
+    or in the checkout (``import-immutable``: an attestation names the tree, and nothing joins
+    it after); its record arrives in this pull request (a record already there is a merged
+    import, ``import-immutable``; none at all, ``import-path``); the record satisfies
+    ``import/v1`` and names the directory it is in (``record-invalid``, with the field); and
+    then the tree itself (``imports.check_tree``): the budget, the file kinds, one source per
+    file, the licences, the hash.
+    """
+    added = {loc.path for loc in classification.located}
+    names = sorted(
+        {parts[1] for loc in classification.located if (parts := paths.import_parts(loc.path))}
+    )
+    problems: list[Diagnostic] = []
+    for name in names:
+        rel_dir = f"targets/{classification.target_id}/{paths.IMPORTS_DIR}/{name}"
+        record_rel = f"{rel_dir}/{paths.IMPORT_RECORD_FILE}"
+        attestation_rel = f"{rel_dir}/{paths.IMPORT_JOB_FILES[0]}"
+        if (graph_root / attestation_rel).exists() or (
+            base is not None and base(attestation_rel) is not None
+        ):
+            problems.append(
+                Diagnostic(
+                    "import-immutable",
+                    f"{rel_dir}/ has an import attestation, which names its tree; nothing is "
+                    f"added to it or changed in it. A correction is a new import beside "
+                    f"{name!r}, under a name of its own (F35-R2, D-38)",
+                    {"path": rel_dir, "import": name},
+                )
+            )
+            continue
+        if record_rel not in added:
+            merged = (graph_root / record_rel).is_file()
+            problems.append(
+                Diagnostic(
+                    "import-immutable",
+                    f"{record_rel} is already merged and records the tree it was merged with; "
+                    f"nothing is added to that tree. A correction is a new import beside "
+                    f"{name!r}, under a name of its own (F35-R2, D-38)",
+                    {"path": rel_dir, "import": name},
+                )
+                if merged
+                else Diagnostic(
+                    "import-path",
+                    f"{rel_dir}/ has no {paths.IMPORT_RECORD_FILE}; vendored files arrive "
+                    "with the record that says where each came from (F35-R1)",
+                    {"path": record_rel, "import": name},
+                )
+            )
+            continue
+        located = Located("import-record", record_rel, str(classification.target_id), None)
+        data = _read(graph_root, located)
+        if isinstance(data, Diagnostic):
+            problems.append(data)
+            continue
+        invalid = _check_schema(located, data, code="record-invalid")
+        if invalid:
+            problems.extend(invalid)
+            continue
+        doc = _document(located, data)
+        assert isinstance(doc, dict)  # _check_schema just parsed the same bytes
+        placed = [
+            Diagnostic(
+                "record-invalid",
+                f"{record_rel}: `{field}` is {doc[field]!r}, and the record is in "
+                f"{rel_dir}/, so it is {expected!r} (F35-R1)",
+                {"path": record_rel, "schema": "import/v1", "field": field},
+            )
+            for field, expected in (("target", classification.target_id), ("name", name))
+            if doc[field] != expected
+        ]
+        if placed:
+            problems.extend(placed)
+            continue
+        problems.extend(imports.check_tree(graph_root / rel_dir, rel_dir, doc))
+    return problems
 
 
 def check_definitions(graph_root: Path, classification: Classification) -> list[Diagnostic]:
@@ -4130,6 +4393,86 @@ def check_explainer_signature(
     )
 
 
+def check_grouping(
+    graph_root: Path,
+    located: Located,
+    *,
+    base: BaseReader | None = None,
+    added: frozenset[str] = frozenset(),
+) -> list[Diagnostic]:
+    """F35-T7 (R9; D-37 v3.53): a grouping is held to its form (``groupings.check_record``).
+    What it superseded is a fact about the pull request's base, read as ``check_version_head``
+    reads a gloss's (F22-T11): the siblings that stood on the base, plus the pull request's own."""
+    from opn_gate import groupings  # noqa: PLC0415 — only this check reads groupings
+
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    present = None if base is None else _on_base(graph_root, base, added)
+    return groupings.check_record(
+        graph_root, located.path, located.target_id, data, present=present
+    )
+
+
+def check_grouping_signature(
+    graph_root: Path,
+    located: Located,
+    classification: Classification,
+    *,
+    signer: Signer | None = None,
+    base: BaseReader | None = None,
+) -> list[Diagnostic]:
+    """F35-T7 (R10; D-37 v3.53): a grouping signature is checked exactly as an explainer's is
+    (``check_explainer_signature``): it validates, sits under the target it names, is named for
+    a grouping on that target (at head, so one arriving in the same pull request counts),
+    carries the fixed sentence, verifies under its own key, and its signer is an active steward
+    of the target or a listed curator. It claims nothing about the mathematics."""
+    from opn_gate import groupings  # noqa: PLC0415 — only this check reads groupings
+
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    problems = _check_schema(located, data, code="record-invalid")
+    if problems:
+        return problems
+    doc = _document(located, data)
+    if isinstance(doc, Diagnostic):
+        return [doc]
+    if doc.get("target") != located.target_id:
+        return [
+            Diagnostic(
+                "signature-node",
+                f"{located.path} signs a grouping of {doc.get('target')}, and it sits under "
+                f"{located.target_id} (F35-R10)",
+                {"path": located.path, "target": doc.get("target"), "node": None},
+            )
+        ]
+    verifier = signer or signed.default_signer()
+    target_dir = graph_root / "targets" / located.target_id
+    found = groupings.signature_problems(located.path, doc, target_dir, verifier)
+    who = str(doc["signer"])
+    if who not in real_identities(graph_root, located.target_id, signer=verifier):
+        found.append(
+            Diagnostic(
+                "signer-unlisted",
+                f"{located.path}: {who!r} is neither an active steward of {located.target_id} nor "
+                "a listed curator; a grouping is signed by one of them (F35-R10; D-22)",
+                {"path": located.path, "signer": who},
+            )
+        )
+    found.extend(check_approval_signature(graph_root, located, doc, base))
+    if found or _by_approval_key(doc):
+        return found  # an approval-key signature is the service's act for the login it names
+    return check_signer_opener(
+        graph_root,
+        located,
+        classification,
+        signer_name=who,
+        key=str(doc.get("key") or ""),
+        verifier=verifier,
+    )
+
+
 def _record_parent(graph_root: Path, located: Located) -> Path:
     """The directory holding a record's ``gloss/``, ``explainer/`` or ``withdrawals/``: its node,
     or its target for a definition module's gloss."""
@@ -4371,6 +4714,223 @@ def _locked_lean(
     if not spans or len(spans) != len(named_steps):
         return file, None
     return file, (min(s["start_line"] for s in spans), max(s["end_line"] for s in spans))
+
+
+def check_explanation(  # noqa: PLR0911 — one return per rule
+    graph_root: Path,
+    located: Located,
+    *,
+    base: BaseReader | None = None,
+    added: frozenset[str] = frozenset(),
+) -> list[Diagnostic]:
+    """F38-R1 to R3 (D-3 v3.54): an explanation is named for its bytes, validates, sits under
+    the target it names and keeps R3's rules about its parts (``explanations.structure_problems``).
+    Then the tree it merges into: the target's root is proved, every statement a part names is a
+    node of the target and its hash is the node's ``statement_hash``, and ``supersedes`` is the
+    head of the target's one chain, null exactly when the chain is empty. The chain is read as it
+    stood on the base plus the pull request's own files (F22-T11), so a replay on a later tip is
+    not refused for a version merged after it."""
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    naming = paths.check_content_hash_name(located, data)
+    if naming is not None:
+        return [naming]
+    problems = _check_schema(located, data, code="record-invalid")
+    if problems:
+        return problems
+    doc = _document(located, data)
+    if isinstance(doc, Diagnostic):
+        return [doc]
+    details: dict[str, Any] = {"path": located.path, "target": doc.get("target")}
+    if doc.get("target") != located.target_id:
+        return [
+            Diagnostic(
+                "explanation-target",
+                f"{located.path} explains target {doc.get('target')!r}, and it sits under "
+                f"targets/{located.target_id}/ (F38-R2)",
+                details,
+            )
+        ]
+    found = explanations.structure_problems(located.path, doc)
+    if found:
+        return found
+    found = _explanation_tree_problems(graph_root, located, doc)
+    if found:
+        return found
+    return _explanation_chain_problems(graph_root, located, doc, base=base, added=added)
+
+
+def _explanation_tree_problems(
+    graph_root: Path, located: Located, doc: dict[str, Any]
+) -> list[Diagnostic]:
+    """F38-R2: the root is proved, and each statement named is the target's with its hash."""
+    details: dict[str, Any] = {"path": located.path, "target": located.target_id}
+    try:
+        tg = graphmod.load_target(graph_root, located.target_id)
+    except (ValueError, OSError) as exc:  # SchemaError, GraphError: a graph defect
+        return [
+            Diagnostic(
+                "graph-unreadable",
+                f"{located.path}: targets/{located.target_id} does not load, so whether its root "
+                f"is proved cannot be judged: {exc}",
+                details,
+            )
+        ]
+    status = tg.statuses.get(tg.root)
+    if status != "proved":
+        return [
+            Diagnostic(
+                "explanation-root-open",
+                f"{located.path}: the root {tg.root} of {located.target_id} is {status}; an "
+                "explanation is of a settled proof, filed once the root is proved (D-3 v3.54)",
+                {**details, "root": tg.root, "status": status},
+            )
+        ]
+    found: list[Diagnostic] = []
+    for part in doc["parts"]:
+        for named in part["statements"]:
+            node = tg.nodes.get(named["id"])
+            where = {**details, "part": part["id"], "node": named["id"]}
+            if node is None:
+                found.append(
+                    Diagnostic(
+                        "explanation-statement-unknown",
+                        f"{located.path}: part {part['id']} names {named['id']}, which is not a "
+                        f"statement of {located.target_id} (F38-R2)",
+                        where,
+                    )
+                )
+            elif named["hash"] != node.statement_hash:
+                found.append(
+                    Diagnostic(
+                        "explanation-statement-hash",
+                        f"{located.path}: part {part['id']} names {named['id']} with hash "
+                        f"{named['hash'][:12]}…, and its statement_hash is "
+                        f"{node.statement_hash[:12]}…: the part was drafted against another "
+                        "statement (F38-R2)",
+                        {**where, "hash": named["hash"], "statement_hash": node.statement_hash},
+                    )
+                )
+    return found
+
+
+def _explanation_versions(
+    graph_root: Path, located: Located, base: BaseReader | None, added: frozenset[str]
+) -> list[explanations.Version]:
+    """The target's versions as they stood on the base plus the pull request's own files; the
+    checkout's, without a base (``check_as_service``, the service's pre-flight)."""
+    versions = explanations.load_versions(graph_root / "targets" / str(located.target_id))
+    if base is None:
+        return versions
+    present = _on_base(graph_root, base, added)
+    return [v for v in versions if present(v.path)]
+
+
+def _explanation_chain_problems(
+    graph_root: Path,
+    located: Located,
+    doc: dict[str, Any],
+    *,
+    base: BaseReader | None,
+    added: frozenset[str],
+) -> list[Diagnostic]:
+    """F38-R3: one chain per target; a new version supersedes its head, or starts it."""
+    stem = PurePosixPath(located.path).stem
+    others = [
+        v
+        for v in _explanation_versions(graph_root, located, base, added)
+        if v.hash != stem and v.path.relative_to(graph_root).as_posix() not in added
+    ]
+    head = explanations.head(others)
+    supersedes = doc.get("supersedes")
+    expected = None if head is None else head.hash
+    if supersedes == expected:
+        return []
+    return [
+        Diagnostic(
+            "explanation-fork",
+            f"{located.path} supersedes {str(supersedes)[:12] if supersedes else None}, and the "
+            f"head of {located.target_id}'s explanations is "
+            f"{expected[:12] if expected else 'none (the chain is empty)'}: a target has one "
+            "chain, and a new version supersedes its head (F38-R3)",
+            {"path": located.path, "supersedes": supersedes, "head": expected},
+        )
+    ]
+
+
+def check_explanation_signature(  # noqa: PLR0913 — the record, the pull request, the base
+    graph_root: Path,
+    located: Located,
+    classification: Classification,
+    *,
+    signer: Signer | None = None,
+    base: BaseReader | None = None,
+    added: frozenset[str] = frozenset(),
+) -> list[Diagnostic]:
+    """F38-R4 (D-3 v3.54): a signature validates, sits under the target it names, is valid
+    (``explanations.signature_problems``: the version is beside it, the video and manifest are
+    the version's, the sentence is the fixed one, the signature verifies, the file is named for
+    the version), signs the head of the chain (read as ``check_explanation`` reads it) and is a
+    real-identity contributor's: an active steward of the target or a listed curator. Then, as a
+    gloss signature: an approval-key signature carries the parent tree's approval key, and an
+    SSH one is its signer's (``check_signer_opener``). It changes no status and earns nothing."""
+    data = _read(graph_root, located)
+    if isinstance(data, Diagnostic):
+        return [data]
+    problems = _check_schema(located, data, code="record-invalid")
+    if problems:
+        return problems
+    doc = _document(located, data)
+    if isinstance(doc, Diagnostic):
+        return [doc]
+    if doc.get("target") != located.target_id:
+        return [
+            Diagnostic(
+                "explanation-target",
+                f"{located.path} signs an explanation of {doc.get('target')!r}, and it sits "
+                f"under targets/{located.target_id}/ (F38-R4)",
+                {"path": located.path, "target": doc.get("target")},
+            )
+        ]
+    verifier = signer or signed.default_signer()
+    target_dir = graph_root / "targets" / str(located.target_id)
+    found = explanations.signature_problems(located.path, doc, target_dir, verifier)
+    head = explanations.head(_explanation_versions(graph_root, located, base, added))
+    digest = str(doc["explanation"])
+    if not any(d.code == "explanation-absent" for d in found) and (
+        head is None or head.hash != digest
+    ):
+        found.append(
+            Diagnostic(
+                "explanation-not-head",
+                f"{located.path} signs {digest[:12]}…, and the head of {located.target_id}'s "
+                f"explanations is {head.hash[:12] if head else None}…: a signature is on the "
+                "version the page plays (F38-R4)",
+                {"path": located.path, "explanation": digest, "head": head and head.hash},
+            )
+        )
+    who = str(doc["signer"])
+    if who not in real_identities(graph_root, str(located.target_id), signer=verifier):
+        found.append(
+            Diagnostic(
+                "signer-unlisted",
+                f"{located.path}: {who!r} is neither an active steward of {located.target_id} nor "
+                "a listed curator; an explanation is signed by one of them (F38-R4; D-22)",
+                {"path": located.path, "signer": who},
+            )
+        )
+    found.extend(check_approval_signature(graph_root, located, doc, base))
+    if found or _by_approval_key(doc):
+        return found  # an approval-key signature is the service's act for the login it names
+    return check_signer_opener(
+        graph_root,
+        located,
+        classification,
+        signer_name=who,
+        key=str(doc.get(signed.KEY_FIELD) or ""),
+        verifier=verifier,
+    )
 
 
 def check_gloss_signature(

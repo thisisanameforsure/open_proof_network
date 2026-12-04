@@ -1,0 +1,51 @@
+.FF                                                                      [100%]
+=================================== FAILURES ===================================
+__________ test_agents_md_appendix_gives_each_operation_its_arguments __________
+
+    def test_agents_md_appendix_gives_each_operation_its_arguments() -> None:
+        """The arguments of an operation are its ``input_schema``'s, all of them, ``?`` on exactly
+        the optional ones. An operation with arguments and none written is wrong too: that is where
+        ``accept_dco`` said ``version`` and ``accepted`` for ``dco``, unseen."""
+        found = appendix_signatures()
+        assert {name for name, _ in found} == set(BY_NAME), "the test must read every operation"
+        wrong = {}
+        for name, args in found:
+            schema = BY_NAME[name].input_schema
+            required = set(schema.get("required", []))
+            want = {p if p in required else f"{p}?" for p in schema.get("properties", {})}
+            got = {a.strip() for a in (args or "").split(",") if a.strip()}
+            if got != want:
+                wrong[name] = {"not in the schema": got - want, "missing": want - got}
+>       assert not wrong, wrong
+E       AssertionError: {'list_submissions': {'not in the schema': set(), 'missing': {'kind?', 'node_id?', 'target_id?'}}, 'get_hosted_checker... {'cursor?', 'limit?'}}, 'claim_node': {'not in the schema': set(), 'missing': {'node_id', 'target_id?', 'ttl?'}}, ...}
+E       assert not {'list_submissions': {'not in the schema': set(), 'missing': {'kind?', 'node_id?', 'target_id?'}}, 'get_hosted_checker... {'cursor?', 'limit?'}}, 'claim_node': {'not in the schema': set(), 'missing': {'node_id', 'target_id?', 'ttl?'}}, ...}
+
+site/tests/test_docs_match_service.py:219: AssertionError
+_______________________ test_a_lean_file_is_shown_whole ________________________
+
+tmp_path = PosixPath('/private/tmp/claude-501/-Users-mikehiggins-Desktop-repos-open-proof-network/8e19768a-5e63-42e1-8b86-e55bba3dc021/scratchpad/pt-g/test_a_lean_file_is_shown_whol0')
+
+    def test_a_lean_file_is_shown_whole(tmp_path: Path) -> None:
+        """The guide printed the tutorial's statement without its header comment, which a proof must
+        keep byte for byte, and the fragments rule could not see a line left out."""
+>       assert _shown(tmp_path, "theorem t : True := by\n  sorry\n").status == "drifted"
+E       AssertionError: assert 'passed' == 'drifted'
+E         
+E         - drifted
+E         + passed
+
+gate/tests/test_walkthrough.py:278: AssertionError
+=============================== warnings summary ===============================
+api/tests/api_fakes.py:32
+  /Users/mikehiggins/Desktop/repos/opn-docs-e2e/api/tests/api_fakes.py:32: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/mikehiggins/Desktop/repos/opn-docs-e2e/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED site/tests/test_docs_match_service.py::test_agents_md_appendix_gives_each_operation_its_arguments
+FAILED gate/tests/test_walkthrough.py::test_a_lean_file_is_shown_whole - Asse...
+2 failed, 1 passed, 16 deselected, 2 warnings in 0.94s

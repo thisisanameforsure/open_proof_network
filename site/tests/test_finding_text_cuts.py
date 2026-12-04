@@ -184,4 +184,5 @@ def test_a_title_that_ends_a_sentence_gets_no_second_full_stop(
     assert said == shown, said
     assert ".." not in said and "?." not in said and "!." not in said, said
     line = _provenance_line(tmp_path, title)
-    assert line.startswith("Imported") and render.esc(title) not in line, line
+    assert line.startswith("The statement comes from")  # F36-T12
+    assert render.esc(title) not in line, line

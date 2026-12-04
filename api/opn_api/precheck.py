@@ -362,6 +362,24 @@ def tutorial_nodes(ctx: Context) -> list[str]:
     )
 
 
+#: F14-T39: the target whose graph is asked first for the tutorial node's name.
+TUTORIAL_TARGET = "tutorial"
+
+
+def named_tutorial_nodes(ctx: Context) -> list[str]:
+    """F14-T39: what the MCP's words call the tutorial node, for naming alone. The target called
+    ``tutorial`` is read first and is enough when its graph marks a node; otherwise every graph is
+    read (``tutorial_nodes``). A cold handshake read 826 files for one name. It can name fewer
+    nodes than ``tutorial_nodes`` when another target marks one as well, so it decides nothing:
+    whether a node is the tutorial is its own row's flag (``facts_of``)."""
+    if any(t.get("target_id") == TUTORIAL_TARGET for t in index_doc(ctx).get("targets", [])):
+        doc = json.loads(frontier.committed(ctx, f"targets/{TUTORIAL_TARGET}/graph.json"))
+        found = [n["node_id"] for n in doc.get("nodes", []) if n.get("tutorial")]
+        if found:
+            return sorted(f"{TUTORIAL_TARGET}/{node_id}" for node_id in found)
+    return tutorial_nodes(ctx)
+
+
 def unproved_deps(facts: dict[str, Any], graph: dict[str, list[dict[str, Any]]]) -> list[str]:
     """The node's dependencies that are not ``proved`` in its target's graph — the ones that
     block it, as the gate derives ``blocked`` (a refuted dependency is one of them; a dependency

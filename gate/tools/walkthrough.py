@@ -16,6 +16,9 @@ command blocks of the document are the test. The grammar the runner understands:
 - A fenced ``output`` block immediately after a command block is what the command is documented
   to print: every non-blank line of it must appear, in order, somewhere in the command's output.
   A line that no longer appears is drift, and drift fails the run.
+- A command block that is one ``cat`` of a ``.lean`` file is documented whole: its ``output``
+  block is the file, line for line. A reader copies it, and a line left out (the tutorial's
+  header comment, 2026-12-01) is one the fragments rule above cannot see.
 
 The runner sets nothing but ``OPN_WALKTHROUGH_ENV``; the caller supplies ``GRAPH``,
 ``NETWORK`` and ``OPN_API``, which is all the document assumes.
@@ -41,6 +44,7 @@ ENV_VARIABLE = "OPN_WALKTHROUGH_ENV"
 DEFAULT_TIMEOUT_S = 900.0
 _HEADING_RE = re.compile(r"^(?P<level>#{1,6})\s+(?P<text>.+?)\s*$")
 _DECISION_RE = re.compile(r"\bD-(?P<n>[1-9][0-9]*)\b")
+_CAT_LEAN_RE = re.compile(r"cat \S+\.lean\"?")
 #: Variables a block's environment dump carries that are the shell's own, not the document's.
 _SHELL_OWN: frozenset[str] = frozenset({"_", "SHLVL", "OLDPWD"})
 
@@ -165,6 +169,16 @@ def missing_lines(expected: str, actual: str) -> list[str]:
     return missing
 
 
+def undocumented_lines(expected: str, actual: str) -> list[str]:
+    """Why ``expected`` is not the whole of ``actual``: the lines it leaves out, else a notice."""
+    if expected.rstrip("\n") == actual.rstrip("\n"):
+        return []
+    shown = set(expected.splitlines())
+    return [f"not documented: {line}" for line in actual.splitlines() if line not in shown] or [
+        "the file's lines, in its own order and spacing"
+    ]
+
+
 def _script(block: Block, env_file: Path) -> str:
     return (
         "set -euo pipefail\n"
@@ -215,6 +229,8 @@ def run_step(
     missing: list[str] = []
     if step.expected is not None:
         missing = missing_lines(step.expected.text, proc.stdout + proc.stderr)
+        if not missing and _CAT_LEAN_RE.fullmatch(step.command.text.strip()):
+            missing = undocumented_lines(step.expected.text, proc.stdout)
     status: Status = "drifted" if missing else "passed"
     return Outcome(step, status, 0, proc.stdout, proc.stderr, tuple(missing)), next_env
 

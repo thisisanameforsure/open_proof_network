@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openproof.network/schemas/explanation/v1.json",
+  "title": "explanation/v1",
+  "description": "targets/<id>/explanation/<hash>.yaml (D-3 v3.54, F38-R1): the script of a narrated video explaining a settled target's proof, content-hashed like a gloss. It names the graph commit it was drafted from, each part's statements with their hashes, the model that drafted it (D-23) and the voice, and the SHA-256 of the rendered video, its manifest and its captions, which live in the site's media store and never on the graph (D-36 v3.54). Commentary: it earns nothing and is never evidence for a status. Versioned, never edited (D-34).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "supersedes",
+    "author",
+    "drafted_with",
+    "date",
+    "licence",
+    "read_at",
+    "title",
+    "voice",
+    "row_pause",
+    "media",
+    "parts"
+  ],
+  "properties": {
+    "schema": {
+      "const": "explanation/v1"
+    },
+    "target": {
+      "$ref": "#/$defs/identifier"
+    },
+    "supersedes": {
+      "description": "The hash of the version this one replaces, the head of its target's chain; null to start a chain.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/h64"
+        }
+      ]
+    },
+    "author": {
+      "description": "The login or pseudonym that filed this version. Contributor text, untrusted downstream.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "drafted_with": {
+      "description": "The model and tooling that drafted the script (D-23), in the filer's words; null for a person's own script.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      ]
+    },
+    "date": {
+      "$ref": "#/$defs/day"
+    },
+    "licence": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "read_at": {
+      "description": "The graph commit the script was drafted from (ST-R2).",
+      "$ref": "#/$defs/commit"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "voice_id",
+        "rate"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "voice_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "rate": {
+          "description": "Percent of the provider's default speaking rate.",
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 200
+        }
+      }
+    },
+    "row_pause": {
+      "description": "Seconds of picture held after each row's narration (ST-R29).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "media": {
+      "description": "The rendered files, by SHA-256: each is served from the site's media store as media/<sha256>.<ext> (D-36 v3.54).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "video",
+        "manifest",
+        "captions",
+        "seconds"
+      ],
+      "properties": {
+        "video": {
+          "$ref": "#/$defs/h64"
+        },
+        "manifest": {
+          "$ref": "#/$defs/h64"
+        },
+        "captions": {
+          "$ref": "#/$defs/h64"
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        }
+      }
+    },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "says",
+          "kind",
+          "statements",
+          "rows"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/part_id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "says": {
+            "$ref": "#/$defs/words"
+          },
+          "kind": {
+            "description": "part: about the statements it names; steward-words: a steward's own words, naming none (ST-R3).",
+            "enum": [
+              "part",
+              "steward-words"
+            ]
+          },
+          "statements": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "hash"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/node_id"
+                },
+                "hash": {
+                  "description": "The statement_hash the part was drafted against.",
+                  "$ref": "#/$defs/h64"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "narration",
+                "screen",
+                "context",
+                "speaks_formula"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/row_id"
+                },
+                "narration": {
+                  "$ref": "#/$defs/words"
+                },
+                "screen": {
+                  "$ref": "#/$defs/words"
+                },
+                "context": {
+                  "description": "True when no statement on the record covers the row (ST-R30).",
+                  "type": "boolean"
+                },
+                "speaks_formula": {
+                  "description": "True when the narration reads a formula aloud (ST-R28).",
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "node_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 300
+    },
+    "h64": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "words": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "part_id": {
+      "type": "string",
+      "pattern": "^p[0-9]{1,2}$"
+    },
+    "row_id": {
+      "type": "string",
+      "pattern": "^p[0-9]{1,2}r[0-9]{1,2}$"
+    }
+  }
+}

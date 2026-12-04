@@ -1,0 +1,150 @@
+# F35-T14: the dress rehearsal of an import (D-38 v3.53), on a hosted runner and on Mathlib.
+#
+# The first development to be imported is the existing Lean proof of Erdős 964 (175 modules on
+# 417 of BoundedGaps'). Its repository states no licence and no grant exists yet, so nothing of
+# it may be published. This job shows that every step of the real import works, in the order
+# `intake import-proof` prints, on a CLONE of the live graph that never leaves the runner:
+#
+#   - the sources are fetched here from their own repositories at their pinned commits, vendored
+#     by gate/tools/vendor_import.py, and never uploaded: the artifact is the report and the log;
+#   - the image is built here from this commit (the live graph pins an image that predates F35);
+#   - the import's oleans go to a cache served from this runner over https, never the real one;
+#   - the grant in the clone's record is a placeholder that says so, put in only after the same
+#     record without it is shown refused `import-unlicensed`;
+#   - the gate key is one generated in the run.
+#
+# Evidence only: nothing is admitted, no graph is touched, no secret is read. One job per
+# options map the import record could name (F35-Q31), since the two sources' own build files
+# set different options and the record holds one map.
+name: import-rehearsal
+on:
+  # workflow_dispatch registers only once the file is on the default branch (2026-10-11), so the
+  # rehearsal runs on the pull request that carries it, when one of its own files changes.
+  pull_request:
+    paths:
+      - .github/workflows/import-rehearsal.yml
+      - gate/tools/import_rehearsal.py
+      - gate/tools/vendor_import.py
+      - engineering/onramp/imported/erdos-964/**
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: import-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GRAPH_REPO: https://github.com/thisisanameforsure/open_proof_network_graph
+  INPUTS: engineering/onramp/imported/erdos-964
+  # The live Mathlib target whose pin the new target inherits (its gate-spec names both).
+  SPEC_LIKE: erdos-964
+jobs:
+  rehearse:
+    name: rehearse (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # plby/lean-proofs' own lakefile, less its linter set: what the main development was
+          # written under. BoundedGaps' lakefile sets none of it.
+          - name: source-options
+            options: '{"relaxedAutoImplicit": false, "maxSynthPendingDepth": 3}'
+          - name: synth-depth-only
+            options: '{"maxSynthPendingDepth": 3}'
+          - name: lean-defaults
+            options: '{}'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          # The branch's own commit, not the merge commit GitHub makes for a pull request: the
+          # clone's gate-spec pins the commit this job runs, and a reproduction asks for it.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d  # v10.0.1
+        with:
+          version: "0.12.10"
+          enable-cache: true
+      - name: Make room (the runner's preinstalled toolchains are not needed)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+          nproc; free -m | sed -n 2p
+      - name: Clone the live graph (the clone never leaves this runner)
+        run: |
+          set -euo pipefail
+          git clone --quiet "$GRAPH_REPO" "$RUNNER_TEMP/graph"
+          git -C "$RUNNER_TEMP/graph" log -1 --format='graph at %H (%s)'
+      - name: Build the image from this commit, at the live pin
+        id: image
+        run: |
+          set -euo pipefail
+          spec="$RUNNER_TEMP/graph/targets/$SPEC_LIKE/gate-spec.json"
+          toolchain="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['lean_toolchain'])" "$spec")"
+          mathlib="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['mathlib_sha'])" "$spec")"
+          tag="opn-gate:$(printf '%s' "$toolchain" | sed -E 's/[^A-Za-z0-9_.-]+/-/g')-mathlib-${mathlib:0:12}"
+          echo "pin: $toolchain, Mathlib $mathlib; image $tag from $(git rev-parse HEAD)"
+          start=$(date +%s)
+          docker build --quiet -f gate/Dockerfile \
+            --build-arg "LEAN_TOOLCHAIN=$toolchain" --build-arg "MATHLIB_SHA=$mathlib" \
+            -t "$tag" . > /dev/null
+          echo "image built in $(( $(date +%s) - start )) s"
+          docker run --rm --network none "$tag" bash -c \
+            'ls /opt/opn/lean/.lake/build/bin | tr "\n" " "; test -x /opt/opn/lean/.lake/build/bin/opn-declarations'
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          df -h / | tail -1
+      - name: Rehearse the import
+        timeout-minutes: 320
+        env:
+          IMAGE: ${{ steps.image.outputs.tag }}
+          OPTIONS: ${{ matrix.options }}
+          OPN_RUNNER: hosted
+        run: |
+          set -uo pipefail
+          mkdir -p out
+          uv sync --frozen --quiet
+          uv run --frozen python gate/tools/import_rehearsal.py \
+            --inputs "$INPUTS" --graph "$RUNNER_TEMP/graph" --work "$RUNNER_TEMP/rehearsal" \
+            --sandbox --image "$IMAGE" --cache-port 8443 --placeholder-grant \
+            --options "$OPTIONS" > out/report.stdout.json 2> >(tee out/rehearsal.log >&2)
+          status=$?
+          echo "rehearsal exit $status"
+          exit "$status"
+      - name: Summary
+        if: always()
+        run: |
+          mkdir -p out
+          cp "$RUNNER_TEMP/rehearsal/report.json" out/report.json 2>/dev/null || echo '{"verdict": "NO REPORT", "steps": []}' > out/report.json
+          python3 - out/report.json <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          doc = json.load(open(sys.argv[1]))
+          print(f"## Import rehearsal: {doc.get('verdict')}")
+          print()
+          print(f"options tried: `{json.dumps(doc.get('options_tried'))}`; network commit `{doc.get('network_commit')}`; counts {doc.get('counts')}")
+          print()
+          print("| step | status | seconds |")
+          print("|---|---|---|")
+          for row in doc.get("steps", []):
+              print(f"| {row['step']} | {row['status']} | {row['seconds']} |")
+          print()
+          for row in doc.get("steps", []):
+              if row["status"] != "pass":
+                  print(f"### {row['step']}: {row['status']}")
+                  print("```")
+                  print(json.dumps({k: v for k, v in row.items() if k not in ("step", "status", "seconds")}, indent=1, ensure_ascii=False)[:4000])
+                  print("```")
+          print("Stand-ins:")
+          for line in doc.get("stand_ins", []):
+              print(f"- {line}")
+          PY
+          df -h / | tail -1
+      # The report and the log only: no source file, no olean, no declaration index.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: import-rehearsal-${{ matrix.name }}
+          path: |
+            out/report.json
+            out/rehearsal.log
+          if-no-files-found: error
+          retention-days: 30

@@ -1,6 +1,7 @@
 """F14-T33: ``HttpxGitHost.list_tree`` reads the graph's whole tree in one call.
 
-Files are grouped by their directory, as ``list_dir`` names them (files only, sorted); a tree
+Files are grouped by their directory, as ``list_dir`` names them (files only, sorted), each with
+its blob sha (F14-T38: what says a held file is unchanged at a new head); a tree
 the host truncated is ``None``, so the caller falls back to listing one directory at a time; a
 host failure is a ``GitHostError`` naming the call.
 """
@@ -35,21 +36,21 @@ def test_files_are_grouped_by_directory_and_directories_are_not_files(
         json={
             "truncated": False,
             "tree": [
-                {"path": "curators.json", "type": "blob"},
+                {"path": "curators.json", "type": "blob", "sha": "c0"},
                 {"path": "targets", "type": "tree"},
                 {"path": "targets/t", "type": "tree"},
                 {"path": "targets/t/stewards", "type": "tree"},
-                {"path": "targets/t/stewards/2.yaml", "type": "blob"},
-                {"path": "targets/t/stewards/1.yaml", "type": "blob"},
-                {"path": "targets/t/gate-spec.json", "type": "blob"},
+                {"path": "targets/t/stewards/2.yaml", "type": "blob", "sha": "c2"},
+                {"path": "targets/t/stewards/1.yaml", "type": "blob", "sha": "c1"},
+                {"path": "targets/t/gate-spec.json", "type": "blob", "sha": "c3"},
                 {"path": "vendor/lib", "type": "commit"},  # a submodule is not a file
             ],
         },
     )
     assert host.list_tree(REPO, "main") == {
-        "": ["curators.json"],
-        "targets/t": ["gate-spec.json"],
-        "targets/t/stewards": ["1.yaml", "2.yaml"],
+        "": {"curators.json": "c0"},
+        "targets/t": {"gate-spec.json": "c3"},
+        "targets/t/stewards": {"1.yaml": "c1", "2.yaml": "c2"},
     }
     (sent,) = script.to("GET", TREE)
     assert sent.url.params["recursive"] == "1"

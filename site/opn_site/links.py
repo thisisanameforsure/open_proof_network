@@ -12,7 +12,9 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-VOID_TAGS = frozenset({"meta", "link", "br", "hr", "img", "input", "source", "wbr", "col"})
+VOID_TAGS = frozenset(
+    {"meta", "link", "br", "hr", "img", "input", "source", "wbr", "col", "track"}  # F38: captions
+)
 RESOURCE_ATTRS = {"link": "href", "script": "src", "img": "src", "source": "src", "iframe": "src"}
 
 

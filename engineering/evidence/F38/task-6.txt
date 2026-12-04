@@ -1,0 +1,64 @@
+F38-T6 — live: the media policy, the deploys, the re-pin, erdos-753's explanation filed and shown
+(the owner, 2026-12-02: "go ahead with S02 ... blast through"; "carry on ... I would like to see
+what you have done on the site deployed in the morning")
+
+1. Site stack (opn-site, us-east-1). The deployed template equalled main's but for the encoding of
+   two comments. Change set f38-media-src: one change, ResponseHeaders Modify, no replacement.
+   Executed: UPDATE_ROLLBACK_COMPLETE, "Invalid request provided:
+   AWS::CloudFront::ResponseHeadersPolicy". Cause: the policy's Comment had grown to 138
+   characters; CloudFront allows 128. site/tests/test_finding_cfn_comment_length.py (red at 138,
+   green after shortening; network e6889e24). Change set f38-media-src-2: same single change,
+   UPDATE_COMPLETE. Live header:
+     content-security-policy: default-src 'none'; connect-src 'self' https://api.openproofnetwork.org;
+     media-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self';
+     base-uri 'none'; form-action 'none'
+
+2. Network PR #153: fast tier, harness and Lean tier green (the first run was cancelled at 7 min
+   by nothing in this session, and re-run). Merged as 02953347; api-deploy success. Tag
+   gate-02953347; image-publish success:
+     plain    ghcr.io/thisisanameforsure/opn-gate@sha256:caff196e84e180e7292d15559323cb20e77a942b22c06d4aede0d4d2839f61d6
+     mathlib  ghcr.io/thisisanameforsure/opn-gate@sha256:0c57e2add2aaa86f2fbd0a7f8a7f863c338137bc8e0a0c31249e9135822b839e
+
+3. Graph re-pin 9d9ff34670e (pushed when no gate run was in flight, after 98 tries at 20 s):
+   explanation/v1 and explanation-signature/v1 published into schemas/; 605 targets to network
+   02953347 (604 Mathlib image, the tutorial plain), devcontainer zagier-conjecture with OPN_API
+   kept; pin_image --check: erdos-753 and zagier-conjecture "pin ok", tutorial one problem (its
+   devcontainer runs the Mathlib image, as at every re-pin). The D-35 guide copy rode under it
+   (1608d688d73, submit_explanation's row). Gate on the push: success.
+
+4. What the re-pin missed: 121 intake pull requests (another session's bulk load) had been cut
+   before it and each carried its own gate-spec.json at 38848a84, so every one that merged left
+   main with two pins, and render.yml refuses that ("main's targets do not agree on one network
+   pin") — three renders failed. The intake tool reads main's pin when it opens a pull request
+   (#2586, opened after the re-pin, carried the new one), so the fix was the queued branches:
+   one commit each moving only that target's network_commit and devcontainer_ref (121 moved;
+   the one push that lost a race was retried), and a second re-pin on main, 0a4cae819f5, for the
+   22 already merged. After it: old pins on main 0.
+
+5. Media. Bucket opn-site-sitebucket-8ryvilh6nbbj, uploaded after main's site-deploy excluded
+   media/* (every deploy since the merge runs 02953347's workflow):
+     media/c8184f329211...c7822c.mp4  200 video/mp4 24410671 bytes
+     media/ab041545bcd6...89d7c5.json 200 application/json; its served bytes hash to the name
+     media/0cf691c4ee70...36daa2.vtt  200 text/vtt; charset=utf-8
+
+6. Identity: tutorial precheck 01M8W22K10Z96V28TE4NMBVKXD pass; POST /tokens as pseudonym
+   opn-studio (proof tutorial). The token is held in the session scratchpad and was never printed.
+
+7. POST /explanations (target erdos-753, the record from studio/publish.py, author opn-studio):
+   201, graph PR #2585 appending exactly
+   targets/erdos-753/explanation/3fd9c8682e59ea05ed2dfb9d09949dabd617fd7ed734bfc419a2ee04d21c0284.yaml
+   Gate (steps 1, 2 and 4-8): pass in 44 s at the new pin; the merge actor merged it as
+   f0e0027557 at 22:09:17Z.
+
+8. Live page https://openproofnetwork.org/problems/erdos-753/ rendered from e8044f41c6:
+   id="watch", /media/c8184f329211 and /media/0cf691c4ee70, "Not signed. It may be wrong.",
+   watch.js. In Chromium (Playwright 1.58) at 1280 and 390: video readyState 4, duration 423.15 s;
+   9 part jumps drawn, so the manifest's hash checked; the jump to part 4 set currentTime 140.233
+   (its start); no console errors; scrollWidth equals the viewport at both widths.
+   Captures: task-6-live-1280.png, task-6-live-390.png.
+   Seen in them: the player shows black until played (no poster is set); at 390 a long part title
+   wraps under its time button (parts 4, 5, 8). Both left as they are, for the owner's look.
+
+9. Renders: the three after the first re-pin failed on two pins; after 0a4cae819f5 the next finished
+   render succeeded (64979a0722e "gate: render 029533477f5e"): info.json protocol_version 3.54,
+   schemas.explanation [1].

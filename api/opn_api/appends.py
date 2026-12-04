@@ -299,7 +299,14 @@ APPEND_CHECKS: dict[str, str] = {
     ),
     "approval": (
         "its path, its schema, its signature under the graph's approval key, and that the version "
-        "and sections it approves exist (F23-R10, R11)"
+        "and sections it approves exist (F23-R10, R11); an explanation's, that it names the head "
+        "version and repeats its video and manifest hashes (F38-R4)"
+    ),
+    # F38-R1 to R3 (D-3 v3.54): the script of an explanation video, under the target.
+    "explanation": (
+        "its path and content hash, its schema, that the target's root is proved, that every "
+        "statement a part names is the target's at its statement hash, and that it supersedes "
+        "the head of the target's chain (F38-R1 to R3)"
     ),
     # D-25 v3.35 (F05-T29, F23-T12): a proposal is unsigned; a confirmation is signed.
     "literature record": (
@@ -322,6 +329,19 @@ APPEND_CHECKS: dict[str, str] = {
         "an active steward of the target or a listed curator, that the node is not the root and "
         "is used by no merged proof, and that a named route is one of the node's merged "
         "decompositions (D-14 v3.47)"
+    ),
+    # F35-R9, R10 (D-37 v3.53): commentary on structure, checked for form; and its signature.
+    "grouping": (
+        "its path, its schema, that every member resolves against the tree or an import's "
+        "declaration index, that no node or declaration sits in two unrelated groups, and that "
+        "every anchor and quoted phrase is in the held source it names (F35-R9); a grouping is "
+        "commentary, never evidence, and is unverified until a steward of the target or a "
+        "curator signs it (D-37 v3.53)"
+    ),
+    "grouping signature": (
+        "its path, its schema, its signature under the graph's approval key, that the grouping "
+        "it signs is on the target, and that its signer is an active steward of the target or "
+        "a listed curator (F35-R10)"
     ),
     # F25-R5, R6 (D-3, D-10 v3.37): the two records outside the node.
     "registration record": (

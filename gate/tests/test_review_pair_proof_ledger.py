@@ -66,7 +66,7 @@ def test_a_merged_pair_proof_earns_its_author_the_review_line(
     assert out["earned"] is True, out
     assert (out["identity"], out["line"]) == (AUTHOR, "review")
     the_root = graph.load_target(root, TARGET).root
-    doc = schemas.load_json(root / "ledger" / f"{AUTHOR}.json", "ledger/v2")
+    doc = schemas.load_json(root / "ledger" / f"{AUTHOR}.json", ledger.SCHEMA)
     (entry,) = ledger.entries_of(doc)
     assert entry == {
         "line": "review",
@@ -173,4 +173,4 @@ def test_review_entry_is_pure_and_validates() -> None:
         models=["claude-opus-5-5"],
     )
     doc = ledger.append({"schema": ledger.SCHEMA, "identity": AUTHOR, "entries": []}, entry)
-    assert schemas.validate(doc, "ledger/v2")["entries"][0]["line"] == "review"
+    assert schemas.validate(doc, ledger.SCHEMA)["entries"][0]["line"] == "review"

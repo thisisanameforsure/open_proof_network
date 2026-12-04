@@ -1,0 +1,49 @@
+F34-T59 — Problems opens on the most work (Q36), 2026-12-03T17:47:52Z
+
+== red run (attributes present, order unchanged) ==
+test_worked_problems_come_first_most_work_first: AssertionError: ['calibration-target', 'propositional', 'resolved-target', 'stewarded-target']
+test_a_tie_on_work_goes_to_more_proved_then_newest: AssertionError: [(1, 0, '2026-10-01'), (2, 2, '2026-09-11'), (0, 1, ''), (0, 0, '')]
+
+== green: problems tests ==
+9 passed in 12.78s
+
+== green: browser tests ==
+10 passed in 6.64s
+
+== live graph render at 11602bd266cf: §1 order (contributions, proved, open) ==
+1440 sort = work scrollWidth 1440
+erdos-257 130c 47p 21o
+erdos-1094 121c 31p 26o
+erdos-849 116c 52p 52o
+erdos-402 56c 26p 8o
+erdos-69 35c 17p 3o
+erdos-753 28c 21p 0o
+erdos-1050 28c 13p 0o
+erdos-68 19c 3p 6o
+euclid-primes 17c 12p 0o
+erdos-964 11c 4p 8o
+vizing-conjecture 8c 3p 5o
+erdos-883 5c 0p 7o
+tutorial 3c 3p 2o
+singmaster 3c 2p 2o
+fib-primes-infinite 2c 1p 1o
+conjecture-one 1c 0p 2o
+erdos-1075 1c 0p 2o
+erdos-108 1c 0p 2o
+erdos-1111 1c 0p 2o
+erdos-573 1c 0p 2o
+erdos-740 1c 0p 2o
+erdos-96 1c 0p 2o
+erdos-996 1c 0p 2o
+green-15 1c 0p 2o
+mathoverflow-235893 1c 0p 2o
+pierce-birkhoff-conjecture 1c 0p 2o
+problem-10-6-variant-1 1c 0p 2o
+second-moment-one-extra-worker 1c 0p 2o
+green-75 1c 0p 2o
+green-76 1c 0p 2o
+new-mersenne-conjecture 1c 0p 2o
+erdos-1003 1c 0p 1o
+erdos-376 1c 0p 1o
+390 sort = work scrollWidth 390
+screenshots: task-59-problems-1440.png, task-59-problems-390.png

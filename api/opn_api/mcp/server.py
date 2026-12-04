@@ -218,6 +218,10 @@ TITLES: dict[str, str] = {
     "list_open_pairs": "List open pair directions",
     # F27-T2 (D-25, D-28 v3.40)
     "list_sufficient_sets": "List routes and sufficient sets",
+    # F35-T8 (D-28, D-37 v3.53)
+    "submit_grouping": "Submit a grouping of a target",
+    "sign_grouping": "Sign a grouping",
+    "submit_explanation": "File an explanation video's script",  # F38-T3 (D-35 v3.54)
 }
 
 
@@ -354,6 +358,19 @@ def text_block(doc: dict[str, Any]) -> list[types.ContentBlock]:
     ]
 
 
+#: F09-T84: the most an answer may weigh. Lambda refuses a response over 6,291,556 bytes, and the
+#: rest of that is the envelope's: the JSON-RPC frame and the headers.
+ANSWER_LIMIT_BYTES = 6_291_556 - 64 * 1024
+
+
+def answer_bytes(doc: dict[str, Any]) -> int:
+    """What the function's host carries for ``doc``: the document as text and as structured
+    content, escaped once as the body's JSON and again as a string of the function's own
+    response. Non-ASCII is counted as escaped, so the measure is never too small."""
+    text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
+    return len(json.dumps(json.dumps({"text": text, "structuredContent": doc})))
+
+
 def bare_error(doc: dict[str, Any]) -> types.CallToolResult:
     """An ``isError`` result of the three-tool surface (F09-T78) that names no operation."""
     return types.CallToolResult(content=text_block(doc), structuredContent=doc, isError=True)
@@ -403,6 +420,15 @@ async def run_operation(
             return error_result(
                 name, error("internal", f"{name} failed: {type(exc).__name__}", "adapter").doc
             )
+        weight = answer_bytes(doc)
+        if weight > ANSWER_LIMIT_BYTES:  # F09-T84: the host would answer a bare 500
+            message = (
+                f"{name}'s answer is {weight} bytes as sent and the service can send "
+                f"{ANSWER_LIMIT_BYTES}; ask for less: without `full`, with `limit` and `cursor`, "
+                "or with `target_id` or `fields` where the operation takes them. The whole file "
+                "is in the graph's repository"
+            )
+            return error_result(name, error("answer-too-large", message, "adapter").doc)
         # Both halves, so the SDK still validates the structured half against the output
         # schema and leaves the text as written (T18).
         return text_block(doc), doc

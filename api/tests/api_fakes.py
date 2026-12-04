@@ -15,6 +15,7 @@ or an ``AxleError`` — so a route test never reaches the hosted checker.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import subprocess
@@ -276,7 +277,7 @@ class FakeGitHost:
             return None
         return [n for n in names if prefix + n in tree]
 
-    def list_tree(self, repo: str, ref: str) -> dict[str, list[str]] | None:
+    def list_tree(self, repo: str, ref: str) -> dict[str, dict[str, str]] | None:
         """F14-T33: the whole tree at ``ref`` in one call, as ``list_dir`` reads it; ``None``
         while ``tree_truncated`` is set, as the host answers for a tree too large to send."""
         self.tree_calls.append(ref)
@@ -286,12 +287,14 @@ class FakeGitHost:
         if self.tree_truncated:
             return None
         absent = self.absent_at.get(ref, set())
-        tree = {k for k in self.files if k not in absent} | set(self.files_at.get(ref, {}))
-        dirs: dict[str, list[str]] = {}
-        for path in tree:
+        tree = {k: v for k, v in self.files.items() if k not in absent}
+        tree |= self.files_at.get(ref, {})
+        dirs: dict[str, dict[str, str]] = {}
+        for path in sorted(tree):
             parent, _, name = path.rpartition("/")
-            dirs.setdefault(parent, []).append(name)
-        return {d: sorted(names) for d, names in dirs.items()}
+            blob = b"blob %d\0" % len(tree[path]) + tree[path]
+            dirs.setdefault(parent, {})[name] = hashlib.sha1(blob).hexdigest()  # noqa: S324 — git's
+        return dirs
 
     def last_commit(self, repo: str, ref: str, path: str) -> str | None:
         """F06-T18: the newest commit at ``ref`` that touched ``path``, from ``history``."""

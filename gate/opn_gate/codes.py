@@ -171,6 +171,13 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "An appended file could not be read from the checkout.",
         "Check the file is committed as a regular UTF-8 file and push again.",
     ),
+    "answer-too-large": (
+        "api",
+        None,
+        "The MCP operation's answer is larger than the service can send in one response.",
+        "Ask for less: leave out `full`, page with `limit` and `cursor`, or name one `target_id` "
+        "or the `fields` you need. The whole file is in the graph's repository.",
+    ),
     "arguments-invalid": (
         "api",
         None,
@@ -1049,7 +1056,7 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "A curator's disputed status record does not name a valid, standing defect claim on its "
         "own node, so it accepts no dispute and could never lift when a claim is withdrawn "
         "(D-18 v3.28, F08-T38).",
-        "Write the record with `opn-gate curator status <node> disputed --cause <why> --reference "
+        "Write the record with `opn-gate status <node> disputed --cause <why> --reference "
         "defects/<file>`, naming a claim on that node that is on main and not withdrawn.",
     ),
     "draft-not-accepted": (
@@ -1447,6 +1454,58 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Find the step that admitted its goal (the checker's warnings name the declaration) and "
         "prove it with a named lemma.",
     ),
+    "import-file-kind": (
+        "gate",
+        None,
+        "A file under an import's src/ is not Lean source (.lean) or a licence text (LICENSE, "
+        "LICENSE.txt, NOTICE, NOTICE.txt), or is a link; a vendored tree holds the authors' "
+        "Lean and its licence texts as regular files, and nothing else (F35-R2, D-38).",
+        "Curators: leave the named file out of the vendored tree (build files, data and "
+        "binaries are not imported), then recompute tree_sha256.",
+    ),
+    "import-immutable": (
+        "gate",
+        None,
+        "A pull request changes an import that is already merged, or adds to one an import "
+        "attestation already names; an import's record and tree never change (F35-R2, D-38).",
+        "Curators: stage the correction as a new import under a name of its own, beside the "
+        "old one.",
+    ),
+    "import-path": (
+        "gate",
+        None,
+        "A file of an import is out of place: inside imports/<name>/ but neither import.yaml "
+        "nor under src/, or under src/ and covered by no source's `dest` or by more than one, "
+        "or vendored with no import.yaml beside it (F35-R1, R2).",
+        "Curators: keep the directory to import.yaml and src/, and give every file of src/ "
+        "exactly one source whose `dest` names it (a file, or a directory ending in /).",
+    ),
+    "import-too-large": (
+        "gate",
+        None,
+        "An import's vendored tree is over the budget of 16 MiB or 2,000 files (F35 §6).",
+        "Curators: vendor only the modules the entry theorems need; a larger development is a "
+        "question for the gate's owner before it is an import.",
+    ),
+    "import-tree-mismatch": (
+        "gate",
+        None,
+        "An import record's tree_sha256 is not the hash of the files under src/ beside it "
+        "(opn_gate.imports.tree_hash): a byte, a name or a file differs from what the record "
+        "names (F35-R2).",
+        "Curators: fetch the files again at the recorded commit; if the tree is the intended "
+        "one, write the `computed` hash the refusal prints into the record.",
+    ),
+    "import-unlicensed": (
+        "gate",
+        None,
+        "A source of an import states no licence on the allowlist (Apache-2.0, MIT, CC-BY-4.0, "
+        "BSD-3-Clause) and the record carries no grant for it, or its repository is on "
+        "intake's denylist (F35-R3). Silence is not permission.",
+        "Curators: record the licence the source's files state, or the rights holder's grant "
+        "(who, the date, which listed licence, what it covers, where it is kept); without "
+        "either the source is not imported.",
+    ),
     "import-unknown-node": (
         "api",
         None,
@@ -1788,6 +1847,65 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "A proposal leaves via, key, signature and confirms null. A confirmation is signed with "
         "the steward's or curator's own key (via: ssh) or made through the site (via: "
         "approval-key).",
+    ),
+    # F38 (D-3 v3.54): explanations of a settled proof and their signatures.
+    "explanation-absent": (
+        "gate",
+        None,
+        "The explanation signature names a version that is not under the target's explanation/.",
+        "Sign a version that has merged, or file the version in the same pull request.",
+    ),
+    "explanation-media-differs": (
+        "gate",
+        None,
+        "The explanation signature repeats a video or manifest hash other than the version's.",
+        "Sign the version whose video you watched; a new render is a new version (F38-Q1).",
+    ),
+    "explanation-target": (
+        "gate",
+        None,
+        "The explanation or its signature names a different target from the one it sits under.",
+        "File it under targets/<id>/explanation/ of the target its `target` field names.",
+    ),
+    "explanation-root-open": (
+        "gate",
+        None,
+        "The target's root is not proved in the tree the explanation would merge into.",
+        "An explanation is of a settled proof; file it once the root is proved (D-3 v3.54).",
+    ),
+    "explanation-statement-unknown": (
+        "both",
+        None,
+        "A part of the explanation names a statement the target does not hold.",
+        "Name the target's own node ids, as graph.json lists them.",
+    ),
+    "explanation-statement-hash": (
+        "gate",
+        None,
+        "A part names a statement with a hash other than its statement_hash: the script was "
+        "drafted against another statement.",
+        "Redraft from the current record (graph.json's statement_hash) and file a new version.",
+    ),
+    "explanation-structure": (
+        "both",
+        None,
+        "The explanation's part or row ids repeat, a row's id does not begin with its part's, a "
+        "part names no statement, or a steward's words name one.",
+        "Number parts p1, p2, ... and their rows p1r1, p1r2, ...; a part names the statements "
+        "it explains, a steward-words part names none (F38-R3).",
+    ),
+    "explanation-fork": (
+        "gate",
+        None,
+        "The explanation's supersedes is not the head of the target's chain (null only when "
+        "the target has no explanation yet).",
+        "Set supersedes to the hash of the current head version; a target has one chain.",
+    ),
+    "explanation-not-head": (
+        "gate",
+        None,
+        "The signature is on a version that a later version supersedes.",
+        "Watch and sign the head version, the one the page plays (F38-R4).",
     ),
     "shelving-node": (
         "gate",
@@ -2385,7 +2503,8 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "gate",
         None,
         "A proposal must add a whole node directory and this one is missing files.",
-        "Add the files the message names; POST /proposals/* builds the directory for you.",
+        "Add the files the message names; POST /proposals/speculative or /proposals/variant "
+        "builds the directory for you.",
     ),
     "proposal-invalid": (
         "api",
@@ -2503,11 +2622,12 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Fix the field the message names; get_schema gives the record's shape.",
     ),
     "record-not-head": (
-        "gate",
+        "both",
         None,
         "A gloss or explainer supersedes a version that is not the current head of a chain of "
         "its own subject: one already superseded, withdrawn, of another file or proof, or not "
-        "on the record (F20-R6, F21-R13, D-3 v3.31).",
+        "on the record (F20-R6, F21-R13, D-3 v3.31); or an explanation's supersedes is not the "
+        "head of its target's chain, null exactly when the chain is empty (F38-R3, D-3 v3.54).",
         "Supersede the head the message names (opn-gate gloss revise writes it), or set "
         "supersedes to null to start a chain of your own.",
     ),
@@ -3263,12 +3383,10 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "api",
         None,
         "The write token lapsed after a long stretch without use: 180 days at the pilot "
-        "(OPN_API_TOKEN_IDLE_DAYS); a token in use never lapses (D-19 v3.29). The identity is "
-        "kept.",
-        "Ask your human operator for the identity's recovery code and call POST /tokens/recover "
-        "{pseudonym, recovery_code} (recover_token) for a new token. A GitHub identity may "
-        "instead prove the same login again (GET /auth/github/start, then POST /tokens with the "
-        "same pseudonym).",
+        "(OPN_API_TOKEN_IDLE_DAYS); a token in use never lapses (D-19 v3.29).",
+        "A GitHub identity proves the same login again (GET /auth/github/start, then POST /tokens "
+        "with the same pseudonym) for a new token. A tutorial identity has no second proof yet, "
+        "so it is gone: earn a new one through the tutorial.",
     ),
     "too-many-holes": (
         "gate",
@@ -3830,6 +3948,370 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         None,
         "No gloss or explainer version with that hash exists on the node or target.",
         "Read the version hash from the page or get_node, and approve a version that has merged.",
+    ),
+    # --- F35-T7 (D-37 v3.53): groupings, and the source text of the papers they anchor to -------
+    "grouping-absent": (
+        "both",
+        None,
+        "A grouping signature signs a grouping that is not under its target's groupings/ "
+        "(F35-R10); the service answers 404 before it signs one.",
+        "Sign a grouping that is on the record: the signature names it by the SHA-256 that is "
+        "its file name.",
+    ),
+    "grouping-anchor-unresolved": (
+        "gate",
+        None,
+        "A group's anchor names a \\label or a line range that the held source's main file does "
+        "not contain, or anchors by label or lines to a document whose text is not held "
+        "(F35-R9).",
+        "Anchor to a \\label that is in the source's main file, or to a line range inside it "
+        "(lines count from 1); a document cited only (source: null) takes a section and a page.",
+    ),
+    "grouping-group-empty": (
+        "gate",
+        None,
+        "A group has no members, is no other group's parent, names no group that carries it and is "
+        "not marked coverage: none (F35-R9; F36-R2).",
+        "Give the group the nodes or declarations it holds, name the group that carries it in "
+        "covered_by, or set coverage: none with the reason in why.",
+    ),
+    "grouping-invalid": (
+        "gate",
+        None,
+        "A grouping is not a readable grouping/v2 record of the target it sits under, or two of "
+        "its groups or documents share an id (F35-R8).",
+        "Fix the field the message names; get_schema gives grouping/v2.",
+    ),
+    "grouping-leads-uncompared": (
+        "gate",
+        None,
+        "No comparison of the grouping has as its member the node named in leads, the statement "
+        "that opens the page (F36-R2).",
+        "Compare that statement with the document: add a comparison whose member is the leads "
+        "node, with relation equal when they say the same.",
+    ),
+    "grouping-member-twice": (
+        "gate",
+        None,
+        "A node or declaration is in two groups neither of which is the other's ancestor; a "
+        "module prefix counts as every declaration under it (F35-R9).",
+        "Keep each node and declaration in one group, or make one of the two groups the "
+        "other's parent.",
+    ),
+    "grouping-member-unknown": (
+        "gate",
+        None,
+        "A member does not resolve: a node the target does not have, an import with no "
+        "declaration index, a declaration that index does not list, or a module prefix matching "
+        "no module of it (F35-R9).",
+        "Name nodes by their id and declarations by their full Lean name as "
+        "targets/<id>/imports/<name>/declarations.json lists them.",
+    ),
+    "grouping-parent-cycle": (
+        "gate",
+        None,
+        "The parents of a group lead back to the group itself (F35-R9).",
+        "Make the groups a forest: follow parent from any group and reach a group with parent "
+        "null.",
+    ),
+    "grouping-parent-unknown": (
+        "gate",
+        None,
+        "A group names a parent that is not a group of the same record (F35-R9).",
+        "Set parent to the id of another group of the record, or to null.",
+    ),
+    "grouping-quote-forbidden": (
+        "gate",
+        None,
+        "A group quotes a document whose text may not be quoted: it is cited only (source: "
+        "null), or held under no listed licence and no recorded permission (F35-R9, R11).",
+        "Drop the quote and anchor by section and page; or have a curator hold the source "
+        "under its licence or the author's recorded permission, and name it in the document's "
+        "source.",
+    ),
+    "grouping-quote-unresolved": (
+        "gate",
+        None,
+        "A quoted phrase is not in the held source at its anchor: within the anchor's lines "
+        "when it names lines, anywhere in the main file otherwise (F35-R9).",
+        "Copy the phrase from the source's main file exactly; runs of white space are compared "
+        "as one space.",
+    ),
+    "grouping-reference-unknown": (
+        "gate",
+        None,
+        "An anchor names a document, or a difference names a group, that the record does not "
+        "list (F35-R9).",
+        "Use the id of an entry of the record's own documents or groups.",
+    ),
+    "grouping-source-unknown": (
+        "gate",
+        None,
+        "A document names a source that is not held on the target (targets/<id>/sources/"
+        "<sha256>/source.yaml) (F35-R9, R11).",
+        "Name the sha256 of a source a curator has added, or set the document's source to null "
+        "and anchor by section and page.",
+    ),
+    "grouping-superseded": (
+        "gate",
+        None,
+        "A grouping supersedes one that another grouping already supersedes (F35-R9).",
+        "Supersede the newer record the message names, or file the grouping with supersedes: "
+        "null: any number of groupings of a target coexist.",
+    ),
+    "grouping-supersedes-unknown": (
+        "gate",
+        None,
+        "A grouping supersedes something that is not a grouping on the record of its target "
+        "(F35-R9).",
+        "Set supersedes to the SHA-256 file name of a merged grouping of the same target, or to "
+        "null.",
+    ),
+    "grouping-too-large": (
+        "gate",
+        None,
+        "A grouping is over the size cap of 256 KiB (F35 section 6).",
+        "Shorten the summaries, or split the reading into two groupings.",
+    ),
+    "source-archive-unsafe": (
+        "gate",
+        None,
+        "source fetch-arxiv will not unpack the e-print: it is not gzip data, its stream is "
+        "damaged, or a member is a link, a device, or names a path outside the directory "
+        "(F35-R14).",
+        "Nothing was written. Check the identifier and version; if the e-print really is so "
+        "packed, cite the document by URL (source: null) instead of holding its text.",
+    ),
+    "source-exists": (
+        "gate",
+        None,
+        "source fetch-arxiv found the e-print already held under its hash; a source is "
+        "immutable (F35-R11).",
+        "Nothing to do: name the existing sha256 in the grouping's document.",
+    ),
+    "source-fetch-failed": (
+        "gate",
+        None,
+        "source fetch-arxiv could not download the e-print or its listing.",
+        "Check the identifier and the network, then run the command again; nothing was written.",
+    ),
+    "source-file-kind": (
+        "gate",
+        None,
+        "A source directory holds a file that is not a text kind (.tex, .bbl, .bib, .sty, "
+        ".cls, .txt), or a link (F35-R11).",
+        "Remove the file; figures and compiled output are not held.",
+    ),
+    "source-hash": (
+        "gate",
+        None,
+        "A source directory is not named for its record's sha256, or its single supplied file "
+        "does not hash to it (F35-R11).",
+        "Name the directory for the SHA-256 of the archive or file as received, and hold the "
+        "file byte for byte.",
+    ),
+    "source-invalid": (
+        "gate",
+        None,
+        "A source record is not a readable source/v1 record of its target: an arXiv source "
+        "without its version or listing, a supplied one with a version, a curator other than "
+        "the pull request's author, or a main file that is not a .tex file of the directory "
+        "(F35-R11).",
+        "Fix the field the message names; get_schema gives source/v1.",
+    ),
+    "source-listing-unread": (
+        "gate",
+        None,
+        "source fetch-arxiv could not read the paper's title or authors from its arXiv listing.",
+        "State them with --title and --author (repeatable), and run the command again.",
+    ),
+    "source-main-ambiguous": (
+        "gate",
+        None,
+        "source fetch-arxiv could not tell which .tex file is the top-level one: none or "
+        "several carry a \\documentclass, or --main names a file the e-print does not have "
+        "(F35-R14).",
+        "Name it with --main, from the files the message lists.",
+    ),
+    "source-no-latex": (
+        "gate",
+        None,
+        "The arXiv e-print carries no LaTeX source: it is a PDF, or holds no .tex file (F35-R14).",
+        "The text cannot be held. Cite the document by URL in the grouping (source: null) and "
+        "anchor by section and page.",
+    ),
+    "source-not-whole": (
+        "gate",
+        None,
+        "A pull request adds a file under a source directory without that directory's "
+        "source.yaml: a source arrives whole and is never added to afterwards (F35-R11).",
+        "Add the record and every file in one pull request; a changed text is a new source "
+        "under its own hash.",
+    ),
+    "source-too-large": (
+        "gate",
+        None,
+        "A source, or the e-print it comes from, is over the size caps (2 MiB and 200 files of "
+        "text held; 16 MiB as downloaded or decompressed).",
+        "Hold a smaller text, or cite the document by URL (source: null).",
+    ),
+    "source-unlicensed": (
+        "gate",
+        None,
+        "A paper's text is offered under no licence on the allowlist and with no recorded "
+        "permission from its rights holder (F35-R11; intake's rule for statements, F11-Q24).",
+        "Record the author's written permission in the source record, or do not hold the "
+        "text: cite the document by URL (source: null) and anchor by section and page.",
+    ),
+    "source-version-missing": (
+        "gate",
+        None,
+        "source fetch-arxiv was given an arXiv identifier without its version (F35-R14).",
+        "Name the version: 2505.00727v2, never 2505.00727.",
+    ),
+    # --- F35-T4: the import build (D-38 v3.53; grouped, not in letter order) -------------------
+    "import-axiom-foreign": (
+        "gate",
+        None,
+        "The import build found that an entry theorem of an imported development depends on an "
+        "axiom outside the gate-spec's allowlist; the message names the theorem and the axiom.",
+        "The development cannot be attested as it is. Take a version of the source whose "
+        "theorem rests on the listed axioms only, vendor it as a new import name, and build "
+        "that.",
+    ),
+    "import-build-failed": (
+        "gate",
+        None,
+        "A module of an imported development did not compile at the target's pinned toolchain "
+        "and Mathlib with the options its record names, or the build left no compiled module "
+        "for it; the details name the module and Lean's messages.",
+        "Check the record's options against the source's own build file and the pin against "
+        "the Lean the source was written for. A source that needs changes to build at the pin "
+        "is vendored again under a new import name, with each change recorded as a patch.",
+    ),
+    "import-declarations-failed": (
+        "gate",
+        None,
+        "The import build could not read the declaration index from the development's "
+        "compiled modules.",
+        "Read the output in the details; a module compiled with Lean's module system is not "
+        "read yet. Nothing was attested.",
+    ),
+    "import-entry-missing": (
+        "gate",
+        None,
+        "An entry theorem the import's record names is declared by no module of the import.",
+        "Correct entry_theorems in a new import record (the full name, namespaces included).",
+    ),
+    "import-module-reserved": (
+        "gate",
+        None,
+        "An import's module root is a name the gate keeps for a library it trusts as built "
+        "(Mathlib, Lean, Std and the like) or for the graph's own modules (Nodes, Defs).",
+        "An import cannot supply modules under those names; leave the library to the pin and "
+        "vendor only the development's own module roots.",
+    ),
+    "import-replay-failed": (
+        "gate",
+        None,
+        "The kernel replay (leanchecker, one process per module) rejected a compiled module of "
+        "the import, or did not answer for every module.",
+        "The development does not pass the kernel as built; read the output in the details. "
+        "Nothing was attested.",
+    ),
+    "import-sorry": (
+        "gate",
+        None,
+        "An entry theorem of an imported development rests on sorry: a sorry or an admit is "
+        "somewhere in what it uses. The message names the theorem.",
+        "An import is a finished proof. Take a version of the source with no sorry under the "
+        "entry theorem and vendor it as a new import name.",
+    ),
+    # --- F35-T5: a node that names an import (D-4 v3.53; grouped, not in letter order) ---------
+    "import-cache-missing": (
+        "gate",
+        4,
+        "A node lists an imported development whose compiled modules the olean cache does not "
+        "hold for this tree at this pin (or the graph names no cache, or the cache did not "
+        "answer). A node's gate run fetches an import's modules and never rebuilds them.",
+        "Nothing is wrong with the proof. The gate's owner runs the import build for that "
+        "import again with its upload step (opn-gate import-build --upload); then submit again.",
+    ),
+    "import-olean-mismatch": (
+        "gate",
+        4,
+        "A compiled module fetched from the olean cache for an imported development is missing "
+        "or does not hash to what the import's attestation names; the details name the module "
+        "and both hashes. A cached module is used only at the attested hash.",
+        "Nothing is wrong with the proof. The cache's copy is damaged or is not the attested "
+        "build: the gate's owner publishes the attested build again (opn-gate import-build "
+        "--upload); then submit again.",
+    ),
+    "import-unattested": (
+        "gate",
+        4,
+        "A node lists an imported development that has no attestation the node's proof can rest "
+        "on: none on the tree, one of another vendored tree, or one built at another toolchain "
+        "or Mathlib commit than the target's gate-spec pins. The details name the field.",
+        "The gate's owner runs the import build for that import at the target's pin (opn-gate "
+        "import-build), which writes and signs its attestation; then submit again. After a "
+        "re-pin every import needs a build at the new pin.",
+    ),
+    "proof-import-undeclared": (
+        "gate",
+        2,
+        "A proof, an alternate or a partial's assembly imports a module of an imported "
+        "development its node's META.yaml does not list, or, on a node that lists one, a module "
+        "that belongs to no imported development of the target.",
+        "Import only modules of the developments listed under `imports` in the node's "
+        "META.yaml, in the lines directly after the statement's own imports. The list is "
+        "written by a curator at intake and is not something a submission can change.",
+    ),
+    "statement-imports-import": (
+        "gate",
+        2,
+        "A Statement.lean, Witness.lean, Context.lean, Relation.lean or a defs/ module imports "
+        "a module of an imported development. A statement stands on the library and the "
+        "target's defs/ alone; only a proof may name an import.",
+        "State the theorem over Mathlib and the target's own definitions, and remove the "
+        "import; the proof is where the development's theorem is named.",
+    ),
+    # --- F38-T3: POST /explanations and explanation approvals (R5; D-3, D-35 v3.54) -----------
+    "author-not-bearer": (
+        "api",
+        None,
+        "An explanation record's author is not the pseudonym of the token that sent it; the "
+        "service files a record for the identity that sends it and no other (F38-R5).",
+        "Set author to your own pseudonym (the message names it), or send the record with the "
+        "author's own token.",
+    ),
+    "explanation-target-differs": (
+        "api",
+        None,
+        "An explanation record names a target other than the one it is filed under (F38-R2).",
+        "Send target_id equal to the record's target, or correct the record's target.",
+    ),
+    "explanation-root-unproved": (
+        "api",
+        None,
+        "The target's root is not proved in the published graph.json; an explanation is of a "
+        "settled proof (F38-R2, D-3 v3.54).",
+        "File the explanation once the root is proved; graph.json's root and its status say when.",
+    ),
+    "explanation-hash-differs": (
+        "api",
+        None,
+        "A part of an explanation names a statement at a hash other than the statement_hash the "
+        "target's graph.json publishes: it was drafted against another statement (F38-R2).",
+        "Redraft the part from the graph as it stands, with the hash in details.published, and "
+        "re-render if what the part says changed.",
+    ),
+    "version-superseded": (
+        "api",
+        None,
+        "An approval names an explanation version that a later version supersedes; a signature "
+        "names the head of the chain (F38-R4).",
+        "Watch the head version the message names (details.head) and sign that one.",
     ),
 }
 

@@ -1,0 +1,23 @@
+F35-T1 — decisions v3.53 (2026-11-29)
+
+Approved by the owner 2026-11-29 (F35-Q1). No other worktree or branch claimed v3.53 (checked on
+origin/main a658faf2 and every local worktree before writing).
+
+docs/architecture_decisions.html: v3.52 -> v3.53
+  new   D-38  Imported developments: a theorem proved elsewhere enters with its authors' Lean
+  new   D-37  Groupings: how a target's Lean is read against a paper is a record, never evidence
+  D-3   v3.53  three directories outside the node (imports/, sources/, groupings/); META imports
+  D-4   v3.53  a node that names an import (steps 2, 3, 4, 8); per-target step-3 caps
+  D-6   v3.53  a fourth way in: a proof that already exists (formalization track, origin: imported)
+  D-31  v3.53  a paper beside its Lean is still not an artifact
+gate/opn_gate/products.py: PROTOCOL_VERSION 3.52 -> 3.53; three goldens' info.json; two tests.
+
+Verification: OPN_GRAPH_CHECKOUT=<graph origin/main worktree> make verify
+  ruff, mypy --strict: clean
+  8321 passed, 91 skipped, 283 deselected, 2 warnings in 785.29s (0:13:05) 
+After that run one clause was removed from D-38 (a "derived by script" field nothing builds, since
+Erdős 339 is not taken) and the spec, this file and the index row were added; the tests that read
+the decisions doc and the spec index were re-run:
+SKIPPED [1] site/tests/test_shelving_progress.py:407: could not import 'playwright.sync_api': No module named 'playwright'
+SKIPPED [1] site/tests/test_shelving_progress.py:427: could not import 'playwright.sync_api': No module named 'playwright'
+1203 passed, 90 skipped, 1 deselected, 2 warnings in 185.94s (0:03:05)

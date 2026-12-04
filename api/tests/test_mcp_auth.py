@@ -35,6 +35,7 @@ MINIMAL: dict[str, dict[str, Any]] = {
     "submit_postmortem": {"node_id": NODE, "yaml": {}},
     "submit_informal_annex": {"node_id": NODE, "text": "t", "licence": "CC-BY-4.0"},
     "submit_approach_record": {"target_id": "propositional", "record": {}},
+    "submit_explanation": {"target_id": "propositional", "record": {}},  # F38-T3
     "submit_gloss": {
         "subject": {"kind": "statement", "node_id": NODE},
         "text": "t",
@@ -79,6 +80,16 @@ MINIMAL: dict[str, dict[str, Any]] = {
     # F26-T10: a candidate, refused review-unknown (no review on the fixture) once the bearer
     # is checked; without one, the server's 401 before the endpoint.
     "submit_candidate": {"target_id": "propositional", "lean": "l", "read_others": False},
+    # F35-T8: a grouping and a signature on one; without a bearer, the server's 401.
+    "submit_grouping": {
+        "target_id": "propositional",
+        "title": "t",
+        "summary": "s",
+        "leads": "n",
+        "groups": [],
+        "comparisons": [],
+    },
+    "sign_grouping": {"target_id": "propositional", "grouping": "a" * 64},
 }
 
 

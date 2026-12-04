@@ -31,11 +31,12 @@ import pytest
 from harness import TARGET
 from test_decompositions import HOLE_IDS, add_hole, merged_partial
 from test_f34_folds import proved_pair
+from test_f34_not_on_route import placed
 from test_f34_route_count import layouts_of
 from test_one_view import browser, off_route
 from test_products import ROOT_NODE, nodes_dir
 from test_products import attest as gate_attest
-from test_routes_view import REPO, THIRD, render_tree, two_routes
+from test_routes_view import REPO, THIRD, nested_doc, render_tree, two_routes
 from test_shelving_controls import (  # noqa: F401 — the shelving test's site and fake service
     FakeService,
     pages,
@@ -45,7 +46,7 @@ from test_shelving_controls import (  # noqa: F401 — the shelving test's site 
 )
 
 from opn_gate import products
-from opn_site import dag, model, render
+from opn_site import dag, model, one_view, render
 
 PAGE = f"problems/{TARGET}/index.html"
 
@@ -165,13 +166,20 @@ def test_the_statements_on_no_route_are_a_quiet_link_to_section_two(tmp_path: Pa
     assert 'class="chip' not in heading(page) and "Show 1 more" not in page
     link = re.search(r'<p class="off-route-line"><a href="#not-on-route">([^<]+)</a></p>', page)
     assert link is not None
-    assert link.group(1) == "1 more statement is not on a route ↓"
+    # F36-T10: it counts §2's rows — the proposed variant and the root's two declared dependencies
+    # that no split needs, which §2 has listed since F34-T49
+    assert link.group(1) == "3 more statements are not on a route ↓"
+    assert sum(placed(page).values()) == 3
     # under the drawing, inside the figure's card
     assert page.index('<div class="graph-body">') < link.start() < page.index('class="dag-caption"')
 
 
 def test_no_link_when_every_statement_is_on_a_route(tmp_path: Path) -> None:
-    assert "off-route-line" not in render_tree(two_routes(tmp_path / "g"))[PAGE]
+    """F36-T10 restates this on a drawing whose every statement a route draws: ``two_routes``'s
+    root declares two dependencies no split needs, so its §2 lists them and the link counts them."""
+    assert "off-route-line" not in one_view.drawing(nested_doc(), [], href={}).toggle
+    page = render_tree(two_routes(tmp_path / "g"))[PAGE]
+    assert "2 more statements are not on a route" in page and sum(placed(page).values()) == 2
 
 
 def test_a_reader_sees_nothing_between_the_fold_control_and_the_drawing(tmp_path: Path) -> None:

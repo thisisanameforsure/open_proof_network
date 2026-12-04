@@ -1,7 +1,7 @@
 # Open Proof Network — build instructions for Claude
 
 A distributed crowdsourced Lean 4 proof network for open mathematical problems, built spec-first.
-The protocol is decided (`docs/architecture_decisions.html`, decisions D-1 to D-36 with
+The protocol is decided (`docs/architecture_decisions.html`, decisions D-1 to D-38 with
 frozen identifiers); the implementation stack is locked (conventions §1). Everything in
 `engineering/` is about how to build it, not what it is (`engineering/README.md`). The workflow
 below is in force from the first line of code.
@@ -2131,6 +2131,93 @@ The law of the project:
   **Measure the safe-looking guard before keeping it**: "the graph must be rendered past every walked
   commit" spared 0 of 46, because the actor updates seconds after a merge and before its render; judging
   each unrendered commit's paths against the last rendered graph spared 44 with the same argument.
+- 2026-11-29 — F35 (imported proofs and groupings, decisions v3.53) from the owner's brief: a probe
+  first, then the spec, the amendment and the contracts in one day. Four things worth keeping.
+  **Probe the premise on a hosted runner before the spec**: one workflow on a draft pull request
+  built both first developments at the graph's pin and proved the network's statements by naming
+  the authors' theorems, which is what made "vendor it and name it" a design and not a hope. Its
+  first run failed on dependency order: with Mathlib required before a package written for an
+  older Lean, Lake took the older package's shared revisions, the olean cache missed and Mathlib
+  began compiling from source; require Mathlib last and assert `Mathlib.olean` exists after the
+  cache fetch. **A job's log cannot be read while it runs**; cancel it to read it. **Importing a
+  large development costs its whole environment**: one line naming Erdős 964's theorem peaked at
+  6.7 GiB against a 4 GiB cap, a number no build-time measurement gives. **Ask where the text
+  comes from before designing anchors**: one paper had CC BY LaTeX on arXiv, the other was a 1992
+  journal article with no source anywhere until the owner asked its author. And a question from
+  the owner can rest on a mix-up (a repository proving a different Erdős problem offered as the
+  Lean for this one): say what the thing actually proves before answering whether it can be used.
+- 2026-11-30 — F35's build tasks (T3–T9) landed overnight from nine worktree agents on one
+  committed contract, and the page for a written-up proof was designed in five rounds (draft F36).
+  Five things worth keeping. **A pilot of the real content is the best test of a record and a
+  brief**: two agents drafting real groupings for Erdős 753 and 964 found in twenty minutes that
+  the Lean proves far less than Alon's paper while its own comments say otherwise, that
+  `formalized` needs a middle value, that the gate refuses a heading with no members, and that
+  the brief's validation command did not run. **A fresh reader with no context finds what the
+  designer's screenshots cannot**: two "sceptical mathematician" agents given only the pages
+  found the network's own definitions shown nowhere, an AI's reading sitting above the line that
+  said nothing below was checked, a headline looser than its Lean, and a dozen counts that
+  disagreed; each round after a reader test was the one that mattered. **Checked and read must be
+  two boxes**, not two sentences. **An order written in a spec is a claim about the code**: the
+  intake had to go before the import, because a target that is only an `imports/` directory stops
+  the products, and only the agent building the command could see it. **A push cancels the run in
+  flight**: my ledger-only push to the pull request killed the hour-long real-toolchain tier 42
+  minutes in; batch docs commits locally while a run you need is going. Also: two agents wrote
+  rows for the same two error codes and a both-sides merge of a dict literal split a row in half
+  (ruff said so at once); and a paper's full text under its author's permission does not belong
+  in a public repository's mockups — keep those outside it.
+
+- 2026-12-02 — F38 (explanation videos, decisions v3.54) built and carried live in one sitting:
+  three worktree agents on a contract and a shared reader the lead wrote first. Three things worth
+  keeping. **A re-pin is only as wide as the queue**: 121 intake pull requests cut before it each
+  carried their own `gate-spec.json` at the old pin, so every merge left `main` with two pins and
+  `render.yml` refused every render until each queued branch was moved and a second re-pin swept
+  the 22 already merged (the 2026-09-17 lesson, paid at scale). Before a re-pin, count the open
+  pull requests that add a `gate-spec.json`. **CloudFront answers a long Comment with only
+  "Invalid request provided"**: a response-headers policy's Comment is at most 128 characters;
+  the stack rolled back and a test now holds the template. **zsh's `$b:t` ate a branch lookup
+  again** (`origin/$b:targets/...`), so a count of 123 "new" pins was 121 old: brace it, and
+  distrust a count that comes out all one way.
+
+
+- 2026-12-03 — F36 (the page for a proof beside its paper, decisions v3.55) built on F35: the lead wrote
+  `grouping/v2` and the gate's rules, one agent the TeX converter and the page, another the erdos-753 record.
+  Four things worth keeping. **A finding about someone's paper is a claim until it is traced to where the paper
+  uses it**: two of three "errors" reported from the formalization (a failing inequality, an omitted floor) are
+  harmless where the paper stands, and the video had already published one of them; the record of *every*
+  difference, with `material` and `cost`, is what forced the check. Trace before relaying to an author.
+  **A renamed field makes a dishonest red twice**: put the rename in with the old rules first, then the new
+  rules fail honestly. **A test fixture written while reading a paper echoes it**: scan the diff for six-word runs
+  of the source before any push, since the permission covers the record and not the test suite. **Check the
+  owner of a VM process before ending it**: a hung Docker left a `com.apple.Virtualization` process that was the
+  Claude app's, seen by `lsof`, not by its name.
+
+- 2026-12-03 — A guard can be green because it read almost nothing. The test that held AGENTS.md's MCP
+  appendix to the schemas matched 11 of 42 rows (an empty last cell broke its pattern), passed, and was
+  reported as covering the guide; so was a route check that never opened the guide (an older test did).
+  A test that scans a document asserts how much it read (`found == set(BY_NAME)`). And "the output
+  blocks are not compared", said after a grep that found nothing, was false: the runner was one import
+  away. An empty grep is not a finding (F10-T51).
+
+- 2026-12-03 — F36 carried live (graph re-pin 5822ab1e, source #2894, grouping #2900, page 200 at 15:22) and
+  F14-T38/T39, F09-T84 with it. Five things worth keeping. **A gap may never come**: the re-pin waited half an hour
+  for a moment with no post-merge job while agents submitted without a break. `publish` in gate.yml already
+  answers a pin that moves under a job (it dispatches a replay), so pushing was safe and cost about fifteen
+  replays; read the workflow before waiting on a rule written before it. **A full render is three minutes at 945
+  targets and loses to any busier `main`**: the first one under the new pin was refused six times and gave up, and
+  the products stood stale for an hour. **The next limit hides behind the one just fixed**: the handshake's 826
+  reads (F14-T38) had been masking a 4.7 MB answer Lambda refuses with a bare 500; read the function's own log, the
+  413 was one line. **Two requests on a busy graph read two heads**, so a smoke compares again before it calls a
+  difference a defect. **zsh ate a path a fourth time** (`$I:aaea…` is the `:a` modifier, and the image became an
+  absolute path): a script that writes pins runs under bash, with whole strings, and asserts what it wrote.
+- 2026-12-03 — The owner's feedback on the paper page and the video (F36-T7–T12): one page for a settled
+  problem. Three things worth keeping. **Two lists that must agree are drawn from one mapping**
+  (`explained.read`), and the mapping may honestly have no answer: 20 of 753's 32 labels say "not in the
+  video", because a neighbour's time would claim an explanation that is not there (Q10). **A name clash in
+  a script is invisible to every fast test**: `var player` beside `function player()` threw on load with the
+  fast tier green; run the browser tests after every script edit. **A static server without ranges sends
+  every seek to 0**, so "the place is not kept" was the test server's fault; use one with ranges before
+  debugging a player. And `-p no:logging` fails the tests that read stderr: 28 red tests were one flag.
+
 - 2026-12-01 — Eberhard's divisor-ratio paper (Erdős 964) went onto the graph as calibration target
   `erdos-964` in one evening (graph #2349–#2380), afresh from the paper because no licence grant
   for the existing Lean has arrived: root, the paper's theorem, ten step nodes, four proved and
@@ -2145,3 +2232,22 @@ The law of the project:
   literature node written from the citing paper is not the cited theorem until someone compares
   it**: (T) follows Eberhard's sentence, not the printed IMRN corollary; the record says so.
   Evidence in `engineering/evidence/eberhard-964/`.
+
+- 2026-12-03 — The owner asked for the existing Lean proof of Erdős 964 to be brought in overnight; what
+  could be done without the authors' grants was a dress rehearsal, and it is what made F35 real. Three
+  things worth keeping. **"Built, green in CI" on a fixture was four defects away from working on
+  Mathlib**: the first run on the real development (592 modules) found that nothing vendored a tree, that
+  one `leanchecker` on a module with 174 sub-modules is killed at 14 GiB and was reported as a kernel
+  rejection, and that the fix for the replay's speed broke the sandbox (`mktemp` under a root-owned
+  `/tmp`), which only CI's docker tier saw (F35-T13 to T17; import-rehearsal run 47024053104, READY in
+  three jobs). Rehearse a new mode on the real object, on a clone inside a runner, before the day it
+  matters. **A licence gap decides what may leave the runner, not whether to rehearse**: the sources were
+  fetched at run time, a placeholder grant lived only in the throwaway clone, the same record with
+  `grant: null` was asserted refused, and only logs and counts were uploaded. **A long CI run is a
+  window in which main moves**: the Lean tier takes two to three hours, and twice in one night another
+  session's merge (F38, decisions v3.54) made the branch conflict, which GitHub shows as a pull request
+  with no checks at all rather than a red one. Every conflict was two features adding beside each other
+  (a row, a tool, a code, a schema hash), so one script resolved 27 hunks as "ours, the closing line,
+  theirs"; the one number to re-measure was the tools-list budget. Read `mergeable` before waiting on a
+  run that never started. Left for the owner: the two grants, the imported target's id, and the
+  graph's import-build workflow (graph PR #2922, never run as a workflow).

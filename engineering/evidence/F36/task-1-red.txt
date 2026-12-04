@@ -1,0 +1,26 @@
+E       AssertionError: assert [] == ['grouping-leads-uncompared']
+E         
+E         Right contains one more item: 'grouping-leads-uncompared'
+E         Use -v to get more diff
+E       assert 'grouping-member-unknown' in []
+E        +  where [] = refused(PosixPath('/private/var/folders/ff/g8p6923n1_ncxpfx752fzs100000gn/T/pytest-of-mikehiggins/pytest-108/test_the_leading_statement_is_1/graph'), {'schema': 'group
+E       AssertionError: assert ['grouping-group-empty'] == []
+E         
+E         Left contains one more item: 'grouping-group-empty'
+E         Use -v to get more diff
+E       AssertionError: assert ['grouping-group-empty'] == []
+E         
+E         Left contains one more item: 'grouping-group-empty'
+E         Use -v to get more diff
+E       AssertionError: assert [] == ['grouping-anchor-unresolved']
+E         
+E         Right contains one more item: 'grouping-anchor-unresolved'
+E         Use -v to get more diff
+E       KeyError: 'import'
+FAILED gate/tests/test_grouping_v2.py::test_the_leading_statement_is_compared
+FAILED gate/tests/test_grouping_v2.py::test_the_leading_statement_is_a_node_of_the_target
+FAILED gate/tests/test_grouping_v2.py::test_a_heading_holds_no_lean_of_its_own
+FAILED gate/tests/test_grouping_v2.py::test_a_passage_may_be_carried_by_another_group
+FAILED gate/tests/test_grouping_v2.py::test_proof_lines_are_lines_of_the_source
+FAILED gate/tests/test_grouping_v2.py::test_an_external_theorem_is_named_and_not_resolved
+6 failed, 45 passed in 11.28s

@@ -38,7 +38,7 @@ def tutorial_phrase(ctx: Context) -> str:
     leaves it out because it is proved). Never a constant; an unreadable graph gives the generic
     words rather than failing the answer that carries them (C7)."""
     try:
-        names = precheck.tutorial_nodes(ctx)
+        names = precheck.named_tutorial_nodes(ctx)
     except ApiError as exc:
         log.warning("tutorial node not named: %s", exc.message)
         return TUTORIAL_UNNAMED

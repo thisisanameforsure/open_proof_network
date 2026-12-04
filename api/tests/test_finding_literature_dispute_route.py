@@ -368,7 +368,7 @@ def test_the_derived_context_inlines_a_proposals_summary_and_references(
     # so the whole bundle this compares is the default answer's.
     served = McpClient(harness).ok("get_node", {"node_id": MCP_NODE})
     assert served["context_source"] == "derived"
-    assert served["context"]["schema"] == "context/v11"
+    assert served["context"]["schema"] == "context/v13"
     proposed = served["context"]["literature_proposed"]
     assert proposed["summary"] == proposal_file["summary"]
     assert proposed["references"] == proposal_file["references"]

@@ -1,0 +1,261 @@
+# DRAFT (F35-T4). Not installed anywhere. Its home is the graph repository,
+# .github/workflows/import-build.yml (F35's task table), and the graph's workflows have no source
+# in this repository: they are written in the graph checkout and read by this repository's tests
+# from a graph ref. That checkout was not this task's to edit, so the workflow is drafted here
+# for the gate owner to review, place and push. Four things in it are the owner's to decide and
+# are marked OWNER below; nothing about permissions is guessed beyond what gate.yml already does.
+#
+# F35-R4, R5 (D-38 v3.53): build one imported development at its target's pin, replay every
+# module through the kernel, refuse a sorry or a foreign axiom under an entry theorem, and write
+# imports/<name>/attestation.json (signed by the gate key) and declarations.json. The oleans go
+# to the olean cache under the tree hash.
+#
+# Who may start it: the gate owner, by hand (workflow_dispatch). A pull request never runs it
+# (R2: the pull request gate does not build the development).
+#
+# Contributor Lean (C9, D-4 step 3): the development is built and judged only inside the image
+# the target's gate-spec.json pins by digest, pulled and never built here. The build step is
+# granted no secret and the checkout keeps no credential. The gate key reaches the one step that
+# signs (C8); the cache role is assumed only after that, in a job that runs no Lean; the deploy
+# key reaches only the step that pushes.
+name: import build
+
+run-name: "import build: ${{ inputs.target }}/${{ inputs.name }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "the target that holds the import"
+        required: true
+        type: string
+      name:
+        description: "the import's name under targets/<target>/imports/"
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  UV_VERSION: "0.12.10"
+
+concurrency:
+  group: import-build-${{ inputs.target }}-${{ inputs.name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build, replay and attest (in the pinned image)
+    # OWNER: R4 says the gate owner dispatches. workflow_dispatch already needs write access to
+    # the repository; this line narrows it to the one login the gate-specs name.
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350  # the job's own cap is 5 h (§6); the hosted runner's is 6
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.pin.outputs.commit }}
+      pin: ${{ steps.pin.outputs.pin }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Find the import, the image and the network commit its target pins
+        id: pin
+        env:
+          TARGET: ${{ inputs.target }}
+          NAME: ${{ inputs.name }}
+        run: |
+          set -euo pipefail
+          for value in "$TARGET" "$NAME"; do
+            printf '%s' "$value" | grep -Eq '^[a-z0-9][a-z0-9-]*$' \
+              || { echo "::error::not an identifier: $value"; exit 1; }
+          done
+          spec="targets/$TARGET/gate-spec.json"
+          [ -f "$spec" ] || { echo "::error::no target $TARGET on main"; exit 1; }
+          [ -f "targets/$TARGET/imports/$NAME/import.yaml" ] \
+            || { echo "::error::no import $NAME under $TARGET on main"; exit 1; }
+          if [ -e "targets/$TARGET/imports/$NAME/attestation.json" ]; then
+            echo "::error::$TARGET/$NAME is already attested; a rebuild at a new pin is the re-pin's act (F35-R13)"
+            exit 1
+          fi
+          pin="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['network_commit'])" "$spec")"
+          image="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('devcontainer_ref') or '')" "$spec")"
+          printf '%s' "$pin" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::$TARGET pins no network commit"; exit 1; }
+          printf '%s' "$image" | grep -Eq '@sha256:[0-9a-f]{64}$' || { echo "::error::$TARGET pins no image by digest"; exit 1; }
+          {
+            echo "pin=$pin"; echo "image=$image"; echo "commit=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the pinned network commit (D-35)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: thisisanameforsure/open_proof_network
+          ref: ${{ steps.pin.outputs.pin }}
+          path: network
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Make room for the Mathlib image and pull it (never built here)
+        env:
+          IMAGE: ${{ steps.pin.outputs.image }}
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+          docker pull --quiet "$IMAGE"
+
+      - name: Build, replay and judge the import (no secret in this step)
+        env:
+          PYTHONPATH: network/gate
+          OPN_RUNNER: hosted
+          TARGET: ${{ inputs.target }}
+          NAME: ${{ inputs.name }}
+          IMAGE: ${{ steps.pin.outputs.image }}
+        run: |
+          set -euo pipefail
+          uv sync --frozen --project network --quiet
+          if ! uv run --frozen --project network python -m opn_gate.cli --help 2>&1 \
+            | grep -Eq '[{,]import-build[,}]'; then
+            echo "::error::the pinned network predates opn-gate import-build (F35-T4); re-pin first"
+            exit 1
+          fi
+          status=0
+          uv run --frozen --project network python -m opn_gate.cli import-build \
+            --graph . --target "$TARGET" --name "$NAME" --commit HEAD \
+            --sandbox --image "$IMAGE" --no-build \
+            --out "$RUNNER_TEMP/import-build" > "$RUNNER_TEMP/import-build.json" || status=$?
+          cat "$RUNNER_TEMP/import-build.json"
+          {
+            echo "## Import build: \`$TARGET/$NAME\`"
+            echo
+            echo '```json'
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); d.pop('cache',None); print(json.dumps(d,indent=2,ensure_ascii=False)[:6000])" "$RUNNER_TEMP/import-build.json" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # The one step that reads the gate key (C8). It signs the record the step above left in
+      # the checkout, in place, with the pinned gate, and verifies it against keys/gate.pub.
+      - name: Sign with the gate key (the only step that sees it)
+        env:
+          OPN_GATE_SIGNING_KEY: ${{ secrets.OPN_GATE_SIGNING_KEY }}
+          PYTHONPATH: network/gate
+          TARGET: ${{ inputs.target }}
+          NAME: ${{ inputs.name }}
+        run: |
+          set -euo pipefail
+          record="targets/$TARGET/imports/$NAME/attestation.json"
+          uv run --frozen --project network python -m opn_gate.cli sign \
+            --attestation "$record" --public-key keys/gate.pub --out "$record"
+
+      - name: Keep the packed oleans for the upload job, and the two records
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: import-${{ inputs.target }}-${{ inputs.name }}
+          path: |
+            ${{ runner.temp }}/import-build/cache/
+            ${{ runner.temp }}/import-build.json
+            targets/${{ inputs.target }}/imports/${{ inputs.name }}/attestation.json
+            targets/${{ inputs.target }}/imports/${{ inputs.name }}/declarations.json
+          if-no-files-found: error
+          retention-days: 14
+
+      # OWNER: the other bot-written files (attestations, products, outlines) are committed to
+      # main with the write deploy key, which the ruleset lets bypass; this follows them. The
+      # alternative is a pull request by the App, which needs a mode that accepts these two
+      # files from the job and from nothing else (F35-R5: "nothing may submit this file"), and
+      # that mode is T3's to rule on. As drafted: one commit, exactly two new files, refused if
+      # the import's record or tree moved on main since the build.
+      - name: Commit the attestation and the declaration index (with the write deploy key)
+        env:
+          OPN_GRAPH_DEPLOY_KEY: ${{ secrets.OPN_GRAPH_DEPLOY_KEY }}
+          TARGET: ${{ inputs.target }}
+          NAME: ${{ inputs.name }}
+          BASE: ${{ steps.pin.outputs.commit }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/deploy_key"' EXIT  # C8: on every path out of this step
+          dir="targets/$TARGET/imports/$NAME"
+          # The build may have added these two files and nothing else.
+          git diff --quiet || { echo "::error::a tracked file changed during the build"; git status --short; exit 1; }
+          changed="$(git status --porcelain --untracked-files=all -- targets)"
+          expected="$(printf '?? %s\n?? %s' "$dir/attestation.json" "$dir/declarations.json")"
+          if [ "$changed" != "$expected" ]; then
+            echo "::error::the checkout holds more than the two records:"; printf '%s\n' "$changed"; exit 1
+          fi
+          printf '%s\n' "$OPN_GRAPH_DEPLOY_KEY" > "$RUNNER_TEMP/deploy_key"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git remote set-url origin "git@github.com:${GITHUB_REPOSITORY}.git"
+          git config user.name "opn-gate"
+          git config user.email "opn-gate@users.noreply.github.com"
+          git add "$dir/attestation.json" "$dir/declarations.json"
+          git commit --quiet -m "import: $TARGET/$NAME attested at ${BASE:0:12}"
+          for attempt in 1 2 3 4 5 6; do
+            if git push --quiet origin HEAD:main; then exit 0; fi
+            git fetch --quiet origin main
+            # The record names the tree it attests; if either moved on main, this run is stale.
+            if ! git diff --quiet "$BASE" origin/main -- "$dir/import.yaml" "$dir/src" \
+              || git cat-file -e "origin/main:$dir/attestation.json" 2>/dev/null; then
+              echo "::error::$dir moved on main since the build; nothing pushed"; exit 1
+            fi
+            git rebase --quiet origin/main
+          done
+          echo "::error::main kept moving; the records are in the artifact"; exit 1
+
+  cache:
+    name: publish the import's oleans to the olean cache (F10; runs no Lean)
+    needs: build
+    if: vars.OPN_CACHE_UPLOAD_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write  # the upload assumes a role through OIDC (C8 item 4)
+    steps:
+      - name: Check out the network commit the build ran
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: thisisanameforsure/open_proof_network
+          ref: ${{ needs.build.outputs.pin }}
+          path: network
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      # OWNER: pin by commit sha, as every action here is (no workflow of the graph or of
+      # the network uses download-artifact yet, so there is no pin to copy).
+      - uses: actions/download-artifact@PIN-BY-COMMIT-SHA
+        with:
+          name: import-${{ inputs.target }}-${{ inputs.name }}
+          path: packed
+
+      - name: Assume the cache upload role (OIDC, no stored key)
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ vars.OPN_CACHE_UPLOAD_ROLE_ARN }}
+          aws-region: ${{ vars.OPN_AWS_REGION }}
+
+      # OWNER: the role's policy was written for <target>/<commit>/… and <target>/index.json;
+      # the import's keys are <target>/imports/<name>/<tree sha256>/<pin>/…. Check that the
+      # role's resource pattern covers them before the first run.
+      - name: Upload what the build packed, held to its own manifest first
+        env:
+          PYTHONPATH: network/gate
+          TARGET: ${{ inputs.target }}
+          NAME: ${{ inputs.name }}
+        run: |
+          set -euo pipefail
+          uv sync --frozen --project network --quiet
+          packed="$(find packed -type d -name cache | head -1)"
+          uv run --frozen --project network python -m opn_gate.cli import-build \
+            --graph . --target "$TARGET" --name "$NAME" \
+            --upload "$packed" \
+            --bucket "${{ vars.OPN_CACHE_BUCKET }}" --prefix "${{ vars.OPN_CACHE_PREFIX }}"

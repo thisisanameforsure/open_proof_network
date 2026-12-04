@@ -361,6 +361,8 @@ def test_merge_line_table() -> None:
         "review-signature": None,
         "review-job": None,
         "pair-proof": "review",  # F26-T16 (R8, Q22): a settled pair direction is review work
+        "import": None,  # F35-T3: vendoring an imported development earns nothing
+        "source": None,  # F35-T7 (D-37 v3.53): a paper's source text is not an artifact
     }
     assert set(expected) == set(typing.get_args(modes.Mode))
     assert getattr(ledger, "MERGE_LINES", None) == expected

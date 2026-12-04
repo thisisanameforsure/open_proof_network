@@ -263,6 +263,23 @@ def test_manual_blocks_are_the_known_two() -> None:
     assert all(s.command.tags <= {"lean", "manual"} for s in plan), "unknown block tag"
 
 
+def _shown(tmp_path: Path, documented: str) -> Any:
+    """One block that prints a Lean file, documented as ``documented``; its outcome."""
+    (tmp_path / "Statement.lean").write_text("/-! header -/\n\ntheorem t : True := by\n  sorry\n")
+    markdown = f'```sh\ncat "Statement.lean"\n```\n\n```output\n{documented}```\n'
+    plan = walkthrough.steps(walkthrough.blocks(markdown))
+    env = config.child_environment(drop=config.GIT_REPO_VARIABLES)
+    return walkthrough.run(plan, env, cwd=tmp_path)[0]
+
+
+def test_a_lean_file_is_shown_whole(tmp_path: Path) -> None:
+    """The guide printed the tutorial's statement without its header comment, which a proof must
+    keep byte for byte, and the fragments rule could not see a line left out."""
+    assert _shown(tmp_path, "theorem t : True := by\n  sorry\n").status == "drifted"
+    whole = "/-! header -/\n\ntheorem t : True := by\n  sorry\n"
+    assert _shown(tmp_path, whole).status == "passed"
+
+
 def test_fast_check_section() -> None:
     """F13-AC10: the fast check is documented where an agent iterates, after the precheck: it
     names AXLE as a third party, says the answer is not a verdict and the text leaves the network,
@@ -288,7 +305,7 @@ def test_fast_check_section() -> None:
         assert needle in section, f"the fast-check section does not say {needle!r}"
     assert "```sh manual" not in section, "the fast-check command must run in the AC1 walkthrough"
     appendix = markdown[markdown.index("## Appendix: the MCP tools") :]
-    assert "| `check_lean` | `POST /check` |" in appendix
+    assert re.search(r"^\| `check_lean\([^`]*\)` \| `POST /check` \|", appendix, flags=re.M)
 
 
 # --- AC1 -----------------------------------------------------------------------------------------

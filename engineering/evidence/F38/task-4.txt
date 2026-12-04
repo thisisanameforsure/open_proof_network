@@ -1,0 +1,68 @@
+F38-T4 — the site half: the Watch section, the manifest check, the media policy (R6-R9; AC5-AC7)
+
+== RED (2026-12-02), seam in at today's behaviour (TargetView.explanation=None, watch_section returns "", $watch in target.html) ==
+$ uv run --frozen pytest -q site/tests/test_watch.py -p no:cacheprovider
+E       AssertionError: the page has no Watch section
+E       assert None is not None
+E       AssertionError: the page has no Watch section
+E       assert None is not None
+E       AssertionError: the page has no Watch section
+E       assert None is not None
+E       AssertionError: the page has no Watch section
+E       assert None is not None
+E       AssertionError: the page has no Watch section
+E       assert None is not None
+E       AssertionError: the page has no Watch section
+E       assert None is not None
+E           KeyError: 'media-src'
+FAILED site/tests/test_watch.py::test_the_page_plays_the_head_version_from_the_media_store
+FAILED site/tests/test_watch.py::test_the_label_names_the_drafter_and_says_it_is_unsigned
+FAILED site/tests/test_watch.py::test_every_part_with_its_statements - Assert...
+FAILED site/tests/test_watch.py::test_the_transcript_marks_a_context_row - As...
+FAILED site/tests/test_watch.py::test_a_signature_names_its_signer - Assertio...
+FAILED site/tests/test_watch.py::test_a_signature_on_a_superseded_version_does_not_sign_the_head
+FAILED site/tests/test_watch.py::test_media_policy - KeyError: 'media-src'
+7 failed, 2 passed in 1.87s
+(the two passing are the negative cases: open root, no explanation; every guard — root proved — passed, so each red is the missing behaviour)
+
+== RED, browser (AC6), seam at today's behaviour: watch.js replaced by a no-op for one run ==
+$ uv run --frozen --with 'playwright==1.58.0' python -m pytest -q site/tests/test_watch_browser.py -p no:cacheprovider
+FAILED site/tests/test_watch_browser.py::test_a_matching_manifest_makes_each_part_a_jump
+FAILED site/tests/test_watch_browser.py::test_a_manifest_that_does_not_match_shows_no_player[tampered]
+FAILED site/tests/test_watch_browser.py::test_a_manifest_that_does_not_match_shows_no_player[missing]
+3 failed in 103.48s (0:01:43)
+(each times out waiting for the script to decide: no jumps drawn, player never hidden on a tampered
+or missing manifest)
+
+== GREEN ==
+$ uv run --frozen pytest -q site/tests/test_watch.py site/tests/test_finding_csp_fonts.py site/tests/test_f22_in_review.py site/tests/test_finding_cache_headers.py site/tests/test_escaping.py -p no:cacheprovider
+28 passed
+$ uv run --frozen --with 'playwright==1.58.0' python -m pytest -q site/tests/test_watch_browser.py -p no:cacheprovider
+4 passed (good manifest -> jumps 0:00, 0:01 and a click on p2 moves currentTime to >= 1.49;
+tampered and missing -> player hidden, "The video is unavailable.", no jumps, video src removed;
+at 390 wide nothing in the section is wider than it)
+$ uv run --frozen pytest site/tests -m "not lean and not docker" -p no:cacheprovider -q
+1157 passed, 91 skipped (before the final lint-only reformat)
+$ make lint  -> All checks passed!
+$ make types -> Success (gate 494, api 325, site 190 files)
+
+One defect the browser found that no fast test could: a jump clicked before the video had its
+metadata was dropped (currentTime read 0.0997 after seeking to 1.5); watch.js now waits for
+loadedmetadata before setting the time.
+
+== CSP (site/infra/site.cfn.yaml and site/tools/check_deploy.py, held equal by the test) ==
+before: default-src 'none'; connect-src ${Connect}; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'
+        Connect: !If [HasService, !Ref ServiceOrigin, "'none'"]
+after:  default-src 'none'; connect-src ${Connect}; media-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'
+        Connect: !If [HasService, !Sub "'self' ${ServiceOrigin}", "'self'"]
+site-deploy.yml: the --delete sync gains --exclude "media/*".
+links.py: <track> is a void element (the balance check read </video> as unbalanced).
+
+== Screenshots (OPN_SHOTS=engineering/evidence/F38, the good-manifest case, a 3 s VP9 test card) ==
+watch-1280.png: "Watch", the record's title, the video (0:00 / 0:03 controls) with the label to its
+  right ("An AI system drafted this explanation, and a synthetic voice reads it. Drafted with
+  claude-opus-5-5 through opn-studio <b>bold</b>." — the fixture's markup shown as text) and
+  "Not signed. It may be wrong." in rust; under them the two parts, each with its time button
+  (0:00, 0:01), title, says (the fixture's <script> payload shown as text) and About: links;
+  Transcript folded.
+watch-390.png: the same in one column, the label under the video, the time buttons 44 px tall.

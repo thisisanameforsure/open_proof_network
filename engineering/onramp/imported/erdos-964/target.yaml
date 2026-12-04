@@ -1,0 +1,56 @@
+schema: target/v4
+id: erdos-964-imported
+title: 'Erdős problem 964: ratios of consecutive divisor counts are dense (Eberhard), with the Lean its authors wrote'
+informal: null
+paraphrase: 'Are the ratios d(n+1)/d(n) of consecutive values of the divisor function dense in (0, infinity)? Yes: Eberhard showed that every positive rational is d(n+1)/d(n) for infinitely many n.'
+track: formalization
+origin: imported
+source:
+  kind: erdos
+  ref: Erdős problem 964
+  url: https://www.erdosproblems.com/964
+curator: thisisanameforsure
+prior_art:
+  arxiv_query: null
+  forum_url: https://www.erdosproblems.com/964
+  summary: 'A settled result whose proof exists in Lean, taken in with that Lean (D-38). The
+    question is from P. Erdős, Some problems on number theory, Congr. Numer. 54 (1986), 225-244.
+    It was answered by S. Eberhard, Ratios of consecutive values of the divisor function,
+    arXiv:2505.00727, who proves more: every positive rational is d(n+1)/d(n) for infinitely
+    many n. The paper''s one cited input is its Theorem 1, a case of Corollary 2.1 of D. A.
+    Goldston, S. W. Graham, J. Pintz and C. Y. Yıldırım, Int. Math. Res. Not. IMRN 2011, no. 7,
+    1439-1450. The Lean development proves both the paper''s argument and that theorem. The
+    statements here are the network''s own, written with Mathlib''s divisor count and no
+    definitions; each is proved by a short term that names a theorem of the development.'
+library_coverage:
+  mathlib_sha: 0df444a360eaa60ab8c11dca51a86af692955474
+  missing_prerequisites: []
+provenance:
+  statement_source: network
+  author: Open Proof Network
+  adversarially_reviewed: false
+  upstream_commit: null
+sources:
+- kind: erdos
+  url: https://www.erdosproblems.com/964
+  accessed: '2026-12-01'
+  licence: none-stated
+  attribution: 'T. F. Bloom, Erdős Problem #964, https://www.erdosproblems.com/964'
+  quote_policy: cite
+- kind: arxiv
+  url: https://arxiv.org/abs/2505.00727
+  accessed: '2026-12-01'
+  licence: CC-BY-4.0
+  attribution: 'S. Eberhard, Ratios of consecutive values of the divisor function, arXiv:2505.00727v2'
+  quote_policy: quote
+attack_routes:
+- 'the literature proof, imported: S. Eberhard, arXiv:2505.00727, with the Goldston, Graham, Pintz and Yıldırım theorem it cites'
+posting: null
+domains:
+- number-theory
+qa_summary: null
+classification:
+  arxiv:
+  - math.NT
+  msc2020:
+  - 11N64

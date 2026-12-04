@@ -182,7 +182,7 @@ def test_the_products_are_the_next_versions_without_the_field(tmp_path: Path) ->
     file_claim(root, PATH_CLAIM, stmt_ref=DEEP, ancestor=ROOT)
     gdoc, fdoc, bundles = docs(generate(root))
     assert (gdoc["schema"], fdoc["schema"]) == ("graph/v16", "frontier/v8")  # v16: F32-T6
-    assert {b["schema"] for b in bundles} == {"context/v11"}
+    assert {b["schema"] for b in bundles} == {"context/v13"}  # v12: F35-T8
     for doc in (gdoc, fdoc, *bundles):
         assert schemas.violations(doc, doc["schema"]) == [], doc["schema"]
     for row in (*gdoc["nodes"], *fdoc["entries"], *bundles):
@@ -190,7 +190,14 @@ def test_the_products_are_the_next_versions_without_the_field(tmp_path: Path) ->
 
 
 def test_the_new_schemas_publish_no_circularity_field() -> None:
-    for schema_id in ("graph/v15", "graph/v16", "frontier/v8", "context/v11"):
+    for schema_id in (
+        "graph/v15",
+        "graph/v16",
+        "frontier/v8",
+        "context/v11",
+        "context/v12",
+        "context/v13",
+    ):
         text = json.dumps(schemas.load_schema(schema_id)["properties"])
         assert '"circular"' not in text and '"circular_below"' not in text, schema_id
 

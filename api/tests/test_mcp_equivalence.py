@@ -308,6 +308,70 @@ LITERATURE = {
 }
 
 
+#: F35-T8: a grouping over the fixture node, as a contributor sends it; and one already on
+#: the record, for the signature.
+GROUPING = {
+    "target_id": TARGET,
+    "title": "Two readings of the fixture",
+    "summary": "The fixture's one statement, read.",
+    "leads": NODE,
+    "documents": [],
+    "groups": [
+        {
+            "id": "swap",
+            "title": "Reassociation",
+            "summary": "The one statement of the fixture.",
+            "kind": "agent-proposed",
+            "parent": None,
+            "members": [{"node": NODE}],
+            "anchor": None,
+            "coverage": "full",
+            "covered_by": None,
+            "why": None,
+            "route": None,
+            "basis": "read",
+            "short": None,
+        }
+    ],
+    "comparisons": [
+        {
+            "group": "swap",
+            "member": {"node": NODE},
+            "document_says": "the statement",
+            "lean_says": "the same statement",
+            "relation": "equal",
+            "material": False,
+            "cost": None,
+        }
+    ],
+    "drafted_with": None,
+    "supersedes": None,
+}
+MERGED_GROUPING = yaml.safe_dump(
+    {
+        "schema": "grouping/v2",
+        "target": TARGET,
+        **{k: v for k, v in GROUPING.items() if k not in ("target_id", "drafted_with")},
+        "author": "carol",
+        "drafted_with": None,
+        "date": "2026-11-29",
+    },
+    sort_keys=False,
+).encode()
+MERGED_GROUPING_HASH = schemas.content_hash(MERGED_GROUPING)
+
+
+def with_grouping(h: Harness, token: str) -> dict[str, Any]:
+    """F35-T8: alice an active steward of the target and one grouping on the record, so her
+    login may sign it."""
+    seed_stewards(h, ("alice", steward.COMMIT))
+    path = f"targets/{TARGET}/groupings/{MERGED_GROUPING_HASH}.yaml"
+    h.githost.files[path] = MERGED_GROUPING
+    h.context.files.clear()
+    h.context.listings.clear()
+    return {}
+
+
 @functools.cache
 def approval_env() -> dict[str, str]:
     """One throwaway approval key for the process, generated the way the route's tests do."""
@@ -352,6 +416,44 @@ def with_pin(h: Harness, token: str) -> dict[str, Any]:
     h.githost.files[f"targets/{TARGET}/gate-spec.json"] = schemas.canonical_json(
         samples.gate_spec(mathlib_sha=PIN)
     )
+    h.context.files.clear()
+    return {}
+
+
+PROVED_ROOT = "already-proved"  # proved in the fixture's graph.json, made its root below
+#: F38-T3: the script of an explanation of the fixture target, filed by ``alice``.
+EXPLANATION = (
+    "schema: explanation/v1\n"
+    f"target: {TARGET}\n"
+    "supersedes: null\n"
+    "author: alice\n"
+    "drafted_with: null\n"
+    "date: '2026-12-02'\n"
+    "licence: CC-BY-4.0\n"
+    f"read_at: {'a' * 40}\n"
+    "title: The fixture, explained\n"
+    "voice: {provider: example, voice_id: v1, rate: 100}\n"
+    "row_pause: 0.5\n"
+    f"media: {{video: '{'1' * 64}', manifest: '{'2' * 64}', captions: '{'3' * 64}', "
+    "seconds: 30}\n"
+    "parts:\n"
+    "- id: p1\n"
+    "  title: The root\n"
+    "  says: It holds.\n"
+    "  kind: part\n"
+    f"  statements: [{{id: {PROVED_ROOT}, hash: '{'6' * 64}'}}]\n"
+    "  rows:\n"
+    "  - {id: p1r1, narration: It holds., screen: 'True', context: false, speaks_formula: false}\n"
+)
+
+
+def with_proved_root(h: Harness, token: str) -> dict[str, Any]:
+    """F38-T3: the fixture's graph.json with a proved node as its root, so an explanation of the
+    target is fileable."""
+    path = f"targets/{TARGET}/graph.json"
+    graph = json.loads(h.githost.files[path])
+    graph["root"] = PROVED_ROOT
+    h.githost.files[path] = json.dumps(graph).encode()
     h.context.files.clear()
     return {}
 
@@ -505,6 +607,21 @@ WRITES: dict[str, tuple[dict[str, Any], str, dict[str, Any], Setup]] = {
         {"lean": "theorem OpnProp.c : True := trivial\n", "models": [], "read_others": False},
         with_review,
     ),
+    # F35-T8 (D-35, D-37 v3.53): the groupings pair, body for body.
+    "submit_grouping": (GROUPING, "POST /groupings", GROUPING, no_setup),
+    "sign_grouping": (
+        {"target_id": TARGET, "grouping": MERGED_GROUPING_HASH},
+        "POST /groupings/signatures",
+        {"target_id": TARGET, "grouping": MERGED_GROUPING_HASH},
+        with_grouping,
+    ),
+    # F38-T3 (D-35 v3.54): an explanation, body for body, on a target whose root is proved.
+    "submit_explanation": (
+        {"target_id": TARGET, "record": EXPLANATION},
+        "POST /explanations",
+        {"target_id": TARGET, "record": EXPLANATION},
+        with_proved_root,
+    ),
 }
 
 #: F09-T24: ``confirm_literature`` signs with the approval key, so its two harnesses need one
@@ -513,6 +630,7 @@ WRITES: dict[str, tuple[dict[str, Any], str, dict[str, Any], Setup]] = {
 ENV_FOR: dict[str, Callable[[], dict[str, str]]] = {
     "confirm_literature": approval_env,
     "set_display_name": approval_env,  # F25-T4: signed with the approval key as well
+    "sign_grouping": approval_env,  # F35-T8: idem
 }
 
 

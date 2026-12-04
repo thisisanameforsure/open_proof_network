@@ -96,8 +96,11 @@ jobs:
         if: steps.stale.outputs.deploy == 'true'
         run: |
           set -euo pipefail
+          # F38-R9: media/ is the media store the studio writes (D-36 v3.54); the --delete sync
+          # must never remove or replace it, and the generator never writes there.
           aws s3 sync out "s3://${{ vars.OPN_SITE_BUCKET }}" --delete \
-            --cache-control "public, max-age=60" --exclude "rendered-from.txt"
+            --cache-control "public, max-age=60" --exclude "rendered-from.txt" \
+            --exclude "media/*"
           aws s3 cp out/rendered-from.txt "s3://${{ vars.OPN_SITE_BUCKET }}/rendered-from.txt" \
             --cache-control "no-cache" --content-type "text/plain"
           aws cloudfront create-invalidation \

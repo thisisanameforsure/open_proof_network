@@ -1,0 +1,553 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openproof.network/schemas/grouping/v2.json",
+  "title": "grouping/v2",
+  "description": "targets/<id>/groupings/<sha256>.yaml (D-37 v3.55; F36-R1): one reading of a target's Lean against a paper. As grouping/v1, and it can say more honestly how much of each passage the Lean has: `coverage` (full, part, none) replaces `formalized`, with a reason for what is absent; a group may be a heading only; `route` says the Lean proves it another way; `basis` says how closely the drafter read it; `comparisons` replaces `differences` and may say that two statements were compared and are equal, and whether a difference is material. Commentary on structure: checked for form, never evidence, unverified until a steward of the target or a curator signs it (grouping-signature/v1). Content-hashed, attributed, immutable; corrected by a record that supersedes it. Any number may coexist. grouping/v1 was never on a graph.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "title",
+    "summary",
+    "leads",
+    "documents",
+    "groups",
+    "comparisons",
+    "author",
+    "drafted_with",
+    "date",
+    "supersedes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "grouping/v2"
+    },
+    "target": {
+      "$ref": "#/$defs/identifier"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "summary": {
+      "description": "the verdict in one or two sentences: what of the document the Lean proves",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "leads": {
+      "description": "the node whose statement opens the page: the document's own theorem where the target has it, else the root. It is proved or not as the graph says; this field claims nothing",
+      "$ref": "#/$defs/identifier"
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "authors",
+          "url",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/identifier"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "authors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://[^\\s]+$",
+            "maxLength": 300
+          },
+          "source": {
+            "description": "the held source (targets/<id>/sources/<sha256>/) the anchors resolve against, or null: the document is cited only, anchored by section and page, never quoted (F35-R11)",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/sha256"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "short",
+          "summary",
+          "kind",
+          "parent",
+          "members",
+          "anchor",
+          "coverage",
+          "covered_by",
+          "why",
+          "route",
+          "basis"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/identifier"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "kind": {
+            "enum": [
+              "statement",
+              "proof-step",
+              "cited-result",
+              "definitions",
+              "plumbing",
+              "agent-proposed"
+            ]
+          },
+          "parent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/identifier"
+              }
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/member"
+            }
+          },
+          "anchor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "document"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "label"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "lines"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "section"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "page"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "document": {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  "label": {
+                    "description": "a \\label of the held source",
+                    "type": "string",
+                    "pattern": "^[^\\s{}\\\\]+$",
+                    "maxLength": 100
+                  },
+                  "lines": {
+                    "description": "a line range of the held source's main file, first to last, from 1",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "section": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "quote": {
+                    "description": "a short phrase of the held source at the anchor, verbatim",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "proof_lines": {
+                    "description": "where in the main file the document proves it, first line to last",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              }
+            ]
+          },
+          "short": {
+            "description": "one line for the results list, in words",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            ]
+          },
+          "coverage": {
+            "description": "how much of what the document says here the Lean proves; only a group whose comparisons are equal or immaterial reads as the paper has it",
+            "enum": [
+              "full",
+              "part",
+              "none"
+            ]
+          },
+          "covered_by": {
+            "description": "another group whose Lean carries this passage, when it has no Lean of its own",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/identifier"
+              }
+            ]
+          },
+          "why": {
+            "description": "one sentence: why the Lean has none or only part of it. Required when coverage is none or part",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            ]
+          },
+          "route": {
+            "description": "one sentence when the Lean proves this another way than the document; null when it follows it",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            ]
+          },
+          "basis": {
+            "description": "how closely the drafter read the group's Lean",
+            "enum": [
+              "read",
+              "read-in-part",
+              "names-only"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "coverage": {
+                  "enum": [
+                    "part",
+                    "none"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "why": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "comparisons": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "group",
+          "member",
+          "document_says",
+          "lean_says",
+          "relation",
+          "material",
+          "cost"
+        ],
+        "properties": {
+          "group": {
+            "$ref": "#/$defs/identifier"
+          },
+          "member": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/member"
+              }
+            ]
+          },
+          "document_says": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "lean_says": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "relation": {
+            "description": "the Lean's statement relative to the document's",
+            "enum": [
+              "equal",
+              "stronger",
+              "weaker",
+              "more-general",
+              "different-definition",
+              "partial"
+            ]
+          },
+          "material": {
+            "description": "whether a reader of the document would want to know; false for a difference that changes nothing they rely on. An equal comparison is never material",
+            "type": "boolean"
+          },
+          "cost": {
+            "description": "what the difference changes for the reader, or null",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "relation": {
+                  "const": "equal"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "material": {
+                  "const": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      "description": "statements compared, whether they differ or not; at least one has the `leads` node as its member, since that statement is the first a reader meets (F36-R2)",
+      "minItems": 1
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "drafted_with": {
+      "description": "the model that drafted it, or null (D-23)",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      ]
+    },
+    "date": {
+      "$ref": "#/$defs/day"
+    },
+    "supersedes": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/sha256"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 100
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$",
+      "maxLength": 300
+    },
+    "lean_name": {
+      "type": "string",
+      "pattern": "^[^\\s.]+(\\.[^\\s.]+)*$",
+      "maxLength": 300
+    },
+    "member": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "node"
+          ],
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/identifier"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "import",
+            "declaration"
+          ],
+          "properties": {
+            "import": {
+              "$ref": "#/$defs/identifier"
+            },
+            "declaration": {
+              "$ref": "#/$defs/lean_name"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "import",
+            "modules"
+          ],
+          "properties": {
+            "import": {
+              "$ref": "#/$defs/identifier"
+            },
+            "modules": {
+              "description": "module prefixes: every declaration of those modules and of those beneath them",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": {
+                "$ref": "#/$defs/module"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "external"
+          ],
+          "properties": {
+            "external": {
+              "description": "a theorem outside the target and its imports that does real work here, by its Lean name (Mathlib's, say); named, not resolved",
+              "$ref": "#/$defs/lean_name"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

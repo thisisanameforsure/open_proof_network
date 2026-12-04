@@ -1,0 +1,1103 @@
+schema: grouping/v1
+target: erdos-964
+title: Eberhard's paper on ratios of consecutive divisor counts against the Lean
+documents:
+- id: eberhard
+  title: Ratios of consecutive values of the divisor function
+  authors:
+  - Sean Eberhard
+  url: https://arxiv.org/abs/2505.00727
+  source: f2e069a5a95f0e00bbee5ae8b22e582f8cd48b6cd1681ba0cc0fc39527e30f4f
+- id: ggpy
+  title: Small gaps between almost primes, the parity problem, and some conjectures of Erdős on consecutive integers
+  authors:
+  - Daniel A. Goldston
+  - Sidney W. Graham
+  - Janos Pintz
+  - Cem Y. Yıldırım
+  url: https://doi.org/10.1093/imrn/rnq124
+  source: null
+groups:
+- id: erdos-density
+  title: 'Erdős''s conjecture: the ratios are dense in $(0,\infty)$'
+  summary: 'The statement Erdős asked for, which the paper''s result implies at once. This is the Lean''s final
+    theorem erdos_964: $(0,\infty)$ lies in the closure of $\{\tau(n+1)/\tau(n):n>0\}$. It follows from the paper''s
+    result by three short lemmas (a value taken infinitely often is taken once; the positive rationals are dense).
+    The paper does not write this deduction out.'
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.R_set_subset_divisor_ratios
+  - import: eberhard-gpy
+    declaration: Erdos964.divisor_ratios_contains_all_pos_rats
+  - import: eberhard-gpy
+    declaration: Erdos964.pos_rats_dense_in_pos_reals
+  - import: eberhard-gpy
+    declaration: Erdos964.erdos_964
+  - import: eberhard-gpy
+    declaration: Erdos964.ErdosProblem964
+  anchor:
+    document: eberhard
+    lines:
+    - 112
+    - 112
+    quote: '``everywhere dense in $(0, \infty)$'''''
+  formalized: true
+- id: result
+  title: 'The paper''s result: every positive rational is attained infinitely often'
+  summary: The theorem of the paper, stated in its abstract and introduction but in no theorem environment. In Lean
+    it is R_set_contains_pos_rationals, which takes the GGPY statement as a hypothesis; applied to the proved theorem
+    goldston_graham_pintz_yildirim it is the paper's result. No named declaration states it without the hypothesis.
+    Its proof is the groups that follow, in the paper's order.
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.R_set_contains_pos_rationals
+  anchor:
+    document: eberhard
+    lines:
+    - 113
+    - 113
+    quote: for every rational $x > 0$ there are infinitely many solutions to $d(n+1)/d(n) = x$
+  formalized: true
+- id: ggpy
+  title: 'Theorem 1 (Goldston, Graham, Pintz, Yıldırım): two of three linear forms are simultaneously $r_i$ times
+    a product of two large primes'
+  summary: 'The one result the paper cites and does not prove. The Lean states it as the proposition GoldstonGrahamPintzYildirimStatement
+    and proves it, in module GGPYUnconditional, as goldston_graham_pintz_yildirim. That proof is the child groups
+    below: 172 further local modules that it imports, and the BoundedGaps library. It is far larger than everything
+    else here together.'
+  kind: cited-result
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.GoldstonGrahamPintzYildirimStatement
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.GGPYUnconditional
+  anchor:
+    document: eberhard
+    label: thm:GGPY
+    lines:
+    - 116
+    - 123
+    quote: Then there are indices $i,j$ with $1 \le i < j \le 3$ such that there are infinitely many positive integers
+      $x$ with both $L_i(x) / r_i, L_j(x) / r_j \in E_2(C)$,
+  formalized: true
+- id: gpy-reduction
+  title: 'GGPY: reduction to an admissible triple of forms, and the final extraction'
+  summary: 'Read in part. GPYReduction derives the prescribed-factor statement from AdmissibleSemiprimeTriples:
+    for positive, pairwise non-proportional forms $A_it+B_i$ with no fixed prime divisor, two are simultaneously
+    in $E_2(C)$ for infinitely many $t$. Admissibility chooses the progression by the Chinese remainder theorem
+    modulo $r_i^2$. The other three modules (by title) hold the checked sieve polynomial, its integral and the step
+    from a positive weighted excess to two events. The section is as Eberhard cites it; GGPY''s text is not held.'
+  kind: cited-result
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.Admissibility
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.GGPYIntegralComparison
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.GPYReduction
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SievePolynomial
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.WeightedPairExtraction
+  anchor:
+    document: ggpy
+    section: Corollary 2.1
+  formalized: true
+- id: gpy-scalar
+  title: 'GGPY: the sieve sums and their positive excess'
+  summary: 'By title only, apart from the use of its results in GGPYUnconditional: ScalarSieveExcess gives, for
+    large scales, two of the three forms taking semiprime values at once. Its child groups evaluate the two sieve
+    sums that the excess compares.'
+  kind: cited-result
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSieveExcess
+  anchor: null
+  formalized: true
+- id: gpy-scalar-affine
+  title: The first and second sieve sums for the concrete weights
+  summary: 'By module titles, not read: the exact first and second arithmetic sums for the scalar weights on the
+    affine forms, their error envelopes and logarithmic savings.'
+  kind: cited-result
+  parent: gpy-scalar
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineModel
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffinePrimeSupport
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineS1
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineS1Error
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineS1Saving
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineS2
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineS2Error
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineS2Main
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineS2PowerScale
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineS2Saving
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarAffineScaleBounds
+  anchor: null
+  formalized: true
+- id: gpy-scalar-moments
+  title: Moments, means and limits of the two main terms
+  summary: 'By module titles, not read: the arithmetic functions and harmonic means behind the main terms, absolute
+    convergence of the Euler-factor corrections, the candidate polynomial, supports, and the limits of the first
+    and second main terms.'
+  kind: cited-result
+  parent: gpy-scalar
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarActualFirstLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarActualSecondLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarCandidateSecondMain
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarCandidateSecondSaving
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarCandidateSums
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarCoefficientBounds
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarCorrectionLocalBound
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarCorrectionLocalSum
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarCorrectionSummable
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarFirstMomentError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarFirstMomentLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarFirstMomentPolynomial
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarHarmonicConvolution
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarHarmonicMean
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarHarmonicMoments
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarHarmonicPowerMean
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarLargePrimeIntegral
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarLcmFibers
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarMomentBounds
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarMomentFunction
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarMomentMean
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarNormalizationDensity
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPowerLogLimits
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarRadical
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSecondMainLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSemiprimeDistributionError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSemiprimeSupport
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSieveCandidate
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSupportLogLimits
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSupportLogWindows
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSupportThresholds
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarWeightedMoments
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarWirsing
+  anchor: null
+  formalized: true
+- id: gpy-scalar-kernel
+  title: The polynomial kernel of the second main term
+  summary: 'By module titles, not read: the polynomial model of the second kernel, its two ''faces'', their primitives
+    and the uniform errors in replacing the actual kernel by the model.'
+  kind: cited-result
+  parent: gpy-scalar
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarFaceBound
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarFaceCoefficients
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarFaceEndpointError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarFaceMomentError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarFacePrimitiveBounds
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarKernelFaceMoments
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarKernelFacePrimitive
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarKernelFaceSums
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarKernelFaces
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarKernelNormalizedError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarKernelPolynomial
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarKernelPolynomialError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPolynomialKernelFaceError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPolynomialKernelLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSecondMainFaceError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSieveFace
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSliceFaceError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarSliceFaceLimit
+  anchor: null
+  formalized: true
+- id: gpy-scalar-transform
+  title: The transformed sieve coefficients
+  summary: 'By module titles, not read: a polynomial model for the transformed coefficients, their endpoints, rounding
+    and uniform approximation.'
+  kind: cited-result
+  parent: gpy-scalar
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarTransformAsymptotic
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarTransformCumulative
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarTransformEndpoint
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarTransformLinear
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarTransformPolynomial
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarTransformRounding
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarTransformSquareError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarTransformSupport
+  anchor: null
+  formalized: true
+- id: gpy-scalar-prime
+  title: Prime sums inside the second sieve sum
+  summary: 'By module titles, not read: the prime integrand and its quadrature on the actual support, divisor masses
+    at a distinguished prime, and the prime distribution errors with the sieve coefficients.'
+  kind: cited-result
+  parent: gpy-scalar
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeDistributionError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeDivisorMass
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeErrorReindex
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeFaceSum
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeIntegrand
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeIntegrandPerturbation
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeKernelLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeLogMass
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeParameterUniform
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeQuadrature
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeQuadratureActual
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeSumSplit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ScalarPrimeSupport
+  anchor: null
+  formalized: true
+- id: gpy-selberg
+  title: 'GGPY: the Selberg-type weights'
+  summary: 'By module titles, not read: the sieve transform GGPY use, its diagonalization, dimension weights, the
+    change of density at a semiprime value and the removal of the smaller prime from the kernel.'
+  kind: cited-result
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SelbergChangeDensity
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SelbergDiagonal
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SelbergDimension
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SelbergPrimeRemoval
+  anchor: null
+  formalized: true
+- id: gpy-affine
+  title: 'GGPY: local theory of the three affine forms'
+  summary: 'By module titles, not read: root counts modulo primes and squarefree moduli, the normalization of an
+    admissible family, pre-sieving, and congruence counting for the forms and their values.'
+  kind: cited-result
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineCoprimeRoots
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineCoprimeSquarefreeRoots
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineCoprimeValueCounts
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineNormalization
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffinePreSieve
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffinePrimeRoots
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffinePrimeSliceMass
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffinePrimeSlicePNT
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineScalarCounting
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSemiprimeCountError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSemiprimeDecomposition
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSieveCongruences
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSieveSupport
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSquarefreeRoots
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineValueProgressions
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.MultiplicationProgressions
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SquarefreeLocalRoots
+  anchor: null
+  formalized: true
+- id: gpy-semiprimes
+  title: 'GGPY: products of two primes in arithmetic progressions'
+  summary: 'By module titles, not read: an unconditional Bombieri-Vinogradov statement for products of two separated
+    primes, built from dyadic blocks, conductor reduction and a large-sieve bound, with divisor weights.'
+  kind: cited-result
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LargeConductorSemiprimes
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeBlockDistribution
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeBlockEnvelopes
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeBombieriVinogradov
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeConductorReduction
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeCoprimeCentering
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeCounts
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeDistribution
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeDyadicPartition
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeEndpointReduction
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeIntervals
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeLargeSieve
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeProgressions
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeSavingBounds
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeSavingParameters
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeScaleDistribution
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeSlices
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeWeightedDistribution
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeWeightedMultiples
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SemiprimeWeightedSaving
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SmallConductorSemiprimes
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.UniformSemiprimeBlocks
+  anchor: null
+  formalized: true
+- id: gpy-characters
+  title: 'GGPY: character sums and conductors'
+  summary: 'By module titles, not read: reduction of progression counts to character sums, primitive characters
+    and conductor weights, maximal linear character sums, and logarithmic savings for prime character sums of small
+    conductor.'
+  kind: cited-result
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.CharacterReduction
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.ConductorWeights
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LinearCharacterSieve
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LinearCharacterSievePrefix
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeCharacterBounds
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SmallConductorPrimes
+  anchor: null
+  formalized: true
+- id: gpy-primes
+  title: 'GGPY: prime counting in windows and slices'
+  summary: 'By module titles, not read: the prime number theorem at real endpoints and in multiplicative windows,
+    Mertens-type sums, weighted prime sums by Abel summation, and counts on the prime slices of the semiprime sequence.'
+  kind: cited-result
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeCountingReal
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeCountingWindow
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeIntervalWindow
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeLogAbel
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeLogMovingWindow
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeLogScaleError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeLogWeightCancellation
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeMertensCumulative
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimePowerConvolution
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeReciprocalMass
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeSliceCounts
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeSliceCutoff
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeSlicePNT
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeSliceWeightedSaving
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeWeightedMultiples
+  anchor: null
+  formalized: true
+- id: gpy-analysis
+  title: Real-analysis helpers for the GGPY proof
+  summary: 'By module titles, not read: Abel summation with moving endpoints, logarithmic means and moments, changes
+    of variable, and limits of uniformly small error terms. No number theory of their own.'
+  kind: plumbing
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.IntervalAbelError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.IntervalIntegralEndpointLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LinearErrorNormalization
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LinearLogAbel
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LogConvolutionLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LogMeanUniformError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LogPowerAbel
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LogPowerMeanLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LogPowerRealAbel
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.LogScaleChangeVariables
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.MonotoneLogAbel
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.NormalizedLogMonomial
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PowerAbelError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PowerAbelMain
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PowerMonomialError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PowerMonomialMain
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SquaredDifferenceError
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.UniformSmallErrorLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.WeightedCutError
+  anchor: null
+  formalized: true
+- id: gpy-not-imported
+  title: Modules on disk that the proof does not import
+  summary: Six files in the same directory that no import chain from Erdos964.lean reaches (checked by computing
+    the import closure). By title they are earlier versions of the affine sieve sums. They are part of the vendored
+    source but not of the proof.
+  kind: plumbing
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSieveCandidate
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSieveS1
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSieveS1Saving
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.AffineSieveS2Support
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.PrimeLogScaleLimit
+  - import: eberhard-gpy
+    modules: ErdosProblems.Erdos964.SelbergSemiprimeFaces
+  anchor: null
+  formalized: true
+- id: bounded-gaps
+  title: The BoundedGaps library that the GGPY proof rests on
+  summary: A third-party Lean library (FormalPantheon), not written for this paper and not on disk for this reading.
+    The GGPY modules import 24 of its modules directly. Eberhard's paper does not mention it; it supplies the analytic
+    number theory the Lean proof of Theorem 1 uses. Whether GGPY's own proof goes the same way was not checked.
+  kind: cited-result
+  parent: ggpy
+  members:
+  - import: eberhard-gpy
+    modules: BoundedGaps
+  anchor: null
+  formalized: true
+- id: bounded-gaps-maynard
+  title: BoundedGaps.Maynard
+  summary: 'Not read. Seventeen of its modules are imported directly: Mertens and reciprocal-totient estimates,
+    Abel summation, Wirsing-type means, a distribution hypothesis and two modules of an ''improved GPY'' development
+    (names only).'
+  kind: cited-result
+  parent: bounded-gaps
+  members:
+  - import: eberhard-gpy
+    modules: BoundedGaps.Maynard
+  anchor: null
+  formalized: true
+- id: bounded-gaps-bv
+  title: BoundedGaps.BombieriVinogradov
+  summary: 'Not read. Six modules under Analytic are imported directly: dyadic decomposition, reduction to primitive
+    characters, a maximal bilinear large-sieve conclusion and prime counting with logarithmic saving (names only).'
+  kind: cited-result
+  parent: bounded-gaps
+  members:
+  - import: eberhard-gpy
+    modules: BoundedGaps.BombieriVinogradov
+  anchor: null
+  formalized: true
+- id: bounded-gaps-pnt
+  title: BoundedGaps.PrimeNumberTheorem
+  summary: 'Not read. One module is imported directly, Analytic.PrimeCounting (name only): the prime number theorem
+    in the form the prime-slice counts use.'
+  kind: cited-result
+  parent: bounded-gaps
+  members:
+  - import: eberhard-gpy
+    modules: BoundedGaps.PrimeNumberTheorem
+  anchor: null
+  formalized: true
+- id: setup
+  title: The triple $(a,a+1,a+2)$ and its three identities
+  summary: The choice $(a_1,a_2,a_3)=(a,a+1,a+2)$ with $a$ even, and the identities $a_2L_1-a_1L_2=a_3L_2-a_2L_3=\frac12a_3L_1-\frac12a_1L_3=1$.
+    The lemma `identities` states them for natural numbers but no later proof uses it; each ratio lemma re-derives
+    the identity it needs.
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.identities
+  anchor:
+    document: eberhard
+    lines:
+    - 125
+    - 128
+    quote: Set $(a_1, a_2, a_3) = (a, a+1, a+2)$, where $a$ is even.
+  formalized: true
+- id: three-ratios
+  title: The three computations of $d(n+1)/d(n)$
+  summary: 'For each pair of forms taking values $r_i$ times a product of two primes larger than $C$, an explicit
+    $n$ whose ratio is a quotient of two fixed divisor counts: $n=a_1L_2(x)$, $n=a_2L_3(x)$, $n=\frac12a_1L_3(x)$.
+    One lemma per pair, and one for the algebra of the halved case.'
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.ratio_lemma_12
+  - import: eberhard-gpy
+    declaration: Erdos964.ratio_lemma_23
+  - import: eberhard-gpy
+    declaration: Erdos964.ratio_lemma_13_algebra
+  - import: eberhard-gpy
+    declaration: Erdos964.ratio_lemma_13
+  anchor:
+    document: eberhard
+    lines:
+    - 129
+    - 141
+    quote: If $x$ is an integer such that $L_1(x)/r_1, L_2(x)/r_2 \in E_2(C)$ then $n = a_1 L_2(x)$ satisfies
+  formalized: true
+- id: one-of-three
+  title: $R$ contains one of three values
+  summary: 'Applying Theorem 1: the set $R$ of values attained infinitely often contains one of the three quotients.
+    Here the infinitude of $x$ becomes infinitude of $n$ (the map $x\mapsto n$ is injective), a step the paper leaves
+    unsaid.'
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.R_contains_one_of_three
+  anchor:
+    document: eberhard
+    lines:
+    - 142
+    - 148
+    quote: then \Cref{thm:GGPY} implies that $R$ contains at least one of the three values
+  formalized: true
+- id: modified-values
+  title: Multiplying the three values by $e_i/e_j$
+  summary: Replacing $r_i$ by $r_ip_i^{e_i-1}$ for three new primes $p_i$ multiplies each divisor count by $e_i$.
+    The two helper lemmas supply three distinct primes coprime to a given number.
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.R_contains_modified_values
+  - import: eberhard-gpy
+    declaration: Erdos964.exists_three_primes
+  - import: eberhard-gpy
+    declaration: Erdos964.suitable_primes_exist
+  anchor:
+    document: eberhard
+    lines:
+    - 149
+    - 154
+    quote: apply the fact just stated with $r'_i = r_i p_i^{e_i-1}$ in place of $r_i$, where $e_1, e_2, e_3 > 0$
+      are arbitrary positive integers.
+  formalized: true
+- id: equal-values
+  title: Choosing $e_1,e_2,e_3$ so the three values coincide
+  summary: 'With the paper''s $e_i$ the three values are equal, so their common value is in $R$. equal_values_lemma
+    states the three equalities exactly as the paper does, but nothing uses it: the proof of target_val_in_R_set
+    redoes the algebra inside itself.'
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.equal_values_lemma
+  anchor:
+    document: eberhard
+    lines:
+    - 155
+    - 166
+    quote: We can make the three expression above equal by setting
+  formalized: true
+- id: construction
+  title: The choice of $a$ and $(r_1,r_2,r_3)$, and the value $\frac43\prod f(x_i,y_i)\prod f(u_i,v_i)^{-1}$
+  summary: For distinct odd primes and positive exponents, $a=4\prod p_i^{x_i}\prod q_i^{u_i}$ and $(r_1,r_2,r_3)=(1,\prod
+    p_i^{y_i},\prod q_i^{v_i})$ put the displayed value in $R$. target_val_in_R_set is this statement; it combines
+    the two child groups with the steps above. The primes and exponents are carried as two lists of triples.
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.target_val_in_R_set
+  anchor:
+    document: eberhard
+    lines:
+    - 168
+    - 180
+    quote: Let $p_1, \dots, p_k, q_1, \dots, q_l$ be distinct odd primes.
+  formalized: true
+- id: construction-coprime
+  title: The coprimality conditions hold
+  summary: 'The paper''s one line: the constructed $r_i$ are coprime to $a_i$, to 2 and to each other. In Lean,
+    ten lemmas about which primes divide $\prod p_i^{y_i}$ and $\prod q_i^{v_i}$.'
+  kind: paper-item
+  parent: construction
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.construct_basic_properties
+  - import: eberhard-gpy
+    declaration: Erdos964.prime_dvd_R1_imp_dvd_a
+  - import: eberhard-gpy
+    declaration: Erdos964.prime_dvd_R2_imp_dvd_a
+  - import: eberhard-gpy
+    declaration: Erdos964.r1_coprime_a_plus_one
+  - import: eberhard-gpy
+    declaration: Erdos964.r2_coprime_a_plus_two
+  - import: eberhard-gpy
+    declaration: Erdos964.prime_dvd_R1_imp_mem
+  - import: eberhard-gpy
+    declaration: Erdos964.prime_dvd_R2_imp_mem
+  - import: eberhard-gpy
+    declaration: Erdos964.coprime_R1_R2
+  - import: eberhard-gpy
+    declaration: Erdos964.r_values_pairwise_coprime
+  - import: eberhard-gpy
+    declaration: Erdos964.odd_R2_val
+  anchor:
+    document: eberhard
+    lines:
+    - 173
+    - 173
+    quote: Then $(r_i, a_i) = (r_i, 2) = (r_i, r_j) = 1$ for $i \ne j$, as required.
+  formalized: true
+- id: construction-value
+  title: Evaluating the six divisor counts
+  summary: 'The paper''s displayed equality, stated without proof: the quotient of six divisor counts equals $\frac43\prod\frac{(x_i+1)(y_i+1)}{x_i+y_i+1}\prod\frac{u_i+v_i+1}{(u_i+1)(v_i+1)}$.
+    target_eq_target_val is that equality; the other 23 lemmas are the multiplicativity, parity and coprimality
+    facts it needs. This one displayed line is the largest part of the main file.'
+  kind: paper-item
+  parent: construction
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.target_eq_target_val
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_P_mul_R1
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_P
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_R1
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_Q
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_R2
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_Q_mul_R2
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_a_mul_R1
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_a_mul_R1_eq
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_a_div_two_mul_R2
+  - import: eberhard-gpy
+    declaration: Erdos964.tau_a_plus_two
+  - import: eberhard-gpy
+    declaration: Erdos964.d3_eq
+  - import: eberhard-gpy
+    declaration: Erdos964.d4_eq
+  - import: eberhard-gpy
+    declaration: Erdos964.prod_f_rat_eq
+  - import: eberhard-gpy
+    declaration: Erdos964.prod_inv_f_rat_eq
+  - import: eberhard-gpy
+    declaration: Erdos964.coprime_a_plus_one_R2
+  - import: eberhard-gpy
+    declaration: Erdos964.coprime_a_plus_two_R1
+  - import: eberhard-gpy
+    declaration: Erdos964.coprime_a_div_two_plus_one_R1
+  - import: eberhard-gpy
+    declaration: Erdos964.odd_Q_val
+  - import: eberhard-gpy
+    declaration: Erdos964.coprime_Q_P_mul_R1
+  - import: eberhard-gpy
+    declaration: Erdos964.coprime_P_Q_mul_R2
+  - import: eberhard-gpy
+    declaration: Erdos964.odd_P_mul_R1
+  - import: eberhard-gpy
+    declaration: Erdos964.odd_P_val
+  - import: eberhard-gpy
+    declaration: Erdos964.odd_a_div_two_plus_one
+  anchor:
+    document: eberhard
+    lines:
+    - 174
+    - 180
+    quote: \frac43 \prod_{i=1}^k \frac{(x_i+1)(y_i+1)}{x_i+y_i+1} \prod_{i=1}^l \frac{u_i+v_i+1}{(u_i+1)(v_i+1)}.
+  formalized: true
+- id: r-contains-g
+  title: $R$ contains the subgroup $G$ generated by the values $f(x,y)$
+  summary: 'The paper deduces that $R$ contains the whole group $G$, using $4/3=f(1,1)$. No Lean declaration says
+    that $G$ is contained in $R$. The Lean reaches the same end by another order: it first proves $G$ is everything
+    (next group), then writes any $q>0$ in the displayed form (child group) and applies the construction.'
+  kind: paper-item
+  parent: null
+  members: []
+  anchor:
+    document: eberhard
+    lines:
+    - 181
+    - 181
+    quote: 'we deduce that $R$ contains the subgroup $G$ of $\Q^\times_{>0}$ generated by $\{f(x,y) : x,y\ge 1\}$.'
+  formalized: false
+- id: representation
+  title: Every positive rational has the displayed form
+  summary: 'What the Lean proves in place of ''$R$ contains $G$'': every $q>0$ equals $\frac43\prod f(x_i,y_i)\prod
+    f(u_i,v_i)^{-1}$ (from $3q/4\in G$), then with distinct odd primes attached, then with all exponents positive.
+    f_rat_symm is unused.'
+  kind: agent-proposed
+  parent: r-contains-g
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.exists_representation
+  - import: eberhard-gpy
+    declaration: Erdos964.exists_representation_odd_primes
+  - import: eberhard-gpy
+    declaration: Erdos964.exists_representation_clean
+  - import: eberhard-gpy
+    declaration: Erdos964.f_rat_symm
+  anchor: null
+  formalized: true
+- id: g-everything
+  title: $G$ is all of $\mathbf{Q}^\times_{>0}$
+  summary: 'The closing claim. The paper shows by induction on $p$ that $G$ contains every prime: $2=f(2,3)$ and
+    $p=(x+1)^2/f(x,x)$ for $p=2x+1$. The Lean does not use that induction: G_contains_primes shows each prime is
+    itself a generator, $p=f(2p-1,2p-2)$. Positive integers then follow by strong induction on $n$, and rationals
+    as quotients.'
+  kind: paper-item
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.G_is_everything
+  - import: eberhard-gpy
+    declaration: Erdos964.G_contains_primes
+  - import: eberhard-gpy
+    declaration: Erdos964.G_contains_nat
+  - import: eberhard-gpy
+    declaration: Erdos964.G_is_everything_pos_rat
+  - import: eberhard-gpy
+    declaration: Erdos964.two_in_G
+  anchor:
+    document: eberhard
+    lines:
+    - 183
+    - 183
+    quote: We claim that $G = \Q^\times_{>0}$.
+  formalized: true
+- id: definitions
+  title: Definitions
+  summary: 'The paper''s notation as Lean definitions. From the shared module Basic: $\tau$ (the paper''s $d$),
+    $E_2(C)$, $L(a,x)=ax+1$, the set of ratios at $n>0$, and $R$. From the main file: the triple, $f$, the three
+    values, the constructed $a$, $r$ and target value with their four factors $P,Q,R_1,R_2$, the generating set
+    and the subgroup $G$ (declared twice; G_subgroup is unused).'
+  kind: definitions
+  parent: null
+  members:
+  - import: eberhard-gpy
+    declaration: Erdos964.tau
+  - import: eberhard-gpy
+    declaration: Erdos964.E2
+  - import: eberhard-gpy
+    declaration: Erdos964.L
+  - import: eberhard-gpy
+    declaration: Erdos964.divisor_ratios
+  - import: eberhard-gpy
+    declaration: Erdos964.R_set
+  - import: eberhard-gpy
+    declaration: Erdos964.a_seq
+  - import: eberhard-gpy
+    declaration: Erdos964.f_rat
+  - import: eberhard-gpy
+    declaration: Erdos964.val1
+  - import: eberhard-gpy
+    declaration: Erdos964.val2
+  - import: eberhard-gpy
+    declaration: Erdos964.val3
+  - import: eberhard-gpy
+    declaration: Erdos964.construct_a
+  - import: eberhard-gpy
+    declaration: Erdos964.construct_r
+  - import: eberhard-gpy
+    declaration: Erdos964.target_val
+  - import: eberhard-gpy
+    declaration: Erdos964.G_gen
+  - import: eberhard-gpy
+    declaration: Erdos964.G_subgroup
+  - import: eberhard-gpy
+    declaration: Erdos964.G_subgroup_def
+  - import: eberhard-gpy
+    declaration: Erdos964.P_val
+  - import: eberhard-gpy
+    declaration: Erdos964.Q_val
+  - import: eberhard-gpy
+    declaration: Erdos964.R1_val
+  - import: eberhard-gpy
+    declaration: Erdos964.R2_val
+  anchor: null
+  formalized: true
+differences:
+- group: result
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.R_set_contains_pos_rationals
+  document_says: 'For every rational $x>0$ there are infinitely many solutions to $d(n+1)/d(n)=x$ (abstract: the
+    sequence of ratios ''attains every positive rational infinitely many times'').'
+  lean_says: 'For every q : ℚ with 0 < q, the set {n : ℕ | (tau (n+1) : ℚ) / (tau n : ℚ) = q} is infinite (q ∈ R_set).
+    Same quantifier over all positive rationals, ''infinitely many'' as an infinite set of naturals, the ratio formed
+    in ℚ. n = 0 is allowed but gives 1/0 = 0 in Lean, which is no positive q.'
+  relation: equal
+- group: result
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.R_set_contains_pos_rationals
+  document_says: 'The result is unconditional: ''We prove this unconditionally'', using Theorem 1 as a cited theorem.'
+  lean_says: 'The lemma carries Theorem 1 as an explicit hypothesis (hGPY : GoldstonGrahamPintzYildirimStatement).
+    The paper''s theorem is the term R_set_contains_pos_rationals q hq goldston_graham_pintz_yildirim; no named
+    declaration states it without the hypothesis. The file''s only use of goldston_graham_pintz_yildirim is inside
+    erdos_964.'
+  relation: weaker
+- group: erdos-density
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.erdos_964
+  document_says: 'The paper''s own theorem: every positive rational is attained infinitely many times.'
+  lean_says: 'Set.Ioi (0 : ℝ) ⊆ closure of the image in ℝ of {q : ℚ | ∃ n > 0, q = tau (n+1) / tau n}: the ratios
+    are dense in $(0,\infty)$. It says nothing about which values are attained or how often. It follows from the
+    paper''s theorem and does not imply it.'
+  relation: weaker
+- group: erdos-density
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.erdos_964
+  document_says: 'Erdős''s conjecture as the paper quotes it: the sequence of ratios is ''everywhere dense in $(0,\infty)$''.'
+  lean_says: $(0,\infty)$ is contained in the closure of the set of ratios at $n>0$, with no hypothesis.
+  relation: equal
+- group: ggpy
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.GoldstonGrahamPintzYildirimStatement
+  document_says: Positive integers $a_1,a_2,a_3,r_1,r_2,r_3$ with $(r_i,a_i)=(r_i,a_i-a_j)=(r_i,r_j)=1$ for all
+    $i\ne j$; $L_i(x)=a_ix+1$; then for some $1\le i<j\le3$ there are infinitely many positive integers $x$ with
+    $L_i(x)/r_i,L_j(x)/r_j\in E_2(C)$, the products of two distinct primes both $>C$.
+  lean_says: 'a r : Fin 3 → ℕ (indices 0,1,2), all positive; (r i).Coprime (a i); (r i).Coprime |a i - a j| written
+    as an if-then-else on naturals, for i ≠ j; (r i).Coprime (r j) for i ≠ j; then ∃ i < j with {x : ℕ | r i ∣ L
+    (a i) x ∧ r j ∣ L (a j) x ∧ L (a i) x / r i ∈ E2 C ∧ L (a j) x / r j ∈ E2 C} infinite. Divisibility is added
+    because / is floor division; x = 0 is allowed, which does not change ''infinitely many''. E2 C is n = p1 * p2
+    with p1 ≠ p2 prime, C < p1, C < p2.'
+  relation: equal
+- group: ggpy
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.GoldstonGrahamPintzYildirimStatement
+  document_says: '''Let $C$ be any positive integer.'''
+  lean_says: '∀ C : ℕ, so C = 0 is included (it follows from C = 1, since E2 1 ⊆ E2 0).'
+  relation: more-general
+- group: definitions
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.tau
+  document_says: $d(n)$ is 'the divisor function', not defined further; it is only ever applied to positive integers.
+  lean_says: 'tau n = (Nat.divisors n).card for every natural n, so tau 0 = 0. The two agree for n ≥ 1. The value
+    at 0 is never used in a way that matters: divisor_ratios asks n > 0, and in R_set the term n = 0 gives ratio
+    0.'
+  relation: equal
+- group: definitions
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.R_set
+  document_says: $R$ is 'the set of values attained infinitely many times by the sequence $d(n+1)/d(n)$'.
+  lean_says: 'R_set = {q : ℚ | {n : ℕ | (tau (n+1) : ℚ) / (tau n : ℚ) = q}.Infinite}; n ranges over all naturals
+    including 0.'
+  relation: equal
+- group: setup
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.identities
+  document_says: 'For even $a$: $a_2L_1-a_1L_2=a_3L_2-a_2L_3=\frac12a_3L_1-\frac12a_1L_3=1$.'
+  lean_says: 'For all natural a and x, with no parity hypothesis: a2*L1 = a1*L2 + 1, a3*L2 = a2*L3 + 1, and a3*L1/2
+    = a1*L3/2 + 1 with floor division (true for odd a as well, because the two numerators differ by 2).'
+  relation: more-general
+- group: three-ratios
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.ratio_lemma_12
+  document_says: $C$ is 'the largest prime factor of $a_1a_2a_3r_1r_2r_3$'; $r_i$ pairwise coprime, odd, with $(r_i,a_i)=1$;
+    $x$ an integer with $L_1(x)/r_1,L_2(x)/r_2\in E_2(C)$; then $n=a_1L_2(x)$ has $d(n+1)/d(n)=d(a_2r_1)/d(a_1r_2)$.
+  lean_says: Any C such that every prime dividing the product is ≤ C; r i > 0 only (no oddness or coprimality is
+    needed for this step); divisibility r1 ∣ L1(x), r2 ∣ L2(x) as separate hypotheses; same n and same conclusion
+    in ℚ. ratio_lemma_23 and ratio_lemma_13 have the same shape (the latter also assumes a even). R_contains_one_of_three
+    then takes C to be the product itself, not its largest prime factor.
+  relation: more-general
+- group: one-of-three
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.R_contains_one_of_three
+  document_says: For even $a$ and pairwise coprime odd positive $r_i$ with $(r_i,a_i)=1$, $R$ contains at least
+    one of $d(a_2r_1)/d(a_1r_2)$, $d(a_3r_2)/d(a_2r_3)$, $d(\frac12a_3r_1)/d(\frac12a_1r_3)$.
+  lean_says: 'Given hGPY, Even a, 0 < a, r i > 0, Odd (r i), pairwise coprime r, (r i).Coprime (a_seq a i): val1
+    a r ∈ R_set ∨ val2 a r ∈ R_set ∨ val3 a r ∈ R_set. The halves are (a+2)/2 and a/2 by floor division, exact because
+    a is even. 0 < a is explicit.'
+  relation: equal
+- group: modified-values
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.R_contains_modified_values
+  document_says: For distinct primes $p_1,p_2,p_3$ with $(a_1a_2a_3r_1r_2r_3,p_1p_2p_3)=1$ and arbitrary positive
+    integers $e_i$, $R$ contains one of $\frac{d(a_2r_1)e_1}{d(a_1r_2)e_2}$, $\frac{d(a_3r_2)e_2}{d(a_2r_3)e_3}$,
+    $\frac{d(\frac12a_3r_1)e_1}{d(\frac12a_1r_3)e_3}$.
+  lean_says: The same, with the coprimality written as (p i).Coprime (a_seq a j) and (p i).Coprime (r j) for all
+    i, j, and the substitution r i * p i ^ (e i - 1) made in the proof.
+  relation: equal
+- group: equal-values
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.equal_values_lemma
+  document_says: $e_1=d(a_2r_1)d(a_3r_2)d(\frac12a_1r_3)^2$, $e_2=d(a_2r_1)d(a_2r_3)d(\frac12a_3r_1)d(\frac12a_1r_3)$,
+    $e_3=d(a_1r_2)d(a_2r_3)d(\frac12a_3r_1)^2$ make the three values equal to $\frac{d(a_2r_1)d(a_3r_2)d(\frac12a_1r_3)}{d(a_1r_2)d(a_2r_3)d(\frac12a_3r_1)}$.
+  lean_says: 'With d1..d6 the six divisor counts: e0 = d1*d3*d6^2, e1 = d1*d4*d5*d6, e2 = d2*d4*d5^2, and each of
+    the three quotients equals d1*d3*d6 / (d2*d4*d5). These are the paper''s $e_i$ and target term for term. The
+    lemma is not used; target_val_in_R_set passes the same three expressions to R_contains_modified_values and closes
+    the algebra itself.'
+  relation: equal
+- group: construction
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.target_val_in_R_set
+  document_says: For distinct odd primes $p_1,\dots,p_k,q_1,\dots,q_l$ and positive integers $x_i,y_i,u_i,v_i$,
+    with $a=4\prod p_i^{x_i}\prod q_i^{u_i}$ and $(r_1,r_2,r_3)=(1,\prod p_i^{y_i},\prod q_i^{v_i})$, $R$ contains
+    $\frac43\prod\frac{(x_i+1)(y_i+1)}{x_i+y_i+1}\prod\frac{u_i+v_i+1}{(u_i+1)(v_i+1)}$.
+  lean_says: 'For two lists of triples (p, x, y) and (q, u, v) whose first entries are primes, odd and pairwise
+    distinct across both lists, with all exponents positive: target_val data_p data_q ∈ R_set. Either list may be
+    empty (k = 0 or l = 0). A further hypothesis, that every constructed r i is odd, follows from the others and
+    is redundant.'
+  relation: equal
+- group: r-contains-g
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.exists_representation
+  document_says: '''Noting that $4/3=f(1,1)$, we deduce that $R$ contains the subgroup $G$ of $\mathbf{Q}^\times_{>0}$
+    generated by $\{f(x,y):x,y\ge1\}$.'''
+  lean_says: 'No declaration states G ⊆ R. Instead: every q > 0 equals 4/3 * ∏ f(x,y) * ∏ 1/f(u,v) for some lists,
+    proved by applying ''G is everything'' to q * 3 / 4 and unfolding membership in a generated subgroup. The identity
+    4/3 = f(1,1) is not used. Together with the construction this gives ''every q > 0 is in R'' directly.'
+  relation: partial
+- group: g-everything
+  member:
+    import: eberhard-gpy
+    declaration: Erdos964.G_contains_primes
+  document_says: '$G$ contains every prime $p$, by induction on $p$: $2=f(2,3)$, and if $p=2x+1>2$ then $p=(x+1)^2/f(x,x)\in
+    G$ because $x+1$ is a product of smaller primes.'
+  lean_says: 'Same statement (every prime, as a unit of ℚ, is in G_subgroup_def). Different proof: p is itself in
+    the generating set, as f(2p-1, 2p-2) = 2p(2p-1)/(4p-2) = p (witnesses 2*p''+3 and 2*p''+2 for p = p''+2). No
+    induction on primes and no use of $(x+1)^2/f(x,x)$.'
+  relation: equal
+author: fable-1129-pilot
+drafted_with: claude-fable-5-2
+date: '2026-11-29'
+supersedes: null

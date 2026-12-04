@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import subprocess
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -112,7 +112,11 @@ def check_statement_hash(statement: Statement, meta: dict[str, object]) -> Diagn
 
 
 def check_proof_is_statement(
-    statement: Statement, proof_text: str, *, node_id: str | None = None
+    statement: Statement,
+    proof_text: str,
+    *,
+    node_id: str | None = None,
+    import_roots: Sequence[str] = (),
 ) -> Diagnostic | None:
     """R19: Proof.lean is Statement.lean with only the sorry body replaced.
 
@@ -126,14 +130,19 @@ def check_proof_is_statement(
     F08-R16: and with its *use lines* (``opn_gate.uses``), which declare what the proof draws on
     beyond the statement's header. They are removed before the comparison, so everything else
     in the file is held to the statement exactly as before; what they may name is
-    ``uses.check``'s question, and step 2 asks it of the same text."""
+    ``uses.check``'s question, and step 2 asks it of the same text.
+
+    F35-R6 (D-4 v3.53): ``import_roots`` are the module roots of the imported developments the
+    node's ``META.yaml`` lists; an import line under one stands beside the use lines and is
+    removed with them (``layout.split_uses``). Which development a line may name is
+    ``node_imports.artifact_problem``'s question."""
     from opn_gate import uses  # noqa: PLC0415 — uses reads layout, as this module does
 
     prefix = statement.prefix
     # F08-R16: use lines are the artifact's declaration, not part of the statement's text; with
     # them taken out, the rule below is the one it always was.
     written = proof_text
-    proof_text, _declared = uses.split(prefix, proof_text, node_id)
+    proof_text, _declared = uses.split(prefix, proof_text, node_id, import_roots)
     if node_id is not None and not proof_text.startswith(prefix):
         allowed = layout.with_own_context(prefix, node_id)
         if allowed != prefix and _without_helpers(allowed, proof_text)[0].startswith(allowed):
@@ -301,6 +310,8 @@ Role = Literal[
     "credit-correction",  # targets/<id>/credit-corrections/<ts>-<curator>.yaml (F07-T66)
     "literature",  # nodes/<id>/literature/<ts>-<contributor>.yaml: a literature status (D-25 v3.35)
     "shelving",  # nodes/<id>/shelving/<ts>-<login>.yaml: a shelving (D-14 v3.47, F31-R1)
+    "explanation",  # targets/<id>/explanation/<hash>.yaml: a video's script (D-3 v3.54, F38-R1)
+    "explanation-signature",  # targets/<id>/explanation/signed/<hash>-<n>.yaml (F38-R4)
     "registration",  # targets/<id>/registrations/<date>-<n>.yaml: a registry record (D-10 v3.37)
     "display-name",  # names/<pseudonym>.yaml at the graph root: an opt-in display name (D-3 v3.37)
     "operator-record",  # operators/<pseudonym>/<ts>-<curator>.yaml: whose identities (D-19 v3.51)
@@ -314,6 +325,14 @@ Role = Literal[
     "review-exhibit",  # review/exhibits/<id>.json beside <id>.lean: a kernel-checked result
     "pair-proof",  # review/pair-proofs/<a>--<b>--<direction>--<stamp>-<author>.yaml (F26-T16)
     "review-signature",  # review/signatures/<role>-<date>-<n>.yaml: a signer's decision
+    # F35-R1 (D-38 v3.53): an imported development under targets/<id>/imports/<name>/.
+    "import-record",  # imports/<name>/import.yaml: where each vendored file came from
+    "import-source",  # imports/<name>/src/<path>: the authors' Lean, byte for byte
+    # F35-T7 (D-37 v3.53): a grouping, its signatures, and a paper's source held beside them.
+    "grouping",  # targets/<id>/groupings/<sha256>.yaml: a reading of the Lean against a paper
+    "grouping-signature",  # groupings/signed/<hash>-<n>.yaml: a steward's or curator's signature
+    "source-record",  # targets/<id>/sources/<sha256>/source.yaml: where a paper's text came from
+    "source-file",  # targets/<id>/sources/<sha256>/<path>: the text itself, as received
 ]
 
 #: Roles that claim nothing and merge on schema and path checks alone (F07-R9).
@@ -330,6 +349,11 @@ APPEND_ROLES: tuple[Role, ...] = (
     # F31-R1 (D-14 v3.47): always signed, a steward's or curator's judgment; checked as a
     # literature confirmation is (``modes.check_shelving_record``).
     "shelving",
+    # F38-R1, R4 (D-3 v3.54): an explanation and a signature on one claim nothing a verdict
+    # reads; each has a check of its own (``modes.check_explanation``,
+    # ``modes.check_explanation_signature``). Not the words family: no model lock, no drafts.
+    "explanation",
+    "explanation-signature",
 )
 
 #: Appends that may carry a Lean exhibit, which the gate elaborates in the sandbox (F08-R6, R7).
@@ -420,6 +444,8 @@ SCHEMAS_FOR_ROLE: dict[Role, tuple[str, ...]] = {
     # F08-T40 (D-25 v3.35); v2: disputes (F08-T43, D-25 v3.45).
     "literature": ("literature/v1", "literature/v2"),
     "shelving": ("shelving/v1",),  # F31-R1 (D-14 v3.47)
+    "explanation": ("explanation/v1",),  # F38-R1 (D-3 v3.54)
+    "explanation-signature": ("explanation-signature/v1",),  # F38-R4
     "registration": ("registration/v1",),  # F25-R5 (D-10 v3.37)
     # F26-R1 (D-9 v3.39): the review's records.
     "review": ("review/v1",),
@@ -433,10 +459,16 @@ SCHEMAS_FOR_ROLE: dict[Role, tuple[str, ...]] = {
     "review-signature": ("review-signature/v1",),
     "display-name": ("display-name/v1", "display-name/v2"),  # v2: the GitHub login (v3.51)
     "operator-record": ("operator/v1",),  # F34-T13 (D-19 v3.51)  # F25-R6 (D-3 v3.37)
+    "import-record": ("import/v1",),  # F35-R1 (D-38 v3.53)
+    # F35-T7 (D-37 v3.53)
+    "grouping": ("grouping/v2",),
+    "grouping-signature": ("grouping-signature/v1",),
+    "source-record": ("source/v1",),
 }
 
-#: Roles whose file name is the SHA-256 of the file (D-31 annexes; D-3 explainers and glosses).
-CONTENT_HASHED_ROLES: tuple[Role, ...] = ("annex", "explainer", "gloss")
+#: Roles whose file name is the SHA-256 of the file (D-31 annexes; D-3 explainers and glosses;
+#: D-3 v3.54 explanations, whose files are YAML rather than Markdown).
+CONTENT_HASHED_ROLES: tuple[Role, ...] = ("annex", "explainer", "gloss", "explanation")
 
 ANNEX_MAX_BYTES = 64 * 1024  # F07 §6
 YAML_SUFFIXES: tuple[str, ...] = (".yaml", ".yml")
@@ -531,6 +563,70 @@ REVIEW_ROLES_BY_DIR: dict[str, Role] = {
 }
 #: The review records that carry a Lean file beside the YAML (or JSON), named for the record.
 REVIEW_LEAN_ROLES: tuple[Role, ...] = ("candidate", "intent-test", "review-exhibit")
+#: F35-R1 (D-38 v3.53): a target's imported developments, ``imports/<name>/`` each: the record
+#: and the vendored tree under ``src/``, which may nest as the authors' modules do.
+IMPORTS_DIR = "imports"
+IMPORT_RECORD_FILE = "import.yaml"
+IMPORT_SRC_DIR = "src"
+#: F35-R4, R5: what the import build writes beside the record. A job's files, never a pull
+#: request's: ``locate`` gives them no role, so a submission touching one is refused by path.
+IMPORT_JOB_FILES: tuple[str, ...] = ("attestation.json", "declarations.json")
+#: The roles of an import pull request (mode ``import``), and nothing else's.
+IMPORT_ROLES: tuple[Role, ...] = ("import-record", "import-source")
+#: A path under ``src/``, in ``import/v1``'s own grammar for one (its ``src_path``), with no
+#: empty segment and no trailing slash: what a file of the tree can be called.
+_IMPORT_SRC_PATH_RE = re.compile(r"^(?!/)(?!.*(^|/)\.\.?(/|$))(?!.*//)[A-Za-z0-9._/+-]+(?<!/)$")
+
+
+def import_parts(path: str) -> tuple[str, str, str] | None:
+    """``(target, name, rest)`` for a path inside ``targets/<target>/imports/<name>/``, whatever
+    ``rest`` is; ``None`` for any other path. The import mode asks it of a path ``locate`` gave
+    no role, to say the file is outside the import's two places (F35-R2)."""
+    m = _TARGET_PATH_RE.match(path)
+    if m is None or not _ID_RE.match(m.group("target")):
+        return None
+    head, _, tail = m.group("rest").partition("/")
+    name, _, rest = tail.partition("/")
+    if head != IMPORTS_DIR or not rest or not _ID_RE.match(name):
+        return None
+    return m.group("target"), name, rest
+
+
+#: F35-T7 (D-37 v3.53; F35-R8, R10, R11): a target's groupings and their signatures, flat, and
+#: the source text of the papers they anchor to, one directory per source named for its hash.
+GROUPINGS_DIR = "groupings"
+SOURCES_DIR = "sources"
+SOURCE_RECORD_FILE = "source.yaml"
+#: A source directory is added whole and never changed: these roles are in no mode but `source`.
+SOURCE_ROLES: tuple[Role, ...] = ("source-record", "source-file")
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+#: One segment of a file's path below a source directory: no dot-file, nothing that climbs.
+_SOURCE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_+-][A-Za-z0-9._+-]*$")
+
+
+def is_source_path(rest: str) -> bool:
+    """Whether ``rest``, a path below ``sources/<sha256>/``, may be a file of a source: every
+    segment plain. What kinds of file a source holds is its check's question, with a code of
+    its own (``sources.check_record``)."""
+    return bool(rest) and all(_SOURCE_SEGMENT_RE.match(part) for part in rest.split("/"))
+
+
+def _f35_role(head: str, name: str) -> Role | None:  # noqa: PLR0911 — one per path
+    """F35-T7: the role of ``targets/<id>/<head>/<name>`` under ``groupings/`` or ``sources/``."""
+    if head == GROUPINGS_DIR:
+        if _is_flat(name, YAML_SUFFIXES):
+            return "grouping"
+        if name.startswith("signed/") and _is_flat(name[7:], YAML_SUFFIXES):
+            return "grouping-signature"
+        return None
+    if head == SOURCES_DIR:
+        directory, _, leaf = name.partition("/")
+        if not _SHA256_RE.match(directory):
+            return None
+        if leaf == SOURCE_RECORD_FILE:
+            return "source-record"
+        return "source-file" if is_source_path(leaf) else None
+    return None
 
 
 def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — one per D-3 entry
@@ -562,6 +658,10 @@ def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — 
         head, _, name = rest.partition("/")
         if head == "approaches" and _is_flat(name, YAML_SUFFIXES):
             return Located("approach-record", path, target_match.group("target"), None)
+        # F35-T7 (D-37 v3.53): groupings, their signatures, and held source text.
+        if head in (GROUPINGS_DIR, SOURCES_DIR):
+            f35 = _f35_role(head, name)
+            return None if f35 is None else Located(f35, path, target_match.group("target"), None)
         # F25-R5 (D-10 v3.37): a registry record, by a curator or a steward of the target.
         if head == REGISTRATIONS_DIR and _is_flat(name, YAML_SUFFIXES):
             return Located("registration", path, target_match.group("target"), None)
@@ -581,6 +681,18 @@ def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — 
                 suffixes = (".json", ".lean")
             if _is_flat(leaf, suffixes):
                 return Located(role, path, target_match.group("target"), None)
+            return None
+        # F35-R1 (D-38 v3.53): an imported development's record and its vendored files. The
+        # attestation and the declaration index beside them are the import build's (R4, R5).
+        if head == IMPORTS_DIR:
+            directory, _, leaf = name.partition("/")
+            if not _ID_RE.match(directory):
+                return None
+            if leaf == IMPORT_RECORD_FILE:
+                return Located("import-record", path, target_match.group("target"), None)
+            inside = leaf.removeprefix(IMPORT_SRC_DIR + "/")
+            if inside != leaf and _IMPORT_SRC_PATH_RE.match(inside):
+                return Located("import-source", path, target_match.group("target"), None)
             return None
         if head == "status" and _is_flat(name, YAML_SUFFIXES):
             return Located("target-status", path, target_match.group("target"), None)
@@ -618,6 +730,16 @@ def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — 
             return Located("gloss-signature", path, target_match.group("target"), None)
         if head == "withdrawals" and _is_flat(name, YAML_SUFFIXES):
             return Located("withdrawal", path, target_match.group("target"), None)
+        # F38-R1, R4 (D-3 v3.54): a settled target's explanation, named for its bytes, and a
+        # steward's or curator's signature on one under explanation/signed/.
+        if head == "explanation" and _is_flat(name, YAML_SUFFIXES):
+            return Located("explanation", path, target_match.group("target"), None)
+        if (
+            head == "explanation"
+            and name.startswith("signed/")
+            and _is_flat(name[7:], YAML_SUFFIXES)
+        ):
+            return Located("explanation-signature", path, target_match.group("target"), None)
         # F15-R6: a signed write-up record, append-only; the note's text stays note.md.
         if head == "writeup" and _is_flat(name, YAML_SUFFIXES):
             return Located("writeup", path, target_match.group("target"), None)
@@ -707,7 +829,11 @@ def check_content_hash_name(located: Located, data: bytes) -> Diagnostic | None:
     return Diagnostic(
         "content-hash-name",
         f"{located.path}: a {located.role} is named for the SHA-256 of its content",
-        {"path": located.path, "expected": f"{digest}.md", "role": located.role},
+        {
+            "path": located.path,
+            "expected": f"{digest}{PurePosixPath(located.path).suffix}",
+            "role": located.role,
+        },
     )
 
 

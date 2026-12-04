@@ -1,0 +1,80 @@
+F35-T3 — mode `import` and the licence check (F35-R1, R2, R3; AC1)
+branch f35-t3-import-mode, cut from origin/f35-t1-decisions (d007b9c8), 2026-11-29
+
+WHAT WAS BUILT
+  gate/opn_gate/imports.py (new)  tree_hash, tree_files, is_allowed_kind, suppliers,
+                                  licence_problems, check_tree; MAX_TREE_BYTES, MAX_TREE_FILES
+  gate/opn_gate/paths.py          roles import-record, import-source; IMPORT_ROLES,
+                                  IMPORT_JOB_FILES, import_parts; locate; SCHEMAS_FOR_ROLE
+  gate/opn_gate/modes.py          Mode "import"; _classify_import; check_import; the two import
+                                  refusals in _locate_change; CURATOR_REVIEWED_MODES
+  gate/opn_gate/codes.py          import-file-kind, import-immutable, import-path,
+                                  import-too-large, import-tree-mismatch, import-unlicensed
+  gate/opn_gate/ledger.py         MERGE_LINES["import"] = None (test_ledger holds the table to Mode)
+  site/opn_site/templates/states.html   one row in the actions table (site/tests/test_docs_states
+                                  holds the table to every mode the classifier knows)
+  gate/tests/test_import_mode.py (new), test_f35_contracts.py (restated), test_ledger.py (one row)
+
+THE TREE HASH (the coordinator's recipe, shared with the import build, T4)
+  sha256 over, for each regular file under src/ in sorted order of its path relative to src/
+  (POSIX): the path's UTF-8 bytes, one NUL byte, the length as 8 bytes big-endian, the bytes.
+  test_tree_hash_is_the_documented_recipe recomputes it by hand.
+
+RED (the seam first: imports.py with tree_hash and the two budget constants only, so no test
+failed on a missing name)
+  $ uv run --frozen pytest -q gate/tests/test_import_mode.py
+  38 failed, 4 passed in 1.68s
+  The four that passed: the two tree_hash tests (the seam), and the two job-file cases, which
+  pin behaviour that must not change (attestation.json and declarations.json are path-forbidden
+  before and after). Every other failure was the defect: paths.locate gave no role, so the
+  classifier answered path-forbidden / mode None.
+
+GREEN
+  $ uv run --frozen pytest -q gate/tests/test_import_mode.py gate/tests/test_f35_contracts.py \
+      gate/tests/test_error_codes.py gate/tests/test_ledger.py gate/tests/test_modes.py \
+      gate/tests/test_intake_mode.py site/tests/test_docs_states.py
+  220 passed in 8.82s
+  $ make lint    exit 0 (after removing one unused noqa, the first run's only finding)
+  $ make types   exit 0 (gate 492, api 325, site 186 source files, no issues)
+  $ uv run --frozen pytest -q -m "not lean and not docker and not network and not harness" \
+      gate/tests -x -q
+  exit 0; 4159 passed, 390 skipped, 0 failed (counted from the progress lines: -q -q prints
+  no summary line). The skips are the suite's own (no sibling graph checkout beside a
+  worktree, no Playwright), none in the files this task touches.
+  $ uv run --frozen pytest -q <the api and site tests that read the mode table, the role
+      table, the code catalog or states.html: 8 files>
+  113 passed
+  Not run: the api and site suites as a whole, the lean and docker tiers (nothing here
+  touches Lean), make verify. Committed with --no-verify after the runs above.
+
+AC1, CASE BY CASE (gate/tests/test_import_mode.py)
+  well-formed, three modules + LICENSE      mode import, no problems, needs_gate False
+  a changed byte                            import-tree-mismatch (recorded, computed in details)
+  a file outside src/                       import-path (at classification)
+  a src/ file under no dest, or under two   import-path
+  a non-Lean file, a link                   import-file-kind
+  licence null and grant null               import-unlicensed
+  a non-curator author, no author, no list  curator-unlisted (the existing code)
+  adding to an attested tree                import-immutable
+  modifying or deleting a merged file       import-immutable (attested or not)
+  adding to a merged, unattested import     import-immutable
+  a correction under a new name             passes
+  attestation.json, declarations.json       path-forbidden; locate is None
+  record names another target or name       record-invalid, field named
+  licence off the allowlist                 record-invalid (the schema's enum), field named
+  over 2,000 files or 16 MiB                import-too-large
+  mixed with a proof, an annex, a status    mode-mixed
+
+DECISIONS (each a proposed Q entry in the report)
+  1. THIRD_PARTY_NOTICES.md is not touched by the mode. It is a product rendered from target
+     records (products.py, F14-R12) and a path no submission may touch; R3's "appends its sources
+     in the same commit" is left to the render reading import records.
+  2. An import is reviewed as an intake is: a second listed curator when there is one,
+     single-curator waiver otherwise.
+  3. A link under src/ is import-file-kind and is not hashed.
+  4. A pull request may carry more than one import; each directory is checked alone.
+  5. The record's target and name must be the directory's (record-invalid).
+  6. A source with a stated licence also passes intake.check_licence's repository denylist.
+  7. import-too-large is the budget's code.
+  8. Not checked: that a dest covers at least one file, that source ids are unique, that a
+     patch names a listed source, that module_roots exist under src/.

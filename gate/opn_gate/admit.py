@@ -437,9 +437,16 @@ def compiled_relation(  # noqa: PLR0913, PLR0917 — one argument per fact the b
         for module in judging.header_imports(source.read_text(encoding="utf-8")):
             if module not in imports:
                 imports.append(module)
+    from opn_gate import node_imports  # noqa: PLC0415 — beside its one use here
+
+    developments = node_imports.developments(node.path.parent.parent)
     for module in judging.header_imports(text):
         if module in imports:
             continue
+        # F35-R6 (D-38): a relation proof never stands on an imported development.
+        borrowed = node_imports.statement_problem(RELATION_FILE, module, developments)
+        if borrowed is not None:
+            return StepResult(ok=False, diagnostic=borrowed)
         if layout.module_origin(module)[0] in ("node", "defs"):
             return StepResult.failed(
                 "relation-elaboration",

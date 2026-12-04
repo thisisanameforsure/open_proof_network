@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F36 — The page for a proof that has a write-up (draft)</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="crumbs"><a href="../index.html">specs</a> / F36</nav>
+<h1>F36 — The page for a proof that has a write-up</h1>
+<p class="subtitle">Draft for the owner&rsquo;s review, written overnight on 2026-11-29 from five rounds of
+mockups and two reader tests. Nothing is built. One page per settled target: what the network checked and
+vouches for, then the paper, complete, with the Lean beside each passage. It grows from F35&rsquo;s grouping
+record and its minimal outline (F35-T9), and it is the rehearsal for a proof the network finds, where the
+Lean exists first and the write-up comes later.</p>
+
+<div class="rule"><strong>status:</strong> in build. The owner ruled on 2026-12-03: &sect;9 binds. &sect;1 to &sect;8 are the design it was drawn from.</div>
+
+<h2>1. What was done</h2>
+<table>
+  <tr><th>Step</th><th>What</th><th>Where</th></tr>
+  <tr><td>Pilot mappings</td><td>An agent given F35&rsquo;s brief drafted a real grouping for each first case:
+    Erd&#337;s 753 (24 groups, 15 differences) and Erd&#337;s 964 (33 groups, 16 differences), each with notes on
+    what a mathematician needs to see and where the record fell short.</td>
+    <td><code>engineering/evidence/F35/pilot/</code></td></tr>
+  <tr><td>Round 1</td><td>Three layouts of the 753 page: the paper as spine, a ledger of items, a coverage
+    map with a reading pane. Only the spine was document-first.</td><td><code>round1/</code></td></tr>
+  <tr><td>Rounds 2, 3</td><td>The spine with a verdict section; signed, unsigned and no-write-up states;
+    the 964 page, which stresses the design from the other side (three pages of paper against about 600
+    modules).</td><td><code>round2/</code>, <code>round3/</code></td></tr>
+  <tr><td>Reader test 1</td><td>A fresh agent playing a sceptical mathematician, given only the round 3
+    pages. It understood in ten seconds that the Lean proves less than Alon&rsquo;s paper, and found: the
+    network&rsquo;s own definitions shown nowhere; labels that overclaimed; Lean clipped at the box edge; the
+    honest caveat on 964 hidden behind a small link; eight or nine counts that disagreed; seven words it did
+    not know.</td><td>this session&rsquo;s record</td></tr>
+  <tr><td>Round 4</td><td>All of that fixed, and two tops compared (claim first, paper first).</td>
+    <td><code>round4/</code>, <code>critique-round4.md</code></td></tr>
+  <tr><td>Round 5</td><td>The second reader&rsquo;s findings fixed: the two-zone first screen, a headline that
+    says what the Lean says, word labels with no shapes, counts from one place, both tops for 964. No reader
+    has seen this round.</td><td><code>round5/</code>, <code>critique-round5.md</code></td></tr>
+  <tr><td>Reader test 2</td><td>The same test on round 4; its findings are &sect;7, and round 5 answers them.</td><td>&sect;7, <code>round5/</code></td></tr>
+</table>
+
+<h2>2. The design in one paragraph</h2>
+<p><em>As of round 5.</em> The page opens with the statement in words, written to say exactly what the Lean
+says, a line saying the Lean below is what was checked, and &ldquo;This proof was imported. The network did
+not find it.&rdquo; Then two boxes side by side. <strong>Checked by the network</strong>: the network&rsquo;s own
+Lean statement, whole, the line that proves it, the definitions it stands on, and the facts a program
+established about the import; nothing of anyone&rsquo;s reading is in it. <strong>Read by the drafter, not
+checked</strong>: the commentary notice, the one-line verdict, and the paper&rsquo;s numbered results one per
+line with a word label each. Everything below is the drafter&rsquo;s and is ruled off as such. Then the paper,
+complete, from its source. Beside each passage is a one-line label (&ldquo;As the paper has it&rdquo;,
+&ldquo;Weaker than the paper&rdquo;, &ldquo;Proved another way&rdquo;, &ldquo;Not in the Lean&rdquo;) that
+opens to the Lean statement and what was compared, without moving the paper. Passages with no Lean are
+folded shut and say so. Lean with no counterpart in the paper, such as 964&rsquo;s proof of the theorem it
+cites, is one shut panel marked as not part of the paper. With no write-up the page keeps its shape and the
+paper column is a labelled empty slot above the Lean in groups.</p>
+
+<h2>3. What the two cases taught</h2>
+<ul>
+  <li><strong>The headline is usually a gap.</strong> For 753 the Lean proves one case of one proposition and
+    a weakened corollary, and none of the paper&rsquo;s six numbered results as stated; its own comments call
+    its theorem &ldquo;Alon&rsquo;s Proposition 2.1&rdquo;. For 964 the Lean&rsquo;s named final theorem is weaker
+    than the paper&rsquo;s, which exists only as an unnamed expression. A page that led with &ldquo;proved&rdquo;
+    would mislead in both cases; the page leads with the comparison.</li>
+  <li><strong>Sizes are out of proportion both ways.</strong> 753: about 40 of 597 Lean lines are what a reader
+    needs. 964: the paper&rsquo;s 59 lines of proof map to 9% of the Lean; the theorem it cites is the other
+    nine tenths.</li>
+  <li><strong>What the network vouches for is small and must be shown whole.</strong> Its statement, and the
+    definitions that statement is written over. The first reader found those definitions on neither
+    page.</li>
+  <li><strong>Machine-checked and read-by-someone must never share a sentence.</strong> &ldquo;Proved in the
+    Lean, not assumed&rdquo; (the kernel&rsquo;s part) sat beside a module table whose roles were guessed from
+    file names (the drafter&rsquo;s part).</li>
+  <li><strong>Labels count.</strong> &ldquo;In part&rdquo; counted one proposition twice; &ldquo;2 of 2 proof
+    steps&rdquo; counted a weaker step and a differently proved one as done. Only &ldquo;as the paper has
+    it&rdquo; counts.</li>
+</ul>
+
+<h2>4. What the grouping record needs (a proposed <code>grouping/v2</code>)</h2>
+<p>The pilots and the page agree on what <code>grouping/v1</code> cannot say. A published schema is never
+edited (D-34), so these are the next version, to be decided with the page. Field names are proposals.</p>
+<table>
+  <tr><th>Need</th><th>Why</th><th>Proposed</th></tr>
+  <tr><td>Partly formalized</td><td><code>formalized</code> is yes or no</td>
+    <td><code>groups[].coverage: full | part | none</code>, <code>covered_by</code> (a group id)</td></tr>
+  <tr><td>Absent, with a reason</td><td>&ldquo;Not in the Lean&rdquo; needs one sentence</td>
+    <td><code>groups[].absent_because</code></td></tr>
+  <tr><td>A different route</td><td>seven cases across the two pilots</td><td><code>groups[].route</code></td></tr>
+  <tr><td>A heading with no members; statement and proof step as kinds</td>
+    <td>the gate refuses an empty parent, which forced a theorem to be listed twice</td>
+    <td>allow it; kinds <code>statement</code>, <code>proof-step</code></td></tr>
+  <tr><td>The network&rsquo;s statement against the authors&rsquo; final theorem</td>
+    <td>the one comparison that touches what the network vouches for, in neither pilot</td>
+    <td>a required comparison whose member is the root node</td></tr>
+  <tr><td>Compared and found the same</td><td>ten of 964&rsquo;s sixteen &ldquo;differences&rdquo; are
+    <code>equal</code></td><td>rename to <code>comparisons</code></td></tr>
+  <tr><td>Whether a difference matters</td><td>&ldquo;0 is also allowed&rdquo; read as &ldquo;the Lean says
+    more&rdquo;</td><td><code>material: false</code></td></tr>
+  <tr><td>Where a result&rsquo;s proof is in the paper</td><td>folding</td><td><code>anchor.proof_lines</code></td></tr>
+  <tr><td>Short line; top-level verdict</td><td>the results list and the head</td>
+    <td><code>groups[].short</code>, <code>summary</code></td></tr>
+  <tr><td>How well the drafter knows a group</td><td>&ldquo;guessed from file names&rdquo;</td>
+    <td><code>groups[].basis: read | read-in-part | names-only</code></td></tr>
+  <tr><td>Members outside the import</td><td>Hall&rsquo;s theorem from Mathlib does real work twice</td>
+    <td><code>members[].external</code></td></tr>
+  <tr><td>Modules by file-name family</td><td>a dotted prefix cannot say <code>Scalar*</code></td>
+    <td>a list of modules as one member</td></tr>
+</table>
+<p>From other records: the definitions a network statement stands on, each with a one-sentence caveat (a
+product); each Lean author as a person or an AI system and the patches as a countable list
+(<code>import/v1</code> already has <code>formal_authors[].kind</code> and <code>patches</code>); pretty-printed
+statements, sizes and uses for every declaration (<code>declarations/v1</code> already has them).</p>
+<p>The brief (<code>docs/grouping_brief.md</code>) also needs: a rule for a paper with no numbered items; what
+each relation means; that <code>equal</code> comparisons are wanted; a validation command that works.</p>
+
+<h2>5. Choices for the owner</h2>
+<table>
+  <tr><th>#</th><th>Choice</th><th>Recommendation</th></tr>
+  <tr><td>1</td><td><strong>The top.</strong> Claim and verdict in one screen and then the paper (the paper
+    starts half a screen below the fold on a desktop), or the paper on the first screen with the
+    network&rsquo;s checked statement about 5,800 px down.</td>
+    <td>Claim first. The owner asked for document-first; this is the one place the design departs from it,
+    and the reason is that the only checked object on the page should not be below an AI system&rsquo;s
+    labels. Both are mocked (round 4: <code>753.html</code>, <code>753-v2.html</code>). The cost grew in
+    round 5: with the checked box and the drafter&rsquo;s box side by side the paper starts about 2,100 px
+    down on a desktop. A shorter checked box (definitions folded) would bring it back up.</td></tr>
+  <tr><td>2</td><td>Fold passages with no Lean, or show them open and marked?</td>
+    <td>Fold, when eight source lines or more; every numbered statement stays visible.</td></tr>
+  <tr><td>3</td><td>Break the author&rsquo;s paragraphs where a step starts, or keep them whole?</td>
+    <td>Break, and say on the page that the words are the author&rsquo;s and the breaks are not.</td></tr>
+  <tr><td>4</td><td>Own page, or a section of the problem page?</td><td>Own page; one line on the problem
+    page.</td></tr>
+  <tr><td>5</td><td><strong>Is the paper&rsquo;s author told before an unsigned AI reading of the paper is
+    public?</strong></td><td>Yes. Policy, not layout. The 753 reading says the Lean proves much less than its
+    own comments claim; Alon and the Lean&rsquo;s authors should see that first.</td></tr>
+  <tr><td>6</td><td>Which comparison is shown when several exist?</td>
+    <td>The newest signed, else the newest; the rest listed (F35-R10 already says this).</td></tr>
+  <tr><td>7</td><td>Keep the &ldquo;what the change costs&rdquo; column? It is the most useful and the most
+    editorial thing on the page.</td><td>Keep, under the commentary notice.</td></tr>
+  <tr><td>8</td><td>A distinct phrase when the signer is the paper&rsquo;s author?</td><td>Yes.</td></tr>
+  <tr><td>9</td><td><strong>The site converts TeX to HTML itself.</strong> D-37 says the network never runs
+    TeX. The mockups needed a converter for about thirty constructs (theorem environments and their
+    counters, labels and references, equation numbers, citations from a <code>.bbl</code>, old infix forms).
+    It should refuse an unknown construct by name.</td>
+    <td>Build the converter for the constructs these two papers use, refusal by name for the rest, and add
+    constructs as papers need them.</td></tr>
+  <tr><td>10</td><td><strong><code>grouping/v2</code></strong> (&sect;4) before the first live grouping, or
+    land 753 and 964 on v1 and supersede?</td>
+    <td>v2 first. Both pilots would have to say less than they found, and the first thing a reader sees
+    would be a label v1 cannot make honest.</td></tr>
+</table>
+
+<h2>6. Scope test</h2>
+<p>&ldquo;Would a proof discovered on the network need this too?&rdquo; Yes for: the claim box with its
+definitions; the commentary notice and signature state; labels beside a text; folding; the panel for Lean
+with no counterpart; the empty slot. Only for imports: the &ldquo;imported, the network did not find it&rdquo;
+sentence and the authors&rsquo; credit line. The TeX converter is needed as soon as a steward writes up a
+network-found proof in LaTeX, which D-32 expects.</p>
+
+<h2>7. Reader test 2 (round 4)</h2>
+<p>A second fresh reader, same protocol. It relied on the claim box (&ldquo;short and match their
+English&rdquo; on 964) and on nothing else yet. What it found, which round 5 addresses:</p>
+<ul>
+  <li><strong>The fence is in the wrong place.</strong> The results list and 964&rsquo;s &ldquo;ten passages, six as
+    the paper has them&rdquo; sit above the notice that says nothing below it was checked, so the reader took
+    them for checked fact. Rule for the page: two zones, <em>checked by the network</em> (the claim box and
+    nothing else) and <em>read by the drafter</em> (everything else, the verdict included).</li>
+  <li><strong>An unproved sentence was inside the vouched box.</strong> &ldquo;For a finite graph nothing is
+    lost; that is not proved in Lean&rdquo; was a caveat on the network&rsquo;s own definition. Whether that
+    definition is the paper&rsquo;s is the fidelity question (D-9, F26), and the page must say it is not
+    checked, outside the box.</li>
+  <li><strong>The headline in words was looser than the Lean.</strong> 753&rsquo;s dropped &ldquo;for all
+    sufficiently large n&rdquo;. A headline is a claim: it must say what the statement says, and say that the
+    Lean beside it is what was checked.</li>
+  <li><strong>Three theorems, two names.</strong> The network&rsquo;s statement and the authors&rsquo; corollary
+    were both shown as <code>erdos_753</code>. This is a real intake matter for F35-T10: the root&rsquo;s
+    theorem name should not be one the import declares.</li>
+  <li><strong>An author wants his theorem as the headline.</strong> On 964 the page leads with the root
+    (density, the owner&rsquo;s ruling of 2026-11-29) while the paper&rsquo;s theorem is the second statement.
+    Choice 11 below.</li>
+  <li>Counts still disagreed in four places on 964; labels shared glyphs; step breaks left orphaned
+    sentences; an opened label covered its neighbours.</li>
+</ul>
+<p><strong>Choice 11 for the owner.</strong> On a target with two statements, which leads the page: the root,
+or the statement that is the paper&rsquo;s own theorem? Recommendation: the paper&rsquo;s theorem leads on this
+page, since the page is about the paper, and the root stays the root everywhere else.</p>
+<p><strong>Choice 12.</strong> The site footer says &ldquo;Every result checked by Lean&rdquo;. Both readers
+objected to it on a page that is mostly commentary. Keep, reword for this page, or drop here?</p>
+
+<h2>8. Not in the mockups, and not real in them</h2>
+<p>The network&rsquo;s statements and definitions in Lean, every link target, the other comparisons and the
+signer are stand-ins, and each page says so in a strip at its top. Nothing was compiled for these pages:
+every label is the pilot drafter&rsquo;s unverified reading. Not tested: dark scheme, print, a screen reader,
+any browser but Chromium. Three statements of 964 live in a file the pilot did not hold and are not
+shown.</p>
+
+<h2 id="build">9. Rulings and requirements (2026-12-03)</h2>
+<p>The owner ruled on this draft on 2026-12-03, for Erd&#337;s 753 on the network&rsquo;s own statements
+(one node per numbered result, no import): merge F35; show the paper&rsquo;s full text; <code>grouping/v2</code>
+first; the checked statement first and then the paper, led by the paper&rsquo;s own theorem; Alon sees the
+page before it is public (changed the same day, Q4). The other choices of &sect;5 are taken as recommended.</p>
+<table>
+<tr><th>ID</th><th>Requirement</th></tr>
+<tr><td>F36-R1</td><td>The gate shall read <code>grouping/v2</code>: coverage (full, part, none) with a reason,
+<code>covered_by</code>, <code>route</code>, <code>basis</code>, headings, external members, proof lines and
+comparisons, equal ones included.</td></tr>
+<tr><td>F36-R2</td><td>If no comparison has the <code>leads</code> node as its member, the gate shall refuse the
+record (<code>grouping-leads-uncompared</code>).</td></tr>
+<tr><td>F36-R3</td><td><code>context/v13</code> shall carry each group&rsquo;s <code>coverage</code>.</td></tr>
+<tr><td>F36-R4</td><td>The site shall convert a held source to HTML without running TeX, and refuse an unknown
+construct by name.</td></tr>
+<tr><td>F36-R5</td><td>The site shall render <code>/problems/&lt;id&gt;/paper/</code> for a target with a shown
+grouping: what the network checked, then the drafter&rsquo;s reading marked as not checked, then the paper
+complete with its Lean beside each passage; every label and count derived from the record in one place.
+While the problem is settled that view is the problem page itself (F36-R7) and the address redirects.</td></tr>
+<tr><td>F36-R6</td><td>A reading of a paper shall be filed on the graph only when the owner has ruled, for that paper, whether
+its author sees it first (Q4).</td></tr>
+<tr><td>F36-R7</td><td>When a problem is settled and has a shown reading of a paper or an explanation video, the
+site shall render one problem page: one head, the checked and the not-checked zone, a dashed fence, then the paper
+and the video as two views under one sticky switch, the paper shown first, both in the HTML; the routes, the review
+and the record folded beneath.</td></tr>
+<tr><td>F36-R8</td><td>The switch shall change views with no load and keep the reader&rsquo;s place both ways; the
+paper&rsquo;s labels and the video&rsquo;s parts shall name each other from one mapping; every time shown shall come
+from the manifest after its hash is checked.</td></tr>
+</table>
+<h2>10. Status and tasks</h2>
+<p><strong>Tasks:</strong> T1 decisions v3.55, <code>grouping/v2</code>, <code>context/v13</code>, the gate&rsquo;s
+rules, the service, the guide and the brief &#10003; (<code>engineering/evidence/F36/task-1.txt</code>) &middot;
+T2 the Erd&#337;s 753 record drafted, kept outside this repository &middot; T4 the TeX
+converter, which refuses an unknown construct by name &#10003; (<code>engineering/evidence/F36/task-4.txt</code>) &middot; T5 the page
+&#10003; (<code>engineering/evidence/F36/task-5.txt</code>) &middot; T6 re-pin, the source and the grouping live &#10003;
+2026-12-03 (Q1, Q4; <code>engineering/evidence/F36/task-6.txt</code>) &middot; T7 one page for a settled problem
+&#10003;, T8 the switch, the times and the player &#10003; (both <code>engineering/evidence/F36/task-7.txt</code>;
+the owner&rsquo;s feedback of 2026-12-03) &middot; T9 a proved
+statement&rsquo;s panel without the closing <code>sorry</code> &#10003;, T10 one count of what is on no route &#10003;, T11
+Figure 1 with one route &#10003;, T12 rule numbers in the source fold &#10003; (all
+<code>engineering/evidence/F36/section-c.txt</code>).</p>
+<h2>11. Judgment calls</h2>
+<p><strong>F36-Q1 &mdash; The permission record is the owner&rsquo;s to fill (answered 2026-12-03: CC-BY-4.0, granted 29
+November 2026, in an email from Noga Alon to Michael Higgins).</strong> <code>source/v1</code>
+wants who granted, on what date, under which listed licence, for what scope, and where the message is kept. The
+owner said to assume the full text may be shown. That settles the scope; the licence Alon agreed to, the date
+and where it is kept are facts of a message this session has not seen, and they are not guessed.</p>
+<p><strong>F36-Q2 &mdash; The statement that must be compared is the one that leads, not the root.</strong> &sect;4
+proposed the root. The service checks a record over a scratch tree that cannot infer a root, and the claim a
+reader meets first is the one in <code>leads</code>.</p>
+<p><strong>F36-Q3 &mdash; <code>grouping/v1</code> is not read.</strong> No graph ever held one, so there is one
+reader and no translation. The 964 pilot is v1 and is redrafted before its import; its rehearsal runs without a
+grouping meanwhile.</p>
+<p><strong>F36-Q4 &mdash; The author is shown the live page (the owner, 2026-12-03).</strong> &ldquo;Put the paper on
+the site. I want to show him live version.&rdquo; This replaces the ruling of that morning that Alon sees the page
+first, for this paper; the decisions document now leaves the order to the owner, paper by paper. The page credits
+the author, names the licence and says the reading is unsigned.</p>
+<p><strong>F36-Q5 &mdash; The converter refuses, and what it leaves out it leaves out on purpose.</strong> KaTeX&rsquo;s
+own command list decides which maths is refused. Citations are numbered in the order of the bibliography; review,
+ISSN, ISBN, url, doi and label fields are not shown; a reference to a label the paper never sets prints
+<code>??</code>. A refused construct shows by name instead of disappearing.</p>
+<p><strong>F36-Q6 &mdash; One label a group.</strong> A route outranks &ldquo;the Lean says more&rdquo; and &ldquo;different
+definition&rdquo;; a weaker relation outranks a route; a bare heading has no label and is not counted;
+<code>covered_by</code> changes no label, and the covering group&rsquo;s is shown beside it. A record that names no
+paper gets no labels.</p>
+<p><strong>F36-Q7 &mdash; The headline is the drafter&rsquo;s sentence, marked as unchecked.</strong> It is the first
+sentence of the leading group&rsquo;s summary; the node&rsquo;s gloss may open with nothing but the result&rsquo;s number.
+The Lean shown drops comments and the closing <code>sorry</code>, says so, and links the file.</p>
+<p><strong>F36-Q8 &mdash; What <code>grouping/v2</code> cannot say (open).</strong> Two incomparable statements, a
+target&rsquo;s <code>defs/</code> as members, and a remark or open question as a kind. Erd&#337;s 753 was written around
+all three; a v3 waits for a second paper that needs them.</p>
+<p><strong>F36-Q9 &mdash; The owner&rsquo;s three calls on the feedback (2026-12-03).</strong> The paper&rsquo;s theorem
+leads the merged page and the root is named under it; the merged view lives at the problem page and
+<code>/paper/</code> redirects; captions stand under the player, with the browser&rsquo;s own only in full screen. An
+open problem with a reading keeps its separate paper page and its one line.</p>
+<p><strong>F36-Q10 &mdash; A label has a time only when the video has a part for it (a departure from the
+feedback, for the owner).</strong> The feedback asks for a time on every label. The two records meet at the
+statements both name. A passage whose Lean a part names takes the first such part; one with none takes the part of
+the passage that carries it or that it is a step of; any other label says &ldquo;not in the video&rdquo;. On 753
+that is 12 labels with a time and 20 without (Theorem 1.1, Corollary 1.3 and the lower bound are not in the
+video). Giving those the time of a neighbour would claim an explanation that is not there.</p>
+<p><strong>F36-Q11 &mdash; The title frame is HTML, not a new image.</strong> The record names no poster, and a
+poster would be a new media file and a new version of the record. The card carries the record&rsquo;s title, typeset,
+and the length; it goes when the video starts.</p>
+<p><strong>F36-Q12 &mdash; Not built in this round, on purpose.</strong> Questions pinned to a time, the corner player
+and the Studio page (feedback item 14).</p>
+<p><strong>F36-Q13 &mdash; Rule numbers leave the problem page as it is rendered, not at their source.</strong> The
+shared sentences keep them for the other pages. Record text is never read, with one exception found: a
+curator&rsquo;s <code>qa_summary</code> stands outside any record element, so a number in it moves to the fold too.
+Hover cards keep theirs (F34-R6).</p>
+
+<footer>Open Proof Network · F36 · specs are authored in HTML</footer>
+</body>
+</html>

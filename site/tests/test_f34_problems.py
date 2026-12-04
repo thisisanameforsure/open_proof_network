@@ -2,7 +2,7 @@
 
 * No stat row: "All 445 · Open 602 · Proved 3" mixed statements and problems (handoff §6).
 * "With work on the record" (F34-Q19): a problem with a ledger entry, a steward, or a settled
-  status; one row each, sorted by its newest ledger entry, carrying its proved/open counts as a bar
+  status; one row each, sorted by most work (F34-T59), carrying its proved/open counts as a bar
   with a text label, its steward or the lack of one, its contributions and last activity.
 * "Waiting for a first steward": every other problem, one table row each, all in the HTML.
 * Every row carries the ``data-`` attributes ``problems.js`` filters, sorts and pages on.
@@ -127,17 +127,40 @@ def test_every_problem_appears_once_in_one_section(built: tuple[model.Site, str]
     assert {r["section"] for r in found} <= {"worked", "waiting"}
 
 
-def test_worked_problems_come_first_newest_activity_first(built: tuple[model.Site, str]) -> None:
+def test_worked_problems_come_first_most_work_first(built: tuple[model.Site, str]) -> None:
+    """F34-T59 (Q36): the list opens on the problems with the most work, not the newest touch.
+    The fixture's TARGET has two contributions ending 2026-09-11 and the calibration target one,
+    newer; by most work TARGET leads, and a problem with none (only a steward) comes last."""
     _, html = built
     worked = [r for r in rows(html) if r["section"] == "worked"]
     ids = [r["attrs"]["data-id"] for r in worked]
-    assert ids[:2] == [fixture.CALIBRATION_TARGET, TARGET], ids
+    assert ids[:2] == [TARGET, fixture.CALIBRATION_TARGET], ids
     assert fixture.STEWARDED_TARGET in ids  # a steward is work on the record (Q19)
-    lasts = [r["attrs"].get("data-last", "") for r in worked]
-    dated = [x for x in lasts if x]
-    assert dated == sorted(dated, reverse=True)
-    assert worked[1]["attrs"]["data-last"] == "2026-09-11"
-    assert "2 contributions" in worked[1]["text"] and "last 2026-09-11" in worked[1]["text"]
+    counts = [int(r["attrs"]["data-contribs"]) for r in worked]
+    assert counts == sorted(counts, reverse=True), counts
+    assert worked[0]["attrs"]["data-last"] == "2026-09-11"
+    assert "2 contributions" in worked[0]["text"] and "last 2026-09-11" in worked[0]["text"]
+    assert "sorted by <span data-sort-words>most work on the record</span>" in html
+
+
+def test_a_tie_on_work_goes_to_more_proved_then_newest(built: tuple[model.Site, str]) -> None:
+    """F34-T59: the order is contributions, then statements proved, then newest activity."""
+    site, html = built
+    r = render.Renderer(site, repo_url=REPO)
+    worked = [x for x in rows(html) if x["section"] == "worked"]
+    keys = [
+        (
+            int(x["attrs"]["data-contribs"]),
+            int(x["attrs"]["data-proved"]),
+            x["attrs"].get("data-last", ""),
+        )
+        for x in worked
+    ]
+    assert keys == sorted(keys, reverse=True), keys
+    for x in worked:
+        tv = site.targets[x["attrs"]["data-id"]]
+        assert x["attrs"]["data-proved"] == str(r.proved_count(tv))
+        assert x["attrs"]["data-contribs"] == str(r.activity(tv)[0])
 
 
 def test_waiting_problems_are_table_rows_with_a_steward_link(

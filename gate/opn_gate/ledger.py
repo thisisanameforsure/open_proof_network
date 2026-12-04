@@ -38,9 +38,12 @@ import yaml
 
 from opn_gate import schemas
 
-SCHEMA = "ledger/v2"  # v2 (F25-R3, D-23 v3.37): automation on every entry
-#: Every ledger version read (D-34); a v1 file is lifted to v2 in memory (null automation).
-ACCEPTED_SCHEMAS: tuple[str, ...] = ("ledger/v1", "ledger/v2")
+#: v2 (F25-R3, D-23 v3.37): automation on every entry. v3 (F35-R7, D-38 v3.53): an optional
+#: ``imported`` block on the line of a proof that names an imported development.
+SCHEMA = "ledger/v3"
+#: Every ledger version read (D-34); an older file is lifted to the current one in memory (a
+#: v1 entry gains null automation; nothing else changes).
+ACCEPTED_SCHEMAS: tuple[str, ...] = ("ledger/v1", "ledger/v2", "ledger/v3")
 LEDGER_DIR = "ledger"
 UNDECLARED = "undeclared"  # R13: what a hand-opened pull request's tooling is recorded as
 Line = Literal["statement", "proof", "review", "attempts", "upstreaming", "write-up"]
@@ -78,6 +81,10 @@ MERGE_LINES: dict[str, Line | None] = {
     # F26-T16 (R8, Q22): a settled pair direction is review work, credited on D-19's review
     # line under the target's root; the gate checked it before the merge.
     "pair-proof": "review",
+    # F35-R2, R7 (D-38 v3.53): vendoring someone else's Lean earns nothing; the proofs that name
+    # it are credited to the import's authors when they merge (F35-T6).
+    "import": None,
+    "source": None,  # F35-T7 (D-37 v3.53): a paper's text held beside the target, not an artifact
 }
 #: D-21, F11 §7: the curator of a target earns no proof credit on it. They chose the statement,
 #: its decomposition and its difficulty, so a proof of one of its nodes is not a result they
@@ -101,6 +108,9 @@ class Entry:
     status: str = "active"
     #: F25-R3 (D-23 v3.37): the structured disclosure the attestation carried, or None.
     automation: dict[str, Any] | None = None
+    #: F35-R7 (D-38 v3.53): on the line of a proof that names an imported development, the
+    #: origin and the import's authors (``imported_block``); None on every other entry.
+    imported: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         doc: dict[str, Any] = {
@@ -116,6 +126,8 @@ class Entry:
         }
         if self.route_class is not None:
             doc["route_class"] = self.route_class
+        if self.imported is not None:
+            doc["imported"] = self.imported
         return doc
 
 
@@ -146,9 +158,9 @@ def read(path: Path) -> dict[str, Any]:
 
 
 def lift(doc: dict[str, Any]) -> dict[str, Any]:
-    """A ledger of any accepted version as v2 (F25-R3): a v1 entry gains ``automation: null``
-    — nothing it recorded is changed, and the file is rewritten as v2 only when it next gains a
-    line (``write``)."""
+    """A ledger of any accepted version as the current one (F25-R3, F35-R7): a v1 entry gains
+    ``automation: null`` — nothing it recorded is changed, and the file is rewritten at the
+    current version only when it next gains a line (``write``)."""
     if doc.get("schema") == SCHEMA:
         return doc
     out = dict(doc)
@@ -258,6 +270,64 @@ def proof_entry(  # noqa: PLR0913 — one argument per fact the entry records
         date=date,
         tooling=tooling,
         automation=automation,
+    )
+
+
+#: F35-R7 (D-38 v3.53): the line a merged proof that names an imported development is
+#: recorded on. The result is its authors'; what the submitter did is carry it across the
+#: network's edge, the act D-19 files under upstreaming (D-7; F25 put a registration there).
+#: Never the proof line: nobody is credited a proof, D-21's bar has nothing to bar, and D-19
+#: v3.37 reads a registration's authors from the statement and proof lines.
+IMPORTED_LINE: Line = "upstreaming"
+ORIGIN_IMPORTED = "imported"
+
+
+def imported_block(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """F35-R7: what an entry says of the imports its node lists — ``origin: imported`` and, for
+    each development, its name and the formal and informal authors its ``import.yaml`` gives,
+    copied as the record states them (D-38: "by name as the import record gives them")."""
+    return {
+        "origin": ORIGIN_IMPORTED,
+        "developments": [
+            {
+                "name": str(record["name"]),
+                "formal_authors": [
+                    {"name": str(a["name"]), "kind": str(a["kind"])}
+                    for a in record["formal_authors"]
+                ],
+                "informal_authors": [str(a) for a in record["informal_authors"]],
+            }
+            for record in records
+        ],
+    }
+
+
+def imported_entry(  # noqa: PLR0913 — one argument per fact the entry records
+    *,
+    target: str,
+    node: str,
+    artifact: str,
+    merge_commit: str,
+    date: str,
+    imported: dict[str, Any],
+    tooling: str = UNDECLARED,
+    automation: dict[str, Any] | None = None,
+) -> Entry:
+    """F35-R7 (D-38, D-6 v3.53): the line a merged proof of a node that lists an import earns
+    its submitter, whoever that is: the import's authors by name, ``origin: imported``, on
+    ``IMPORTED_LINE``. It takes no identity because it bars none: the curator carries the line
+    as anyone would (D-38: "the curator for the intake"), since it is no credit for the
+    result."""
+    return Entry(
+        line=IMPORTED_LINE,
+        target=target,
+        node=node,
+        artifact=artifact,
+        merge_commit=merge_commit,
+        date=date,
+        tooling=tooling,
+        automation=automation,
+        imported=imported,
     )
 
 

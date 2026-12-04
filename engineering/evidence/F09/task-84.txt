@@ -1,0 +1,27 @@
+F09-T84 — an answer the function's host would refuse is refused by name (2026-12-03)
+
+1. Cause. api-deploy's smoke on network 26f4b1c9 and 06f2fc5c: list_targets full -> 500. The Lambda's log:
+   LAMBDA_RUNTIME Failed to post handler success response. 413 "Exceeded maximum allowed payload size (6291556 bytes)."
+   targets/index.json is 4,666,034 bytes for 945 targets. The 500 came in 1.7 s, so not a timeout.
+2. Red, with the measure in place and the refusal not: test_an_answer_over_the_limit_is_refused_and_says_what_to_ask
+   AssertionError: the whole index served (isError false).
+3. Green: 6 passed, 2 warnings in 0.55s
+4. The paged smoke, run from this checkout against the live service (before this fix is deployed):
+
+initialize -> open-proof-network 3.55
+tools/list -> 3 tools: read, search, write
+tools/list at ?surface=v1 -> 51 tools
+search -> 51 operations
+server_info -> protocol 3.54; GET /info.json 200
+list_frontier(full) -> 1088 entries; GET /frontier.json 200
+list_frontier -> 50 of 942 targets with open work, 7165 characters, next '50'
+list_targets -> 945 targets
+get_target(tutorial) -> ok
+get_node(tutorial-and-swap) -> context file, 0 attempts (0 records), 0 annexes, 0 explainers, note present: True
+get_gate_spec(a-is-big-o) -> network commit 36c61b98269d9db759f889a6b2c95f1b0c8990d9
+claim_node (no token) -> 401 unauthenticated, the message naming get_token
+
+transcript
+  search({}) -> ok {"count": 51, "operations": [{"name": "server_info", "kind": "read", "title": "Server info", "auth": "anyone", "plain": ["GET /info.json"], "args": {"required":
+  server_info({}) -> ok {"errors_url": "https://api.openproofnetwork.org/errors.json", "guide_url": "https://github.com/thisisanameforsure/open_proof_network_graph/blob/main/AGENTS.md"
+smoke-mcp: ok

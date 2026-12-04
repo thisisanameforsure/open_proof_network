@@ -41,7 +41,7 @@ def target_defs_dir(target_dir: Path) -> Path:
     return target_dir / DEFS_DIR
 
 
-def order(target_dir: Path) -> list[Definition] | Diagnostic:
+def order(target_dir: Path) -> list[Definition] | Diagnostic:  # noqa: PLR0911 — one per rule
     """The target's definitions in build order (imports first), or why they cannot be built.
 
     ``staged`` paths are relative to a source root the caller supplies through ``stage``; here
@@ -77,6 +77,14 @@ def order(target_dir: Path) -> list[Definition] | Diagnostic:
                     )
                 wanted.append(target)
             elif kind != "library":
+                # F35-R6 (D-38): a definition never stands on an imported development.
+                from opn_gate import node_imports  # noqa: PLC0415 — it reads the layout too
+
+                borrowed = node_imports.statement_problem(
+                    f"defs/{path.name}", module, node_imports.developments(target_dir)
+                )
+                if borrowed is not None:
+                    return borrowed
                 return Diagnostic(
                     "defs-import",
                     f"defs/{path.name} imports {module}; a definition imports library modules "
