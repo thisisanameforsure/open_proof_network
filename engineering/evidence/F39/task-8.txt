@@ -1,0 +1,85 @@
+F39-T8: live (AC11)
+2026-12-04
+
+The order, and what each step left
+  network PR #162 merged       23e8ab25cd2c3367240c20b91fd56761d530d1f4 (fast, harness and Lean tiers green;
+                               the merge commit's tree equals the tested head's, f9af3760)
+  api-deploy                   run 47301918042, success. Probes: POST /explanations/answers with no token 401;
+                               GET /explanations/questions?target_id=erdos-753 200, signed_in false, no questions.
+  tag gate-23e8ab25            image-publish run 47301937744, success
+    plain image                ghcr.io/thisisanameforsure/opn-gate@sha256:2a77e0ec6b807c91856b519e94433634ea5cc74fb74be0d1f8a1db90fc8bc192
+    Mathlib image              ghcr.io/thisisanameforsure/opn-gate@sha256:d4b152a2322cf253a88eab2d469f363b41db575289d7cfb9d1adbb24d2e6b4e9
+                               (each digest read from its own job's log; the Mathlib job printed "mathlib
+                               0df444a3... present")
+  rehearsal before the push    one answer added as a commit on the re-pinned tree, classify with the new gate:
+                               mode append, ok true, no problems; the commit was discarded.
+  graph re-pin                 d2c7e17b14526034d64fb7e2e27cd21eec0996d8 on 1eef9069: 945 gate-spec.json (944 Mathlib),
+                               the devcontainer, schemas/explanation-answer/v1.json, HASHES, the guide's row.
+                               Pushed in a gap between gate runs. Its gate run 47303730966 green; the render it
+                               dispatched (47303809685) wrote 08c717b7 "gate: render 23e8ab25cd2c".
+  the five answers             filed through POST /explanations/answers as opn-studio, each 201:
+    why-no-choice    p1r2      graph #2924, merged 09:14:32Z
+    counting-maps    p4r5      graph #2925, merged 09:15:47Z
+    halls-condition  p3r3      graph #2926, merged 09:16:58Z
+    why-halve        p5r1      graph #2927, merged 09:17:03Z
+    why-random       p4r3      graph #2928, merged 09:18:11Z
+                               The first was watched through the gate (green, CLEAN) before the other four were
+                               sent. No person merged anything: the merge actor took all five in under four
+                               minutes. Graph main after them: 313ca12c "gate: #2928 pass".
+  site-deploy                  run 47305352306, success, from network 23e8ab25.
+  opn-studio                   branch answers pushed (71ce609).
+
+The live page in a browser (AC11): https://openproofnetwork.org/problems/erdos-753/#video
+  Playwright, chromium, 1440x900 and 390x800; the script is the lead's scratch live_check.py.
+
+  
+  == 1440x900
+  arrive {'switch': [0, 70], 'player': [70, 413], 'where': None, 'back': None, 'main_t': 0, 'main_paused': True, 'clip': None, 'fits': True}
+  marks ['?1@min(2.32%, 100% - 34px)', '?1@min(28.43%, 100% - 34px)', '?2@min(37.06%, 100% - 34px)', '?1@min(44.03%, 100% - 34px)']
+  panel head: Questions on this video · 5
+  entries: ['Why do these lists admit no proper choice?', "What is Hall's condition, and why does it hold at once here?", 'Why deal the colours at random and not just in order?', 'Lean counts maps instead of using probability. Is that really the same', "Why isn't case one enough? Why halve at all?"]
+  who asked: ['A question the drafter expected. Not signed. It may be wrong']
+  ask box: 
+  popin  {'switch': [20, 90], 'player': [0, 0], 'where': [101, 143], 'back': [104, 140], 'main_t': 150, 'main_paused': True, 'clip': {'src': 'a9a342006919e70e', 't': 1.1, 'paused': False, 'dur': 43}, 'fits': True}
+  where: Popped in · Few classes: deal the colours out (paused at 2:30) › Why deal the colours at random and not just in order? | Back to 2:30
+  caption: Context, not from the checked proof. Try a fixed rule: colour number c goes to class c mod r. The rule is set before any
+  notice: True | drafter label: True
+  back   {'switch': [20, 90], 'player': [90, 433], 'where': None, 'back': None, 'main_t': 150, 'main_paused': True, 'clip': None, 'fits': True}
+  api: [(200, 'GET', 'https://api.openproofnetwork.org/explanations/questions'), (200, 'GET', 'https://api.openproofnetwork.org/session')]
+  errors: []
+  
+  == 390x800
+  arrive {'switch': [0, 70], 'player': [70, 271], 'where': None, 'back': None, 'main_t': 0, 'main_paused': True, 'clip': None, 'fits': True}
+  marks []
+  panel head: Questions on this video · 5
+  entries: ['Why do these lists admit no proper choice?', "What is Hall's condition, and why does it hold at once here?", 'Why deal the colours at random and not just in order?', 'Lean counts maps instead of using probability. Is that really the same', "Why isn't case one enough? Why halve at all?"]
+  who asked: ['A question the drafter expected. Not signed. It may be wrong']
+  ask box: Sign in with GitHub to ask a question
+  popin  {'switch': [20, 90], 'player': [0, 0], 'where': [101, 164], 'back': [176, 220], 'main_t': 150, 'main_paused': True, 'clip': {'src': 'a9a342006919e70e', 't': 1, 'paused': False, 'dur': 43}, 'fits': True}
+  where: Popped in · Few classes: deal the colours out (paused at 2:30) › Why deal the colours at random and not just in order? | Back to 2:30
+  caption: Context, not from the checked proof. Try a fixed rule: colour number c goes to class c mod r. The rule is set before any
+  notice: True | drafter label: True
+  back   {'switch': [20, 90], 'player': [90, 291], 'where': None, 'back': None, 'main_t': 150, 'main_paused': True, 'clip': None, 'fits': True}
+  api: [(200, 'GET', 'https://api.openproofnetwork.org/explanations/questions'), (200, 'GET', 'https://api.openproofnetwork.org/session')]
+  errors: []
+
+  Read against AC11 and R9 to R13:
+  - On arrival the player stands below the switch at both widths (switch 0-70, player from 70).
+  - Four marks on the bar at 1440 (one stands for two questions); none at 390, where the two buttons
+    replace them. The panel lists five questions, each "A question the drafter expected. Not signed.
+    It may be wrong".
+  - "Watch answer" on the question at 2:30 plays the real clip in the player's place (media
+    a9a342006919..., 43 s, playing, captions showing), with "Popped in · Few classes: deal the colours
+    out (paused at 2:30) › <the question>" and "Back to 2:30" both below the switch.
+  - Back returns the video to 150 s, paused as it was left, with the player below the switch.
+  - The page's two calls to the service answer 200 (the question list, the session). No page error,
+    no console error, no sideways scroll.
+  - Signed out, the ask box reads "Sign in with GitHub to ask a question" and links to the sign-in
+    with a return to this page.
+
+Not done here
+  Asking a question, "same question", hide and the verdict row need a GitHub sign-in in a real
+  browser, which is the owner's. They are covered by the browser tests against a test service held
+  to the real one's refusals (task-5.txt), and by the service's own tests (task-3.txt); the live
+  service's list and session routes were seen answering.
+  The screenshots of the live page are kept out of the repository, as every capture of the real page is.
