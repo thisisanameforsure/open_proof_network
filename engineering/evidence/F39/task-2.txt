@@ -1,0 +1,77 @@
+F39-T2 — POST /explanations/answers and submit_explanation_answer (R4, AC3).
+Worktree agent-a49155fb6e9b46c30, branch f39-service, base edd7241e (the contract commit).
+Template: f251cc56 (F38-T3), minus the approvals/signature half.
+
+== Red (2026-12-04), the seam in at today's behaviour ==
+The test file api/tests/test_explanation_answers.py written first (29 tests, 5 of them one
+parametrised catalog test). To make it fail on the behaviour and not on a missing name, the route
+went into routes.py as a stub answering 501 not-built (bearer-authenticated, F39, its D-35 row),
+and nothing else.
+
+$ uv run --frozen pytest -q api/tests/test_explanation_answers.py -p no:cacheprovider
+27 failed, 2 passed
+  20 x "assert 501 == <status>": every POST case, the six 201s (one pull request appending
+       exactly the hashed file; what lands is shown by answers.shown; an object lands as YAML;
+       superseding a merged answer; pinned to an earlier version on the record; the recorded
+       submission) and each refusal expecting its own status and code
+   5 x "assert 'gate' == 'both'": the five answer-* catalog rows the service will emit
+   2 x the tool: 'submit_explanation_answer' not in the registry; the three-tool surface answers
+       operation-unknown "did you mean submit_explanation?"
+  passed: test_no_bearer_is_401 (the routes table's bearer rule, already true of the stub) and
+          test_the_route_is_f39s_and_names_its_d35_row (the stub's row in the table).
+
+== Green ==
+api/opn_api/explanation_answers.py (post_answers), explanations.py (materialise(answers=True),
+record_text(schema), check_author(what), check_statements split into check_root and check_named,
+F38's messages unchanged), appends.APPEND_CHECKS["explanation answer"],
+pending.SUBMISSION_KINDS += explanation-answer, mcp/writes.py + server.py + bijection.py +
+mcp/schemas/submit_explanation_answer/v1.json, gate/opn_gate/codes.py (five answer-* rows to
+"both"; five explanation rows the route reuses say "or an answer").
+
+$ uv run --frozen pytest -q api/tests/test_explanation_answers.py api/tests/test_explanations.py -p no:cacheprovider
+50 passed
+
+== Red, the declarative tests (they hold the tables to the routes and the tools) ==
+$ uv run --frozen pytest -q api/tests gate/tests/test_error_codes.py gate/tests/test_walkthrough.py \
+    -m "not lean and not docker and not network and not harness" -p no:cacheprovider
+8 failed, 2847 passed, 1 deselected
+  test_finding_mcp_context_budget::test_the_whole_tools_list_fits_its_budget   (133324, 131500)
+  test_finding_unknown_fields::test_the_table_covers_every_body_taking_write_route
+        extra in routes: '/explanations/answers'
+  test_mcp_auth::test_token_required_for_writes_only         KeyError 'submit_explanation_answer'
+  test_mcp_search_surface::test_write_needs_a_bearer         KeyError 'submit_explanation_answer'
+  test_mcp_equivalence::test_write_tools_forward_once        WRITES lacks the tool
+  test_mcp_surface::test_tool_surface_frozen                 listed tools have one more
+  test_mcp_surface::test_bijection_table_complete            'write' != 'read' for the new row
+  test_routes::test_routes_match_d35                          extra: 'POST /explanations/answers'
+
+== Green, the declarative tests ==
+test_routes (D35_OWNED_BY_F39, "F39"), test_mcp_surface (WRITES, the schema-test args),
+test_mcp_auth (MINIMAL), test_finding_unknown_fields (WRITE_ROUTES), test_mcp_equivalence (a row
+driving the happy path body for body: the root proved, the fixture explanation merged, an answer
+pinned to its one row), and the budget pin.
+
+The tools-list budget, measured (test_finding_mcp_context_budget): 131,494 characters without the
+new tool (6 under the old pin of 131,500), 133,324 with it: +1,830 (a 677-character description,
+two parameters, the pass-through result envelope). Pinned 133,500. The three-tool surface a
+client reads (search, read, write) does not grow.
+
+The guide: gate/agents/AGENTS.md gains the tool's row in the MCP appendix table; the graph's copy
+is the same bytes, committed on branch f39-guide of a graph worktree (not pushed). These runs and
+the commit hook read that worktree: OPN_GRAPH_CHECKOUT=<scratchpad>/graph-f39-guide.
+
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests gate/tests/test_error_codes.py \
+    gate/tests/test_walkthrough.py -m "not lean and not docker and not network and not harness"
+2856 passed, 1 deselected, 2 warnings in 308.04s (0:05:08)
+
+$ uv run --frozen pytest -q -p no:cacheprovider gate/tests site/tests \
+    -k "guide or codes or agents or walkthrough or catalog or docs or route" \
+    -m "not lean and not docker and not network and not harness"
+574 passed, 23 skipped, 5983 deselected, 2 warnings in 254.39s (0:04:14)
+  (the 23 skips are Playwright tests: no playwright in this environment)
+
+$ make lint     All checks passed! / 1178 files already formatted
+$ make types    Success: no issues found in 336 source files / 206 source files
+
+Not run here: the lean and docker tiers (disk; nothing in T2 reaches Lean), and the deployed
+route (nothing is pushed).

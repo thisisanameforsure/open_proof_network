@@ -1773,6 +1773,7 @@ SUBMISSION_KINDS: tuple[str, ...] = (
     "revision-request",
     "display-name",
     "explanation",  # F38-R5: a building append under the target (F38-Q5)
+    "explanation-answer",  # F39-R4: beside the explanation, a building append as it is
     # stewards, panels, shelvings, registrations
     "steward",
     "motion",

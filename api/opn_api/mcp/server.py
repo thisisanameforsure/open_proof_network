@@ -222,6 +222,8 @@ TITLES: dict[str, str] = {
     "submit_grouping": "Submit a grouping of a target",
     "sign_grouping": "Sign a grouping",
     "submit_explanation": "File an explanation video's script",  # F38-T3 (D-35 v3.54)
+    # F39-T2 (D-35 v3.56)
+    "submit_explanation_answer": "File an answer to a question on an explanation",
 }
 
 

@@ -371,7 +371,11 @@ def test_pin_a_tool_that_needs_a_token_refuses_inside_the_result(
 # result envelope every write tool carries). Pinned 127,000.
 # Both together (F35 and F38 merged, 2026-12-03): measured 131,235 (124,993 + 4,563 + 1,679).
 # Pinned 131,500.
-TOOLS_LIST_BUDGET = 131_500
+# F39-T2 (D-35 v3.56): submit_explanation_answer, one write tool, measured 131,494 without it
+# (6 characters under the pin) and 133,324 with it (+1,830: a 677-character description, two
+# parameters and the pass-through result envelope every write tool carries). This is the legacy
+# named-tool list; the three-tool surface a client reads does not grow. Pinned 133,500.
+TOOLS_LIST_BUDGET = 133_500
 
 
 def test_the_whole_tools_list_fits_its_budget(harness: Harness) -> None:

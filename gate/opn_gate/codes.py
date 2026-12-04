@@ -1876,7 +1876,8 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     "explanation-statement-unknown": (
         "both",
         None,
-        "A part of the explanation names a statement the target does not hold.",
+        "A part of the explanation, or an answer to a question on it, names a statement the "
+        "target does not hold.",
         "Name the target's own node ids, as graph.json lists them.",
     ),
     "explanation-statement-hash": (
@@ -1908,7 +1909,7 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Watch and sign the head version, the one the page plays (F38-R4).",
     ),
     "answer-structure": (
-        "gate",
+        "both",
         None,
         "The answer's row ids repeat, or the row it is pinned to is not a row of the part it "
         "names.",
@@ -1916,27 +1917,27 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "p4 and p4r3 (F39-R2).",
     ),
     "answer-explanation-absent": (
-        "gate",
+        "both",
         None,
         "The answer is pinned to a version of the explanation that is not under the target's "
         "explanation/.",
         "Set at.explanation to the hash of a merged version, usually the current one (F39-R2).",
     ),
     "answer-row-unknown": (
-        "gate",
+        "both",
         None,
         "The answer is pinned to a row the named version of the explanation does not have in "
         "the named part.",
         "Pin it to a part id and row id as that version's record spells them (F39-R2).",
     ),
     "answer-supersedes-unknown": (
-        "gate",
+        "both",
         None,
         "The answer supersedes an answer that is not under the target's explanation/answers/.",
         "Set supersedes to the hash of a merged answer, or to null for a new answer (F39-R2).",
     ),
     "answer-fork": (
-        "gate",
+        "both",
         None,
         "The answer supersedes an answer that another answer already supersedes.",
         "Supersede the newer answer, the one nothing has replaced (F39-R2).",
@@ -4314,31 +4315,36 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     "author-not-bearer": (
         "api",
         None,
-        "An explanation record's author is not the pseudonym of the token that sent it; the "
-        "service files a record for the identity that sends it and no other (F38-R5).",
+        "The author of an explanation record, or of an answer to a question on one, is not the "
+        "pseudonym of the token that sent it; the service files a record for the identity that "
+        "sends it and no other (F38-R5, F39-R4).",
         "Set author to your own pseudonym (the message names it), or send the record with the "
         "author's own token.",
     ),
     "explanation-target-differs": (
         "api",
         None,
-        "An explanation record names a target other than the one it is filed under (F38-R2).",
+        "An explanation record, or an answer to a question on one, names a target other than "
+        "the one it is filed under (F38-R2, F39-R2).",
         "Send target_id equal to the record's target, or correct the record's target.",
     ),
     "explanation-root-unproved": (
         "api",
         None,
         "The target's root is not proved in the published graph.json; an explanation is of a "
-        "settled proof (F38-R2, D-3 v3.54).",
-        "File the explanation once the root is proved; graph.json's root and its status say when.",
+        "settled proof, and an answer is to a question on one (F38-R2, F39-R2; D-3 v3.54, "
+        "v3.56).",
+        "File the explanation, or the answer, once the root is proved; graph.json's root and its "
+        "status say when.",
     ),
     "explanation-hash-differs": (
         "api",
         None,
-        "A part of an explanation names a statement at a hash other than the statement_hash the "
-        "target's graph.json publishes: it was drafted against another statement (F38-R2).",
-        "Redraft the part from the graph as it stands, with the hash in details.published, and "
-        "re-render if what the part says changed.",
+        "A part of an explanation, or an answer to a question on one, names a statement at a "
+        "hash other than the statement_hash the target's graph.json publishes: it was drafted "
+        "against another statement (F38-R2, F39-R2).",
+        "Redraft the part or the answer from the graph as it stands, with the hash in "
+        "details.published, and re-render if what it says changed.",
     ),
     "version-superseded": (
         "api",

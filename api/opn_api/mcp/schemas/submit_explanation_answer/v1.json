@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openproof.network/schemas/mcp/submit_explanation_answer/v1.json",
+  "title": "mcp/submit_explanation_answer/v1",
+  "description": "The result of the submit_explanation_answer tool (F39-T2; D-3, D-28, D-35 v3.56): its endpoint's (POST /explanations/answers) response, passed through in an envelope, whether it accepted (201: the pull request, the answer file's path and its SHA-256) or refused (400 record-invalid, 400 answer-structure, 403 author-not-bearer, 409 explanation-root-unproved, 400 explanation-statement-unknown, 409 explanation-hash-differs, 409 answer-explanation-absent, 400 answer-row-unknown, 409 answer-supersedes-unknown, 409 answer-fork, nothing opened); or an adapter error result.",
+  "oneOf": [
+    {
+      "type": "object",
+      "description": "The endpoint's response, passed through (F09-R7): status, body, and Retry-After when the identity layer sent one (R8)",
+      "required": [
+        "status",
+        "body"
+      ],
+      "properties": {
+        "status": {
+          "type": "integer"
+        },
+        "body": {
+          "type": [
+            "object",
+            "array",
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "retry_after": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "The plain path did not answer, or the arguments were refused (F09-R10)",
+      "required": [
+        "error",
+        "message",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "graph",
+            "service",
+            "adapter"
+          ]
+        },
+        "status": {
+          "type": "integer"
+        }
+      }
+    }
+  ]
+}

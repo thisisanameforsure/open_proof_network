@@ -36,6 +36,7 @@ MINIMAL: dict[str, dict[str, Any]] = {
     "submit_informal_annex": {"node_id": NODE, "text": "t", "licence": "CC-BY-4.0"},
     "submit_approach_record": {"target_id": "propositional", "record": {}},
     "submit_explanation": {"target_id": "propositional", "record": {}},  # F38-T3
+    "submit_explanation_answer": {"target_id": "propositional", "record": {}},  # F39-T2
     "submit_gloss": {
         "subject": {"kind": "statement", "node_id": NODE},
         "text": "t",

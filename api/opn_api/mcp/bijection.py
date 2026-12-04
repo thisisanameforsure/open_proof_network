@@ -292,6 +292,14 @@ TABLE: tuple[Row, ...] = (
         ("POST /explanations",),
         "explanations: submit_explanation (v3.54)",
     ),
+    # F39-T2 (D-3, D-35 v3.56): D-35's row "answers", its one tool. The row beside it, a viewer's
+    # questions, has no tool (F39-R7).
+    Row(
+        "submit_explanation_answer",
+        "write",
+        ("POST /explanations/answers",),
+        "answers: submit_explanation_answer (v3.56)",
+    ),
 )
 
 BY_TOOL: dict[str, Row] = {row.tool: row for row in TABLE}
