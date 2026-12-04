@@ -96,8 +96,9 @@ shown only from the service's record of them.</td></tr>
 <code>gate/opn_gate/answers.py</code> (<code>load</code>, <code>current</code>, <code>shown</code>,
 <code>structure_problems</code>, <code>pin_problems</code>, <code>chain_problems</code>).</p>
 <p><strong>An answer's manifest</strong> (<code>/media/&lt;sha&gt;.json</code>, written by the studio): the explanation
-manifest's shape with one part, <code>{"seconds": 31.5, "parts": [{"id": "a", "start": 0, "rows": [{"id": "r1",
-"start": 0.0}, …]}]}</code>.</p>
+manifest's shape with one part, <code>{"schema": "studio-answer-manifest/v1", "seconds": 31.5, "parts": [{"id": "a",
+"start": 0.0, "end": 31.5, "rows": [{"id": "r1", "start": 0.0, "end": 7.2}, …]}], "files": {…}}</code>. The
+top-level <code>seconds</code> is the clip's length; it is not the explanation manifest's field of that name.</p>
 <p><strong>Viewers' questions</strong> (JSON; the session cookie of F23; every write refuses a signed-out caller with
 401 <code>not-signed-in</code>):</p>
 <pre><code>GET  /explanations/questions?target_id=&lt;id&gt;            (public; the cookie, when sent, fills the "mine" fields)
@@ -107,12 +108,20 @@ manifest's shape with one part, <code>{"seconds": 31.5, "parts": [{"id": "a", "s
                       "answer": &lt;answer hash | null&gt;, "follows": &lt;answer hash | null&gt;}],
        "verdicts": {&lt;answer hash&gt;: {"yes": 3, "no": 1, "mine": "yes" | "no" | null}}}
   Hidden questions are not listed. Questions whose row is not in the current explanation are not listed.
+  Listed in the explanation's row order, newest first within a row. "same" counts the asker, so a fresh
+  question has "same": 1; "i_same" stays false for the asker.
 POST /explanations/questions         {"target_id", "row", "t", "text", "follows"?}      201 {"question": {…}}
-  400 question-invalid · 404 row-unknown · 409 no-explanation · 429 rate-limited
+  400 question-invalid (the text, or "t" past the video's length; details.field names which) · 404 row-unknown ·
+  409 no-explanation · 429 rate-limited
 POST /explanations/questions/same    {"target_id", "id"}                                 200 {"same": n}
 POST /explanations/questions/hide    {"target_id", "id"}                                 200 {"hidden": true}   403 not-yours
 POST /explanations/questions/answered {"target_id", "ids": [...], "answer": &lt;hash&gt;}     200 {"answered": n}    403 not-a-steward · 404 answer-unknown
-POST /explanations/questions/verdict {"target_id", "answer": &lt;hash&gt;, "helped": bool}   200 {"yes": n, "no": n} 404 answer-unknown</code></pre>
+POST /explanations/questions/verdict {"target_id", "answer": &lt;hash&gt;, "helped": bool}   200 {"yes": n, "no": n} 404 answer-unknown
+  On every write: a stray key is 400 unknown-field and a malformed body 400 arguments-invalid, both before the
+  session is read (as POST /session/end); a bearer token is not a sign-in (401 not-signed-in). /same and /hide
+  on an id that is not a listed question of the target answer 404 question-unknown; hiding a hidden one is 200.
+  /answered skips ids it does not know, and "answered" is the number set.
+  The page sends Origin and X-OPN-Web: 1 with credentials on every call, the GET included; answers are no-store.</code></pre>
 
 <h2>6. Acceptance criteria</h2>
 <table>
@@ -195,10 +204,46 @@ would need its own. Every answer reads &ldquo;Not signed. It may be wrong.&rdquo
 promises a notice nothing sends. The page says &ldquo;Not answered yet&rdquo;.</p>
 <p><strong>F39-Q9 &mdash; An answer cannot be withdrawn, only superseded</strong>, as an explanation cannot (F38 §3).</p>
 
+<p><strong>F39-Q10 &mdash; What the service's build read into §5 (2026-12-04).</strong> The contract was silent in ten
+places and the builder chose; §5 now says each. The ones a reader would not guess: <code>same</code> counts the asker;
+<code>question-unknown</code> is a new 404; a bearer token is not a sign-in on these routes, because a question is a
+person's and a token may be an agent's; the questions sit in the existing tokens table under its key scheme with no
+expiry, so there is no new table, index or stack parameter; the rate limits are two settings with defaults in code
+(10 an hour, 30 a day). D-35 writes three of the six routes in short form and should name all six (a doc edit for
+the owner's next amendment, not made here). R7's &ldquo;no viewer's text reaches a model&rdquo; is held by a test of
+the module's own imports against an allow-list and by driving all six routes with the model client patched to record
+any use; importing any service module loads the whole application, so a test of what is <em>loaded</em> would prove
+nothing.</p>
+<p><strong>F39-Q11 &mdash; Two answers that supersede the same answer can both merge (found, not closed).</strong> The
+gate refuses the second when both arrive in one pull request, and when the second is checked after the first has
+merged. But the merge actor merges <code>append/</code> pull requests on the verdict of their own base, and only the
+words directories make it update a branch first (F22-T22), so two pull requests each green on its own base both
+merge and <code>answer-fork</code> is first said by the second one's post-merge replay. A reader survives it
+(<code>answers.current</code> shows both). The same holds of two versions of an explanation, which F38-Q7 expects
+the gate to refuse; and two versions in <em>one</em> pull request pass <code>check_explanation</code> today. Closing
+it is a line in the graph's <code>merge.yml</code> (the words directories gaining <code>explanation</code>) with its
+parity tests, or a one-writer hold in the service, and belongs to a task of its own. The five answers of T7
+supersede nothing, so they cannot meet it.</p>
+<p><strong>F39-Q12 &mdash; Whose words a seeded answer's are.</strong> Each of the five scripts (the question, the
+prose, the rows) was written by the lead agent for the owner, and each scene was drafted by the studio's model and
+then read by the lead; two were edited after review. The records say so in <code>drafted_with</code> (&ldquo;script
+by claude-fable-5-2, scene by claude-opus-5-5 through opn-studio&rdquo;), are filed under the studio's own identity,
+and carry <code>asked_by: drafter</code>. The studio's check is narrower than the gate's in one place: it lets an
+answer name only statements on the proof, where the gate takes any node of the target.</p>
+
 <h2>11. Status</h2>
 <p><strong>status:</strong> in progress &middot; <strong>Tasks:</strong> T0 the contract (decisions v3.56,
 <code>PROTOCOL_VERSION</code> 3.56, <code>explanation-answer/v1</code> pinned, goldens, the shared reader; 14 tests;
-<code>engineering/evidence/F39/task-0.txt</code>) &#10003;</p>
+<code>engineering/evidence/F39/task-0.txt</code>) &#10003; &middot; T1 the gate (the role
+<code>explanation-answer</code>, one check per rule, read on the base plus the pull request's own files; 21 tests,
+18 mutants each red; <code>task-1.txt</code>) &#10003; &middot; T2 the answers route and
+<code>submit_explanation_answer</code> (refused before any pull request opens, by the shared reader over a scratch
+tree; 29 tests; the guide's row, its graph copy on graph branch <code>f39-guide</code>; <code>task-2.txt</code>)
+&#10003; &middot; T3 viewers' questions (six routes, both stores held equal, no model in reach; 128 cases, 11 mutants;
+<code>task-3.txt</code>) &#10003; &middot; T6 the studio's answer mode (opn-studio S08-T1&ndash;T4, branch
+<code>answers</code>) &#10003; &middot; T7 five answers for erdos-753 (drafted, reviewed, two redrawn, rendered at
+final quality, each record passed through the gate's check on a copy of the live graph;
+<code>task-7-review.md</code>, <code>task-7.txt</code>; opn-studio S08-T5) &#10003; &middot; T4, T5, T8 open</p>
 
 <h2>Tasks</h2>
 <table>
@@ -226,7 +271,7 @@ guide row (R4).</td><td><code>api/opn_api/</code>, <code>api/tests/test_explanat
 <td><code>opn-studio/studio/</code></td><td>T0</td><td><code>make verify</code> in opn-studio</td></tr>
 <tr><td>F39-T7</td><td>Five answers for erdos-753: written, rendered, each watched against &ldquo;does it answer the
 question, and does it show something the video does not&rdquo;, redrawn where it fails.</td>
-<td>opn-studio <code>revisions/</code></td><td>T6</td><td>a review note per clip in <code>engineering/evidence/F39/</code></td></tr>
+<td>opn-studio <code>answers/erdos-753/</code></td><td>T6</td><td>a review note per clip in <code>engineering/evidence/F39/</code></td></tr>
 <tr><td>F39-T8</td><td>Live: merge, re-pin, the answers filed, the deploys, the live check (AC11).</td>
 <td>&mdash;</td><td>T1&ndash;T7</td><td>the live page in a browser</td></tr>
 </table>

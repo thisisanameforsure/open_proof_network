@@ -1,0 +1,22 @@
+F39-T7: the five records, through the gate's own check on a copy of the live graph (2026-12-04)
+
+graph: a detached worktree at 11602bd266cfc613a26eb22805da87f823c15728 (origin/main), the five records
+copied to targets/erdos-753/explanation/answers/; network: branch f39-questions with T1 merged.
+Records written by: studio.publish --bundle work/a753-<slug>-h/bundle --kind answer --author opn-studio
+  --drafted-with "script by claude-fable-5-2, scene by claude-opus-5-5 through opn-studio" --out <folder>
+(no --bucket: nothing uploaded).
+
+paths.locate role, record, modes.check_explanation_answer codes:
+  explanation-answer 49320efc06c5d987b6846d7a7bda89fa72293867c5d8994e89e1043469ef34fe []
+  explanation-answer 5f4d759dde8f747a5f9bfde2a74e56f10ab94dafa539d4869477794f293475ec []
+  explanation-answer b0b8ca677611cce2261286bbfcdba70550b2f8ed87afc54f8f37d4e616ceb6ce []
+  explanation-answer b24c99f22f4c4617e0ed28ed39cc4f02bba3812d58ec8ef7ffce249754402f2d []
+  explanation-answer dc653382e6edefb261cfd044f44d2660cf09d08d334b32f0554935267ea45181 []
+
+answers.shown on that tree:
+  shown at p5r1 49320efc06c5 "Why isn't case one enough? Why halve at all?" 45.667 s drafter
+  shown at p4r3 5f4d759dde8f 'Why deal the colours at random and not just in order?' 42.967 s drafter
+  shown at p1r2 b0b8ca677611 'Why do these lists admit no proper choice?' 35.117 s drafter
+  shown at p4r5 b24c99f22f4c 'Lean counts maps instead of using probability. Is that really the same proof?' 38.033 s drafter
+  shown at p3r3 dc653382e6ed "What is Hall's condition, and why does it hold at once here?" 33.667 s drafter
+  held: []
