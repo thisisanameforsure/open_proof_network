@@ -1,0 +1,55 @@
+F39-T9: the player and a pop-in stand below the sticky paper/video switch
+2026-12-04
+
+How it was found
+  Not by a test. The real erdos-753 page was rendered locally from a copy of the live graph with the
+  five answer records beside it, and the pop-in was opened at 1440 wide. The clip played and "Back"
+  returned, but the line that says where the reader popped in from, and the Back button, were
+  behind the sticky switch. Measured: switch 0 to 70 px, pop-in top 0, Back button 14 to 50.
+
+The cause, which is older than F39
+  The link to a page's video is #video. watch.js scrolls the switch to the window's top, and then
+  the browser's own move to the fragment puts the view's top there instead, behind the switch.
+  Measured on the live site (before this branch) and locally, at 1440, 1100, 900, 700, 520, 390 and
+  340 wide: the switch is 70 px tall at every width and the player's top is at 0. On a 390 px
+  phone that is 70 of the player's 201 px.
+
+Red (four tests, before the fix; each fails on the defect)
+E       AssertionError: the player's top is behind the switch: {'stuck': 0, 'bar': 70, 'top': 0}
+E       assert 0 >= 70
+E       AssertionError: the player's top is behind the switch: {'stuck': 0, 'bar': 70, 'top': -0.0}
+E       assert -0.0 >= 70
+E           AssertionError: .popin-where is behind the switch: {'stuck': 0, 'bar': 70, 'top': 11}
+E           assert 11 >= 70
+E           AssertionError: .popin-where is behind the switch: {'stuck': 0, 'bar': 70, 'top': 41}
+E           assert 41 >= 70
+FAILED site/tests/test_f39_questions_browser.py::test_arriving_at_the_video_the_player_stands_below_the_switch[1440]
+FAILED site/tests/test_f39_questions_browser.py::test_arriving_at_the_video_the_player_stands_below_the_switch[390]
+FAILED site/tests/test_f39_questions_browser.py::test_a_pop_in_s_way_back_is_never_behind_the_switch[0]
+FAILED site/tests/test_f39_questions_browser.py::test_a_pop_in_s_way_back_is_never_behind_the_switch[30]
+4 failed, 31 deselected in 12.92s
+
+The fix
+  site.css: a view that follows a shown switch has scroll-margin-top: 70px, so a move to #video or
+  #paper lands it beneath the switch.
+  questions.js: a pop-in is scrolled into view when its top is above the switch's bottom edge, not
+  only when it is above the window's top.
+
+Green, on the tree with main merged in
+  uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+    site/tests/test_f39_questions_browser.py site/tests/test_f36_one_page_browser.py \
+    site/tests/test_f36_paper_browser.py site/tests/test_watch_browser.py \
+    site/tests/test_f39_questions.py site/tests/test_f36_one_page.py
+87 passed, 2 skipped in 41.91s
+  make types: Success, no issues found.  make lint: All checks passed.
+
+The real page again, locally, after the fix (top and bottom edges in px)
+  window      state    switch    player     "Popped in" line   Back button
+  1440x1000   arrive   0-70      70-413
+  1440x1000   pop-in   0-70                 81-123             84-120
+  1440x800    arrive   0-70      70-413
+  1440x800    pop-in   0-70                 81-123             84-120
+  390x800     arrive   0-70      70-271
+  390x800     pop-in   20-90                101-164            176-220
+  Back returned the player to the same place each time; no page error; no sideways scroll.
+  The screenshots show the real page and are not committed.

@@ -691,6 +691,58 @@ def test_the_switch_still_keeps_the_reader_s_place_after_an_answer(
     assert page.errors == []
 
 
+# -- below the switch (F39-T9) ---------------------------------------------------------------------
+
+#: the sticky paper/video switch's bottom edge, and the top of what must not stand under it
+BELOW = (
+    "(q) => { const bar = document.querySelector('.view-switch').getBoundingClientRect();"
+    " const el = document.querySelector(q).getBoundingClientRect();"
+    " return { stuck: Math.round(bar.top), bar: Math.round(bar.bottom),"
+    " top: Math.round(el.top) }; }"
+)
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_arriving_at_the_video_the_player_stands_below_the_switch(
+    browser: Browser, built: Built, width: int
+) -> None:
+    """The link to a page's video is ``#video``. The switch sticks to the top of the window, so
+    the player must land beneath it, not behind it."""
+    page = opened(browser, built.without_service, width)
+    page.wait_for_function("() => scrollY > 0")
+    at = page.evaluate(BELOW, ".watch-main > .watch-player video")
+    assert at["stuck"] == 0, "the page is long enough that the switch is stuck at the top"
+    assert at["top"] >= at["bar"], f"the player's top is behind the switch: {at}"
+    assert at["top"] <= at["bar"] + 40, f"and it stands just beneath it: {at}"
+
+
+@pytest.mark.parametrize("gap", [0, 30])
+def test_a_pop_in_s_way_back_is_never_behind_the_switch(
+    browser: Browser, built: Built, gap: int
+) -> None:
+    """A reader who has scrolled the player's column up to the window's top, or part way behind
+    the switch, still sees where they popped in from and the way back."""
+    page = opened(browser, built.without_service)
+    stand_at(page, 7.3)
+    page.evaluate(
+        "(gap) => window.scrollBy(0,"
+        " document.querySelector('.watch-main').getBoundingClientRect().top - gap)",
+        gap,
+    )
+    before = page.evaluate(BELOW, ".watch-main")
+    assert before["stuck"] == 0 and before["top"] == gap, before
+    page.evaluate(
+        "(q) => [...document.querySelectorAll('.q-entry')]"
+        ".find(e => e.textContent.includes(q)).querySelector('.q-watch').click()",
+        Q_DRAFTER,
+    )
+    page.wait_for_selector(".popin")
+    for part in (".popin-where", ".popin-back"):
+        at = page.evaluate(BELOW, part)
+        assert at["top"] >= at["bar"], f"{part} is behind the switch: {at}"
+    assert page.errors == []
+
+
 # -- asking (R12; AC8) -----------------------------------------------------------------------------
 
 

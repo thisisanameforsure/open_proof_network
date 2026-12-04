@@ -2251,3 +2251,23 @@ The law of the project:
   theirs"; the one number to re-measure was the tools-list budget. Read `mergeable` before waiting on a
   run that never started. Left for the owner: the two grants, the imported target's id, and the
   graph's import-build workflow (graph PR #2922, never run as a workflow).
+
+- 2026-12-04 — F39 (questions on an explanation, answered by short clips; decisions v3.56) built from
+  the owner's request and two rulings (all the way live; real questions now): the lead wrote the
+  contract and the five clips, three worktree agents built gate, service and site. Four things worth
+  keeping. **Render the real page before calling a page done**: every fixture test was green, and the
+  first local render of erdos-753 with the five real answers showed the pop-in's way back hidden
+  behind the sticky paper/video switch — and that the player itself had stood 70 px behind it on
+  arrival at `#video` since F36, on the live site, at every width (F39-T9, Q14). A fixture page is too
+  short and too clean to show where things stand against a sticky bar; one render of the live graph
+  (three minutes) is the check. **An agent that dies has usually committed**: all three builders died
+  on one DNS failure; each worktree's `git log` showed what had landed (one hook had finished after
+  its agent was gone), and a message to the same agent id naming what was committed resumed two of
+  them without redoing anything. **A clip is reviewed as frames against its question, not as a final
+  frame**: two of five clips passed a contact sheet of last frames and failed "does it answer the
+  question" — failed attempts that flashed and vanished, and a sentence true only per class — and a
+  frame every three seconds is what showed the first. **A test server that cannot serve byte ranges
+  makes every seek land at zero**: the standard library's handler answers a range request with the
+  whole file, so "Back to 2:30" returned to 0:00 in the test and nowhere else; the fixture's server
+  answers 206 now. Also: a page that rewrites a service's refusal into its own words hides which
+  refusal it was; show the service's sentence and keep the page's for what the page itself sent.

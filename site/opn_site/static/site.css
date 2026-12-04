@@ -1988,6 +1988,9 @@ dl.label-key dd { margin: 2px 0 6px; font-family: var(--sans); font-size: 13px; 
 .view-switch button:focus-visible { outline: 2px solid var(--proved); outline-offset: -4px; }
 .switch-says { font-family: var(--sans); font-size: 13.5px; color: var(--muted); }
 .views .mk-wrap, .views .p-row, .watch-parts > li { scroll-margin-top: 90px; }
+/* a view reached by its link (#video, #paper) lands beneath the sticky switch, which is
+   70px tall at every width, and not behind it */
+.view-switch:not([hidden]) ~ .view { scroll-margin-top: 70px; }
 .settled-fold { border-top: 1px solid var(--rule); scroll-margin-top: 12px; }
 .views + .settled-fold { margin-top: calc(var(--s8) * 1.4); }
 .settled-fold:last-of-type { border-bottom: 1px solid var(--rule); margin-bottom: var(--s8); }

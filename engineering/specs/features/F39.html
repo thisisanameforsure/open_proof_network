@@ -245,6 +245,14 @@ version of the explanation is placed at its row's start, since its second is tha
 page lists every answer with its prose and a link to its clip (T4); the script only rearranges what is there, sets
 every viewer's or service's string as text, and offers &ldquo;Watch answer&rdquo; only once the clip's manifest
 hashes to what its record names.</p>
+<p><strong>F39-Q14 &mdash; The player stood behind the sticky switch on arrival, since F36 (2026-12-04).</strong>
+Rendering the real erdos-753 page with the five answers showed a pop-in's &ldquo;Popped in&rdquo; line and its
+Back button behind the paper/video switch at 1440 wide. The cause was older than this feature: a page reached by
+<code>#video</code> had the top 70&nbsp;px of its player behind the switch at every width, on the live site too,
+because the browser's own move to the fragment follows the script's. T9 gives a view a scroll margin of the
+switch's height and scrolls a pop-in out from behind the switch. The margin is the switch's measured height, 70&nbsp;px
+at every width from 340 to 1440; a taller switch would need the number changed, and the arrival test would say so.
+No fixture test had looked at where anything stood against the switch.</p>
 
 <h2>11. Status</h2>
 <p><strong>status:</strong> in progress &middot; <strong>Tasks:</strong> T0 the contract (decisions v3.56,
@@ -263,7 +271,9 @@ video view with no script (15 tests; <code>task-4.txt</code>) &#10003; &middot; 
 panel, the pop-in and the way back, asking, the verdict, the phone layout; 29 Playwright tests at 1440 and 390 against
 a test service held to the real one's refusals; <code>task-5.txt</code>, four screenshots) &#10003; &middot; the three
 branches merged: <code>make types</code>, <code>make lint</code> clean, 253 passed across the F39 gate, service, site
-and browser files (<code>task-merge.txt</code>) &middot; T8 open</p>
+and browser files (<code>task-merge.txt</code>) &middot; T9 the player and a pop-in stand below the sticky
+switch (found on a local render of the real page, not by a test; four Playwright tests, each red on the defect
+first; main merged in, 87 passed; <code>task-9.txt</code>; Q14) &#10003; &middot; T8 open</p>
 
 <h2>Tasks</h2>
 <table>
@@ -294,6 +304,9 @@ question, and does it show something the video does not&rdquo;, redrawn where it
 <td>opn-studio <code>answers/erdos-753/</code></td><td>T6</td><td>a review note per clip in <code>engineering/evidence/F39/</code></td></tr>
 <tr><td>F39-T8</td><td>Live: merge, re-pin, the answers filed, the deploys, the live check (AC11).</td>
 <td>&mdash;</td><td>T1&ndash;T7</td><td>the live page in a browser</td></tr>
+<tr><td>F39-T9</td><td>The player and a pop-in stand below the sticky paper/video switch (R10).</td>
+<td><code>site/opn_site/static/{site.css,questions.js}</code>, <code>site/tests/test_f39_questions_browser.py</code></td><td>T5</td>
+<td>the F39 browser file, named with Playwright</td></tr>
 </table>
 </body>
 </html>

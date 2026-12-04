@@ -672,8 +672,12 @@
     pop = { a: a, time: time, playing: playing, el: box, clip: clip, full: full };
     if (clip && tab !== "read") { quiet(clip.play()); }
     backButton.focus({ preventScroll: true });
+    // The paper/video switch sticks to the top of the window: a pop-in that opens behind it
+    // would hide where the reader came from and the way back.
+    var bar = document.querySelector(".view-switch");
+    var covered = bar && !bar.hidden ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
     var top = box.getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight * 0.6) { box.scrollIntoView({ block: "start" }); }
+    if (top < covered || top > window.innerHeight * 0.6) { box.scrollIntoView({ block: "start" }); }
   }
 
   // Take the pop-in away. "back" puts the video where it was left and plays it again only if it
