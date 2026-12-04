@@ -1,0 +1,123 @@
+F40-T6: the Steward Studio's page, /problems/<id>/studio/ (R11-R17; AC11, AC12) — 2026-12-04
+
+Built against section 5 of the spec with a stubbed service; nothing live was called.
+
+Files
+  site/opn_site/studio_page.py          the static shell (who the page is for, the video's parts
+                                        and lines, the fixed words of the controls, what a
+                                        signature stands for); written for a target that plays
+                                        an explanation, wired into render_site
+  site/opn_site/static/studio.js        asks GET /session, then GET /studio; only on a 200 fills
+                                        the three columns; every service string set as text
+  site/opn_site/static/site.css         the .studio-* rules (no inline style anywhere)
+  site/tests/test_f40_studio.py         12 static tests
+  site/tests/test_f40_studio_browser.py 37 browser tests + 2 screenshot runs (Playwright,
+                                        page.route stub of section 5, a fake clock for the poll)
+
+## Red first
+
+1. No seam (the page module and the script did not exist). This run proves nothing by itself:
+   $ uv run --frozen pytest -q -p no:cacheprovider site/tests/test_f40_studio.py
+   4 failed, 2 passed, 6 errors in 1.86s      (KeyError on the page, FileNotFoundError on the script)
+
+2. With the seam (render_site writes an empty <section class="studio"> page and an empty
+   studio.js), the failures are the behaviour:
+   $ uv run --frozen pytest -q -p no:cacheprovider site/tests/test_f40_studio.py
+   7 failed, 5 passed in 2.93s
+     FAILED test_the_shell_says_who_may_use_it
+     FAILED test_the_shell_holds_nothing_of_a_draft_and_is_hidden_until_the_service_answers
+     FAILED test_the_shell_lists_the_video_s_parts_and_their_lines
+     FAILED test_the_shell_says_what_a_signature_stands_for
+     FAILED test_the_shell_offers_the_four_one_tap_requests_and_one_box
+     FAILED test_the_page_keeps_the_content_policy
+     FAILED test_with_no_service_the_page_says_so_and_loads_no_script
+   $ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+       site/tests/test_f40_studio_browser.py
+   36 failed, 1 passed, 2 skipped in 290.94s
+   Every one of the 36 failed waiting for something the page should have drawn or asked. The one
+   pass was test_signed_out_at_390_the_sign_in_link_can_be_touched, which holds trivially while
+   nothing is drawn; its content is asserted by test_signed_out_the_page_offers_sign_in_... (red).
+
+## Green
+
+   The first run against the real script and stylesheet: 26 passed, then
+   test_a_steward_reviews_edits_undoes_and_publishes failed after "Undo" on the row's words.
+   The page was right and the stand-in was wrong: it applied a job's rows before keeping the old
+   version, so "version 1" held version 2's rows. Fixed in the stand-in (keep, then apply).
+
+   $ OPN_SHOTS=engineering/evidence/F40 uv run --with 'playwright==1.58.0' python -m pytest -q \
+       -p no:cacheprovider site/tests/test_f40_studio.py site/tests/test_f40_studio_browser.py
+   51 passed in 35.35s
+   (without OPN_SHOTS: 49 passed, 2 skipped)
+
+## The tests bite: eleven mutants, each run against the test named, files restored after each
+
+   KILLED  skipping to the end counts as playing        [test_a_steward_reviews_edits_undoes_and_publishes]
+   KILLED  reads every second                           [test_a_running_job_is_read_no_more_often_than_every_ten_seconds]
+   KILLED  reads while hidden                           [test_a_hidden_tab_stops_the_reads_and_a_shown_one_takes_them_up]
+   KILLED  an open warning does not block signing       [test_a_warning_is_kept_only_with_a_reason]
+   KILLED  a version change keeps the watched flag      [test_a_steward_reviews_edits_undoes_and_publishes]
+   KILLED  the strangers' refusal is ignored            [test_a_stranger_is_told_who_the_page_is_for_and_sees_no_draft]
+   KILLED  a clip plays before its manifest is checked  [test_a_clip_whose_manifest_is_not_the_one_named_is_not_played]
+   KILLED  an empty reason keeps a warning              [test_a_warning_is_kept_only_with_a_reason]
+   KILLED  discard needs no second button               [test_discard_asks_once_more_with_a_second_button]
+   KILLED  the columns never stack                      [test_below_900_the_columns_stack_and_nothing_scrolls_sideways]
+   KILLED  phone controls keep their desktop height     [test_at_390_every_control_is_tall_enough_to_touch]
+
+## Regression (the stylesheet and render_site are shared)
+
+   $ uv run --frozen pytest -q -p no:cacheprovider site/tests -m "not lean and not docker"
+   1352 passed, 99 skipped in 176.88s      (the skips are the files that need Playwright)
+   $ uv run --with 'playwright==1.58.0' python -m pytest -q -p no:cacheprovider \
+       site/tests/test_f39_questions_browser.py site/tests/test_watch_browser.py site/tests/test_me_reviews.py
+   39 passed, 2 skipped in 45.35s
+   $ make lint    -> exit 0   (All checks passed; 1188 files already formatted)
+   $ make types   -> exit 0   (Success: no issues found in 211 source files)
+   First `make types` run: exit 2, three arg-type errors, all in the test's stand-in service
+   (a name reused with two types; a version read without int()). Fixed there.
+
+## What AC11 and AC12 are held by
+
+   AC12  signed out: one GET /session, a sign-in link, no /studio call, no draft in the DOM
+         (test_signed_out_...); signed in and neither steward nor curator: the service's 403,
+         the line "This page is for the stewards of this problem and for curators. You are
+         signed in as tester, who is neither.", no draft, no /media/ request (test_a_stranger_...);
+         the static page names no question, draft or clip (test_the_shell_holds_nothing_...).
+   AC11  test_a_steward_reviews_edits_undoes_and_publishes: opens the draft, plays the clip to
+         its end (moving to the end without playing does not count), keeps the warning with a
+         reason, changes a row and re-renders (POST revise with rows; "Working on it. This takes
+         a few minutes."; the read after ten seconds brings version 2), plays the result, undoes
+         it (restore to version 1 as version 3), plays again, signs: POST publish, then
+         "Signed and sent. Pull request #77. It appears on the problem's page once the pull
+         request is merged."
+
+## Screenshots (looked at, both widths, both tabs)
+
+   task-6-studio-1440.png, task-6-studio-390.png                      the draft, Assistant tab
+   task-6-studio-questions-1440.png, task-6-studio-questions-390.png  the Viewer questions tab
+   The clip in them is ffmpeg's test pattern (the fixture's two-second clip), not a real answer.
+
+   At 1440 against the design's R3-Studio.png, what differs and why:
+   - The site's own header and footer frame the page; the design's bespoke top bar ("Preview
+     all", "Earlier versions", the "Not signed" badge) and its Parts / Script / Sign steps are
+     about the main video, which this page does not edit (the brief).
+   - The script table has three columns (time; what the answer says; on screen, in words), not
+     the design's paper / video / Lean: an answer has no paper column and no Lean column.
+   - The screen preview and "Edit this screen" are replaced by the clip itself in a player; the
+     screen is edited in words in the third column.
+   - The flag box lists the job's warnings, each with "Keep, because…" and a reason; the
+     design's "Say when r ≤ m" and "Show me the Lean" are Lean-specific and gone.
+   - The left column lists the video's parts read-only with the questions asked at each and a
+     state chip per question, in place of the design's reorderable parts with fidelity labels.
+   - The assistant is a list of requests with their outcome, "Play the result" and "Undo", not
+     a chat with avatars and an attached sketch; the paperclip is gone (no attachments in the
+     contract). The four one-tap requests and the box are as designed, with a 0 / 500 count.
+   - Versions are a folded list under the draft rather than a menu in the header.
+   - The sign band is as designed (dashed top rule, tint ground, button at the right) with two
+     additions under it: the list of what is left, and "This answer also answers" with one tick
+     per other waiting question. "Discard this draft" sits under the button.
+   - Kept from the design: 300 / 1fr / 350 columns with hairlines between, the ink bar and white
+     ground on the item in view, outlined state chips, the tinted selected row, the rust-tinted
+     flag box, pill one-taps, tabs "Assistant" and "Viewer questions · n".
+   At 390 the columns stack in the order parts, draft, assistant/questions, sign; a row's two
+   boxes stack under their own captions; every control measured is at least 44 px tall.
