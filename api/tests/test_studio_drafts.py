@@ -16,6 +16,7 @@ from __future__ import annotations
 import ast
 import io
 import json
+import subprocess
 import zipfile
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from api_fakes import Dispatch, Harness
 from test_explanation_answers import answer, put_answer
 from test_explanation_questions import ROW, TEXT, ask, asked, harness_on, post, refused
@@ -80,6 +82,22 @@ def keys(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     return make_keys(tmp_path_factory)
 
 
+def approval_key(tmp_path_factory: pytest.TempPathFactory) -> tuple[str, str]:
+    """A fresh approval key for the service to sign with: (private key text, public key
+    line). Publishing a draft needs one (T4)."""
+    key = tmp_path_factory.mktemp("approval") / "approval"
+    subprocess.run(
+        ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key), "-C", "approval"],
+        check=True,
+    )
+    return key.read_text(), key.with_suffix(".pub").read_text().strip()
+
+
+@pytest.fixture(scope="module")
+def approval(tmp_path_factory: pytest.TempPathFactory) -> tuple[str, str]:
+    return approval_key(tmp_path_factory)
+
+
 @pytest.fixture
 def tree(tmp_path: Path, keys: dict[str, Path]) -> Path:
     return make_tree(tmp_path, keys)
@@ -122,6 +140,12 @@ def over(store: Store, tree: Path, env: dict[str, str]) -> Iterator[Harness]:
     harness = studio_harness(store, tree, env)
     with harness.client:
         yield harness
+
+
+@pytest.fixture
+def keyed(store: Store, tree: Path, head: str, approval: tuple[str, str]) -> Iterator[Harness]:
+    """The service with its approval key set, so a draft can be published."""
+    yield from over(store, tree, {"OPN_API_APPROVAL_SIGNING_KEY": approval[0]})
 
 
 # --- the job, as the studio's workflow would see and answer it ----------------------------------
@@ -852,16 +876,19 @@ def host_received(h: Harness) -> list[tuple[str, str]]:
     return out
 
 
-def test_a_question_reaches_only_the_drafting_job(
-    h: Harness, tree: Path, head: str, monkeypatch: pytest.MonkeyPatch
+def test_a_question_reaches_only_the_drafting_job(  # noqa: PLR0915 — two lives, whole
+    keyed: Harness, tree: Path, head: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC6 (R3). Three facts. No module of the service imports a model client, and the Studio's
     own modules import no HTTP client, hosted checker or MCP adapter. No MCP operation names a
     question or a draft. And across a question's whole life here (asked, drafted, collected,
-    reworded, revised, restored, a warning kept, discarded) the gate's model client was never
-    built or called, the hosted checker was never called, and the viewer's own words reached the
-    host only inside ``job/input.json`` on a ``draft/`` branch of the studio repository, never
-    with the asker's name."""
+    reworded, revised, restored, a warning kept, discarded, and for a second question
+    published) the gate's model client was never built or called, the hosted checker was never
+    called, and the viewer's own words reached the host only inside ``job/input.json`` on a
+    ``draft/`` branch of the studio repository, never with the asker's name. What reaches the
+    graph at publish is the wording the steward chose for the answer record, and nothing else
+    of the question."""
+    h = keyed
     package = Path(opn_api.__file__).parent
     for source in sorted(package.rglob("*.py")):
         found = imported(source)
@@ -934,6 +961,32 @@ def test_a_question_reaches_only_the_drafting_job(
         assert set(push.files) == {INPUT}
     assert not [where for where, text in host_received(h) if "carol" in text.casefold()]
     assert q["by"] == "carol"
+
+    # T4: a second question is drafted and published. The steward words the question the
+    # record carries; the viewer's own words still went nowhere but the job's input.
+    second_words = "Is the regrouping forced once the swap has been made?"
+    chosen = "Does the swap leave only one regrouping to do?"
+    _, second, second_id = started(h, text=second_words)
+    finish(h, second, result(second, tree, head))
+    alice = sign_in(h, "code_alice")
+    two = {"target_id": TARGET, "id": second_id}
+    assert draft_of(h, alice, second_id)["state"] == "ready"
+    assert post(h, WORDS, alice, two | {"question": chosen}).status_code == 200
+    out = post(h, PUBLISH, alice, two)
+    assert out.status_code == 201, out.text
+
+    assert modelled == [] and h.axle.calls == []
+    assert len(h.githost.pulls) == 1
+    [filed] = [p for p in h.githost.pushes if p.repo != STUDIO_REPO]
+    answer_path = f"targets/{TARGET}/explanation/answers/{out.json()['hash']}.yaml"
+    assert yaml.safe_load(filed.files[answer_path])["question"] == chosen
+    carried = [where for where, text in host_received(h) if second_words in text]
+    assert carried == [f"{STUDIO_REPO}:draft/{second['id']}:{INPUT}"]
+    assert [where for where, text in host_received(h) if viewer_words in text] == [
+        f"{STUDIO_REPO}:draft/{job['id']}:{INPUT}",
+        f"{STUDIO_REPO}:draft/{revise['id']}:{INPUT}",
+    ]
+    assert not [where for where, text in host_received(h) if "carol" in text.casefold()]
 
 
 def test_no_studio_route_is_a_bearer_route_or_an_mcp_row() -> None:

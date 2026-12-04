@@ -11,7 +11,8 @@ Nine routes, all the site's own. The contract of each is
 * ``POST /studio/drafts`` — start a question's draft by hand. ``/words`` — change the question
   as answered and the written answer. ``/revise`` — ask the drafter for a change (a job).
   ``/keep`` — keep a warning, with a reason. ``/restore`` — make an earlier version the newest.
-  ``/discard`` — end a draft. ``/publish`` — file it on the record under the steward's name.
+  ``/discard`` — end a draft. ``/publish`` — file it on the record under the steward's name,
+  with their signature, in one pull request (R18; ``post_publish``).
 
 **Who (R4).** Every route needs the web session of F23, read under its cross-site rule
 (``auth.web_session``), of a person signed in with GitHub who is an active steward of the
@@ -30,13 +31,18 @@ import functools
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
+import yaml
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from opn_api import appends, auth, questions, ratelimit, session, studio
+from opn_api import appends, auth, questions, ratelimit, session, stewards, studio
+from opn_api import clock as clockmod
+from opn_api import explanation_answers as answerroutes
+from opn_api import explanations as explanationroutes
 from opn_api import identity as identitymod
 from opn_api.app import ApiError
 from opn_api.store import Identity, Question
+from opn_gate import answers
 
 if TYPE_CHECKING:
     from opn_api.app import Context
@@ -250,7 +256,7 @@ async def post_words(ctx: Context, request: Request) -> Response:
     studio.check_changeable(record)
     studio.check_room(record)
     after = studio.add_version(
-        ctx, record, {**current, "answer": answer}, by=login, kind="words", what=what
+        ctx, record, {**current, "answer": answer}, by=login, kind=studio.VERSION_WORDS, what=what
     )
     return answered(after, ctx)
 
@@ -308,7 +314,7 @@ async def post_revise(ctx: Context, request: Request) -> Response:
     job = studio.start_job(
         ctx,
         question,
-        kind=studio.KIND_REVISE,
+        kind=studio.JOB_REVISE,
         draft={"answer": current["answer"], "scene": current["scene"]},
         request=request_doc,
     )
@@ -359,7 +365,7 @@ async def post_restore(ctx: Context, request: Request) -> Response:
         )
     studio.check_room(record)
     after = studio.add_version(
-        ctx, record, body, by=login, kind="restore", what=f"Restored version {n}."
+        ctx, record, body, by=login, kind=studio.VERSION_RESTORE, what=f"Restored version {n}."
     )
     return answered(after, ctx)
 
@@ -402,9 +408,123 @@ def check_publishable(ctx: Context, record: dict[str, Any]) -> dict[str, Any]:
     return body
 
 
+def also_answered(ctx: Context, record: dict[str, Any], raw: Any) -> list[str]:
+    """The other questions this answer answers, as ``also`` names them: each a question of the
+    draft's target that is not hidden and has no answer yet. The draft's own question and a
+    repeat are passed over. A list that is not one, or a question that already has its answer,
+    is 400 ``draft-invalid``; an id that is no question here is 404 ``question-unknown``."""
+    if raw is None:
+        return []
+    if (
+        not isinstance(raw, list)
+        or not raw
+        or len(raw) > questions.LIST_MAX
+        or not all(isinstance(i, str) and i for i in raw)
+    ):
+        raise studio.invalid(
+            f"also is a list of 1 to {questions.LIST_MAX} question ids, or is left out.", "also"
+        )
+    out: list[str] = []
+    for question_id in dict.fromkeys(raw):
+        if question_id == record["question"]:
+            continue
+        question = questions.found_question(ctx, record["target_id"], question_id)
+        if question.answer is not None:
+            raise studio.invalid(
+                "One of the other questions named already has an answer. Leave it out.", "also"
+            )
+        out.append(question.id)
+    return out
+
+
+def signature_text(
+    ctx: Context, answer: dict[str, Any], digest: str, login: str, key: tuple[str, str]
+) -> str:
+    """R18, R19: the steward's signature on ``answer``, the record whose file is named
+    ``digest``, as the file that lands: the fixed sentence, the clip's and the manifest's hashes
+    as the answer states them, signed with the approval key for the login the session proved."""
+    doc = stewards.sign_record(
+        {
+            "schema": answers.SIGNATURE_SCHEMA,
+            "target": answer["target"],
+            "answer": digest,
+            "video": answer["media"]["video"],
+            "manifest": answer["media"]["manifest"],
+            "affirmation": answers.AFFIRMATION,
+            "signer": login,
+            "date": ctx.clock.now().strftime("%Y-%m-%d"),
+            "via": stewards.VIA,
+        },
+        *key,
+    )
+    appends.validated(doc, answers.SIGNATURE_SCHEMA)
+    return str(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True))
+
+
 @never_cached
 async def post_publish(ctx: Context, request: Request) -> Response:
-    fields, target_id, _, _ = await writer(ctx, request, PUBLISH_FIELDS)
+    """R18: file a ready draft on the record under the steward's own name, with their
+    signature, in one pull request (F40-Q5), or refuse with nothing opened.
+
+    In order: a draft that is not ready to publish (409), an ``also`` that names no open
+    question (400, 404), no approval key (503: an answer is never filed without its signature),
+    then everything ``POST /explanations/answers`` refuses of the same record, by the same
+    function (``explanation_answers.checked``). The record is the clip's own, with the draft's
+    current question and written answer; its author is the pseudonym of the person signed in,
+    and the signature names their GitHub login. Once the pull request is open the draft is
+    published and its question, and each question in ``also``, has the record's hash as its
+    answer. The answer is on the page when the pull request merges."""
+    fields, target_id, held, login = await writer(ctx, request, PUBLISH_FIELDS)
     record = studio.load(ctx, target_id, fields.get("id"))
-    check_publishable(ctx, record)
-    raise ApiError(501, "not-configured", "The Studio cannot publish a draft yet.")
+    body = check_publishable(ctx, record)
+    also = also_answered(ctx, record, fields.get("also"))
+    key = stewards.approval_key(ctx)
+    now = ctx.clock.now()
+    doc = studio.record_document(
+        target_id,
+        body["render"]["record"],
+        author=held.pseudonym,
+        date=now.strftime("%Y-%m-%d"),
+        question=body["answer"]["question"],
+        text=body["answer"]["text"],
+    )
+    content = explanationroutes.record_text(doc, answers.SCHEMA)
+    checked = answerroutes.checked(ctx, held, target_id, content)
+    digest = answerroutes.digest_of(content)
+    signed_at = f"{answerroutes.directory_of(target_id)}/{answers.SIGNED_DIR}/{digest}-1.yaml"
+    receipt = answerroutes.filed(
+        ctx,
+        held,
+        target_id,
+        content,
+        checked,
+        beside={signed_at: signature_text(ctx, checked, digest, login, key)},
+        extra_body=(
+            f"\nWith it, in the same commit, `{login}`'s signature on it:\n\n`{signed_at}`\n"
+        ),
+    )
+    at = clockmod.render(now)
+    after = studio.save(
+        ctx,
+        record,
+        record
+        | {
+            "state": studio.PUBLISHED,
+            "published": {
+                "hash": digest,
+                "pr_number": receipt["pr_number"],
+                "pr_url": receipt["pr_url"],
+                "by": login,
+                "at": at,
+            },
+        },
+    )
+    for question_id in (record["question"], *also):
+        ctx.store.answer_question(target_id, question_id, digest, at)
+    out = {
+        "draft": studio.document(ctx, after),
+        "pr_number": receipt["pr_number"],
+        "pr_url": receipt["pr_url"],
+        "hash": digest,
+    }
+    return JSONResponse(out, status_code=201)

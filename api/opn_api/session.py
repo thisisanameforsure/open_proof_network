@@ -147,25 +147,32 @@ SIGNED_OUT: dict[str, Any] = {"signed_in": False}
 
 async def get_session(ctx: Context, request: Request) -> Response:
     """R4: who is signed in, and their roles; ``{"signed_in": false}`` with no live session. Only
-    the cookie is read here (a bearer client knows who it is)."""
+    the cookie is read here (a bearer client knows who it is). F40-R21 adds what is waiting for
+    them among viewers' questions (``studio.told``)."""
     found = auth.web_session(ctx, request)
     if found is None:
         return JSONResponse(SIGNED_OUT, headers={"cache-control": "no-store"})
     record, held = found
     login = login_of(held)
-    # panel and review_notice read the roles from this module, so they are imported here.
-    from opn_api import panel, review_notice  # noqa: PLC0415
+    # panel, questions, review_notice and studio read the roles from this module, so they are
+    # imported here.
+    from opn_api import panel, questions, review_notice, studio  # noqa: PLC0415
 
+    curator = bool(login) and is_curator(ctx, login or "")
+    stewards = stewarded(ctx, login) if login else []
     doc = {
         "signed_in": True,
         "login": login,
         "pseudonym": held.pseudonym,
-        "curator": bool(login) and is_curator(ctx, login or ""),
-        "stewards": stewarded(ctx, login) if login else [],
+        "curator": curator,
+        "stewards": stewards,
         "expires": record.get("expires"),
         "awaiting": panel.awaiting(ctx, login),
         # F26-T11 (R15): the review questions waiting for this login as the intent signer.
         "reviews": review_notice.waiting_for(ctx, login),
+        # F40-R21: ``questions`` (viewers' questions waiting on the caller's problems) and
+        # ``answered`` (the caller's own questions that now have a merged answer).
+        **studio.told(ctx, login, curator=curator, stewarded=stewards, limit=questions.LIST_MAX),
     }
     return JSONResponse(doc, headers={"cache-control": "no-store"})
 

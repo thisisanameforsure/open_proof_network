@@ -76,6 +76,8 @@ POLL_MIN_S = 10
 JOB_TIMEOUT_S = 30 * 60
 #: §7: a draft holds at most this many versions.
 MAX_VERSIONS = 50
+#: R21: an asker is told their question was answered for this many days.
+ANSWERED_DAYS = 30
 #: §7: a request in words is at most this long.
 ASK_MAX = 500
 WHY_MAX = 500
@@ -87,8 +89,12 @@ BUDGET = {"model": 4.0, "voice": 0.5}
 DAY = timedelta(hours=24)
 
 DRAFTER = "drafter"
-KIND_DRAFT = "draft"
-KIND_REVISE = "revise"
+#: What a job is for, and what kind of change made a version. Not kinds of submission
+#: (``pending.SUBMISSION_KINDS``): nothing here is a pull request.
+JOB_DRAFT = "draft"
+JOB_REVISE = "revise"
+VERSION_WORDS = "words"
+VERSION_RESTORE = "restore"
 QUEUED, DRAFTING, READY = "queued", "drafting", "ready"
 DECLINED, FAILED, PUBLISHED, DISCARDED = "declined", "failed", "published", "discarded"
 #: The states in which a question's draft may be started again (R6).
@@ -423,7 +429,7 @@ def save(ctx: Context, before: dict[str, Any] | None, after: dict[str, Any]) -> 
 def begin(ctx: Context, question: Question) -> dict[str, Any]:
     """R1, R2: start the question's draft: one job, then the draft that waits for it. A job
     that could not be started leaves no draft."""
-    job = start_job(ctx, question, kind=KIND_DRAFT)
+    job = start_job(ctx, question, kind=JOB_DRAFT)
     record: dict[str, Any] = {
         "id": "d-" + identitymod.new_ulid(ctx.clock.now()),
         "target_id": question.target_id,
@@ -571,6 +577,80 @@ def check_changeable(record: dict[str, Any]) -> None:
         raise not_ready(said.get(state, "This draft is not ready."))
     if record["pending"] is not None:
         raise busy()
+
+
+# --- what the session says (R21) ----------------------------------------------------------------
+
+
+def merged_names(ctx: Context, target_id: str) -> frozenset[str]:
+    """The hashes of the target's merged answers, from the names alone: one listing through the
+    per-head cache, and no file read (an answer is named for its bytes)."""
+    directory = f"targets/{target_id}/{explanations.EXPLANATION_DIR}/{answersmod.ANSWERS_DIR}"
+    return frozenset(
+        name.rsplit(".", 1)[0]
+        for name in session.listing(ctx, directory)
+        if name.endswith((".yaml", ".yml"))
+    )
+
+
+def answered_since(question: Question, since: datetime) -> bool:
+    """Whether the question's answer was recorded at or after ``since``. One recorded before
+    the service kept the time (F40-T4) is dated by when it was asked."""
+    try:
+        return clockmod.parse(question.answered_at or question.asked_at) >= since
+    except ValueError:
+        return False
+
+
+def told(
+    ctx: Context, login: str | None, *, curator: bool, stewarded: list[str], limit: int
+) -> dict[str, list[dict[str, Any]]]:
+    """R21: the two lists ``GET /session`` carries for the person signed in.
+
+    ``questions``: for each target they steward (every target, for a curator) that has questions
+    with no answer, how many, and how many of those have a draft ready to read. A hidden question
+    is in no count. ``answered``: their own questions whose answer is merged and was recorded in
+    the last ``ANSWERED_DAYS`` days.
+
+    The cost is one read of the store's list of targets that have questions and one read of each
+    such target's questions, shared by both lists, whatever the size of the graph; and one
+    listing, through the per-head cache, of each target on which the caller has an answered
+    question of their own. The counts are over the ``limit`` newest questions of a target, the
+    most any list of questions shows."""
+    out: dict[str, list[dict[str, Any]]] = {"questions": [], "answered": []}
+    if login is None:
+        return out
+    me = login.casefold()
+    since = ctx.clock.now() - timedelta(days=ANSWERED_DAYS)
+    for target_id in ctx.store.question_targets():
+        listed = ctx.store.list_questions(target_id, limit)
+        waiting = [q for q in listed if q.answer is None]
+        if waiting and (curator or target_id in stewarded):
+            out["questions"].append(
+                {
+                    "target": target_id,
+                    "waiting": len(waiting),
+                    "to_read": sum(1 for q in waiting if q.draft_state == READY),
+                    "page": f"/problems/{target_id}/studio/",
+                }
+            )
+        own = [
+            q
+            for q in listed
+            if q.answer is not None and q.by.casefold() == me and answered_since(q, since)
+        ]
+        merged = merged_names(ctx, target_id) if own else frozenset()
+        out["answered"].extend(
+            {
+                "target": target_id,
+                "text": q.text,
+                "answer": q.answer,
+                "page": f"/problems/{target_id}/#video",
+            }
+            for q in own
+            if q.answer in merged
+        )
+    return out
 
 
 # --- collecting a job's result (R2, R6) ---------------------------------------------------------
@@ -783,7 +863,7 @@ def advance(ctx: Context, record: dict[str, Any]) -> dict[str, Any]:
         return ended(ctx, record, FAILED, "The drafting job did not finish in 30 minutes.")
     if run is None:
         return record  # dispatched, and the run is not visible yet
-    state = DRAFTING if job["kind"] == KIND_DRAFT else record["state"]
+    state = DRAFTING if job["kind"] == JOB_DRAFT else record["state"]
     return save(ctx, record, {**record, "state": state, "pending": {**job, "run": run.url}})
 
 
@@ -798,7 +878,7 @@ def ended(
     with the reason. A requested change that failed leaves the draft at the version it had,
     ready as it was, and says the change was not made and why."""
     ctx.studio_polls.pop(record["id"], None)
-    if record["pending"]["kind"] == KIND_DRAFT:
+    if record["pending"]["kind"] == JOB_DRAFT:
         after = {**record, "state": how, "reason": reason, "same_as": same_as, "pending": None}
     else:
         after = {**record, "reason": f"The change was not made. {reason}", "pending": None}

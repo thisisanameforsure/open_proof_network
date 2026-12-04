@@ -9,7 +9,9 @@ record (D-35: nothing here is a second source of truth). Six routes, all the sit
   target, hidden ones left out, and those whose row is not in the target's *current*
   explanation left out; the session cookie, when the site's page sends it, fills the reader's
   own fields (``signed_in``, ``login``, ``mine``, ``i_same``, ``verdicts[..].mine``,
-  ``may_moderate``).
+  ``may_moderate``). A question's ``answer`` is given once that answer is merged
+  (``merged_only``): a draft published from the Studio (F40-R18) names it while its pull
+  request is still open, and the page has no clip to show until then.
 * ``POST /explanations/questions`` — ask. ``/same`` — "I have this question too", once a person.
   ``/hide`` — the asker, a steward of the target or a curator takes one down. ``/answered`` — a
   steward of the target or a curator records which merged answer answers which questions.
@@ -198,6 +200,15 @@ def view(question: Question, login: str | None) -> dict[str, Any]:
     }
 
 
+def merged_only(row: dict[str, Any], head: Head) -> dict[str, Any]:
+    """The row as the public list gives it: its ``answer`` only once that answer is on the
+    record. A draft a steward published (F40-R18) names its answer while the pull request is
+    still open, and the page has no clip to show for it until the merge."""
+    if row["answer"] is not None and row["answer"] not in head.answers:
+        return row | {"answer": None}
+    return row
+
+
 def tally(votes: dict[str, bool]) -> dict[str, Any]:
     yes = sum(1 for helped in votes.values() if helped)
     return {"yes": yes, "no": len(votes) - yes}
@@ -228,7 +239,7 @@ async def get_questions(ctx: Context, request: Request) -> Response:
         "signed_in": login is not None,
         "login": login,
         "may_moderate": may_moderate(ctx, target_id, login),
-        "questions": [view(q, login) for q in listed],
+        "questions": [merged_only(view(q, login), head) for q in listed],
         "verdicts": verdicts,
     }
     return JSONResponse(doc, headers=NO_STORE)
@@ -432,10 +443,12 @@ async def post_answered(ctx: Context, request: Request) -> Response:
     if answer not in head_of(ctx, target_id).answers:
         raise unknown_answer(answer)
     answered = 0
+    # F40-R21: when, so the asker is told for thirty days
+    at = ctx.clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     for question_id in dict.fromkeys(ids):
         if ctx.store.get_question(target_id, question_id) is None:
             continue
-        ctx.store.answer_question(target_id, question_id, answer)
+        ctx.store.answer_question(target_id, question_id, answer, at)
         answered += 1
     return JSONResponse({"answered": answered}, headers=NO_STORE)
 
