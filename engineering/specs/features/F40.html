@@ -351,10 +351,31 @@ drafts to read on <code>/me/</code> is right once someone has opened the Studio.
 index is the fix if that grows.</td></tr>
 <tr><td>F40-Q22</td><td><strong>When a question was answered is recorded from now on.</strong> R21's thirty days
 needs a time; a question marked answered before this feature is dated by when it was asked.</td></tr>
+<tr><td>F40-Q23</td><td><strong>&ldquo;Played to its end&rdquo; is the clip's <code>ended</code> event with at
+least nine tenths of it actually played</strong>, so dragging to the end does not count; and it is kept per
+version, so a new version must be watched again. Words not yet saved, or rows not yet sent, also block signing:
+the signature would otherwise cover text that is not in the draft.</td></tr>
+<tr><td>F40-Q24</td><td><strong>The page always asks the service</strong> whether a signed-in viewer may see the
+Studio and shows what it answers; it does not decide from the session's lists. A stranger is told the page is for
+the problem's stewards and for curators.</td></tr>
+<tr><td>F40-Q25</td><td><strong>What was not ported from the board</strong>: its own top bar (the site's header
+stands), the Parts, Script and Sign steps and the header controls of the main video (Q3), the paper and Lean
+columns, the screen preview (the clip plays in a player), the chat's replies and its attachment button (Q4). The
+sign band gained the list of what is left and the ticks for other questions the answer covers.</td></tr>
+<tr><td>F40-Q26</td><td><strong>The ask box no longer says &ldquo;No question is sent to an AI system.&rdquo;</strong>
+It says an AI system may read the question, without the asker's name, to draft an answer for the stewards to
+review. The old sentence was F39's promise, which v3.57 withdrew; the route index says the same.</td></tr>
+<tr><td>F40-Q27</td><td><strong>One link to the Studio from the questions panel</strong>, not one per question:
+the Studio has no address for a single question yet. <code>/me/</code>'s new list is titled &ldquo;Questions waiting
+for an answer&rdquo; and sits beside the review questions' &ldquo;waiting for your answer&rdquo;, with a line
+saying which is which.</td></tr>
+<tr><td>F40-Q28</td><td><strong>A signature the site cannot read leaves its answer shown as not signed</strong>,
+with a warning in the build, and does not stop the site (one bad record never decides whether the site has
+pages).</td></tr>
 </table>
 
 <h2>11. Status</h2>
-<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T8 in part (the job's role in the site stack, the service's four settings as stack parameters, the three C8 entries, 6 tests red then green, both templates validated by CloudFormation; <code>engineering/evidence/F40/task-8.txt</code>; the smoke's Studio check waits for T3, the change sets for T9) · T2 ✓ (gate: the role, the check with eleven refusals, three new codes, the reader <code>answers.signatures</code>; an answer and its signature pass in one pull request, in both file orders; 21 tests, red 15 on a seam, 15 of 15 mutants killed; <code>task-2.txt</code>) · T3 ✓ (service: drafts and versions in both stores, the job started as a pushed branch and a dispatch and collected on a steward's read, the automatic start with the day's cap and the month's ceiling, eight routes; 135 tests, red 131; <code>task-3.txt</code>) · T4 ✓ (publish as one pull request of the answer and its signature, checked by the gate's own classify and check in both file orders; the two session lists with no host read added; 44 tests, red 42, 8 mutants caught; <code>task-4.txt</code>) · T5–T7 building, T9 todo</p>
+<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T8 in part (the job's role in the site stack, the service's four settings as stack parameters, the three C8 entries, 6 tests red then green, both templates validated by CloudFormation; <code>engineering/evidence/F40/task-8.txt</code>; the smoke's Studio check waits for T3, the change sets for T9) · T2 ✓ (gate: the role, the check with eleven refusals, three new codes, the reader <code>answers.signatures</code>; an answer and its signature pass in one pull request, in both file orders; 21 tests, red 15 on a seam, 15 of 15 mutants killed; <code>task-2.txt</code>) · T3 ✓ (service: drafts and versions in both stores, the job started as a pushed branch and a dispatch and collected on a steward's read, the automatic start with the day's cap and the month's ceiling, eight routes; 135 tests, red 131; <code>task-3.txt</code>) · T4 ✓ (publish as one pull request of the answer and its signature, checked by the gate's own classify and check in both file orders; the two session lists with no host read added; 44 tests, red 42, 8 mutants caught; <code>task-4.txt</code>) · T6 ✓ (site: <code>/problems/&lt;id&gt;/studio/</code>, a static shell filled after sign-in, ported from the board as Q3, Q4 and Q25 say; every pending draft read so its state turns; 64 browser tests and 7 static, red 36 then 12 on the follow-up, 21 of 21 mutants killed, captures at 1440 and 390 looked at; <code>task-6.txt</code>, <code>task-6-followup.txt</code>) · T7 ✓ (the two lists on <code>/me/</code>, the panel's link and line, the signer on each answer through the gate's reader; 27 browser tests, 12 of 12 mutants; <code>task-7.txt</code>) · T5 building, T9 todo</p>
 
 <h2>Tasks</h2>
 <table>
