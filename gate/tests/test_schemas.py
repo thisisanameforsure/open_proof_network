@@ -59,6 +59,7 @@ def test_known_schemas_are_the_published_set() -> None:
         "explainer-signature/v3",  # F23-T1 (via: the approval key)
         "explainer/v1",
         "explainer/v2",
+        "explanation-answer-signature/v1",  # F40-T1 (D-3 v3.57)
         "explanation-answer/v1",  # F39-T0 (D-3 v3.56)
         "explanation-signature/v1",  # F38-T1 (D-3 v3.54)
         "explanation/v1",  # F38-T1

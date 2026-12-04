@@ -4416,6 +4416,75 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Ask a steward of the problem or a curator; GET /session says which roles the person "
         "signed in holds.",
     ),
+    # --- F40-T2 (R19; D-3 v3.57): a signature on an answer, at the gate -------------------------
+    "answer-absent": (
+        "gate",
+        None,
+        "The signature names an answer that is not under the target's explanation/answers/ in "
+        "the tree the pull request merges into, and the pull request does not file it.",
+        "Sign an answer that has merged, or file the answer in the same pull request as its "
+        "signature (F40-R19).",
+    ),
+    "answer-media-differs": (
+        "gate",
+        None,
+        "The signature on an answer repeats a video or manifest hash other than the answer's.",
+        "Sign the answer whose clip you watched, repeating its media.video and media.manifest; "
+        "a new render is a new answer.",
+    ),
+    "answer-superseded": (
+        "gate",
+        None,
+        "The signature is on an answer that a later answer supersedes.",
+        "Watch and sign the answer that replaced it, the one the page can show (F40-R19).",
+    ),
+    # F40-T3, T4: the Steward Studio's drafts, the service's soft state.
+    "draft-unknown": (
+        "api",
+        None,
+        "The id names no draft answer of this target.",
+        "Read the target's questions again (GET /studio?target_id=) and use a draft id from it.",
+    ),
+    "draft-exists": (
+        "api",
+        None,
+        "The question already has a draft that has not been declined, failed or discarded; "
+        "details.id names it.",
+        "Open that draft, or discard it and start the question's draft again.",
+    ),
+    "drafts-capped": (
+        "api",
+        None,
+        "No drafting job may start now: the target has had its drafts for the day, the month's "
+        "recorded drafting spend has reached its ceiling, or drafting is turned off. The "
+        "message and details.cap (day, month or off) say which.",
+        "Wait: the day's count is of the last 24 hours and the ceiling is per calendar month. "
+        "The operator sets both.",
+    ),
+    "draft-invalid": (
+        "api",
+        None,
+        "A change to a draft breaks a rule: the question is 10 to 300 characters on one line, "
+        "the written answer at most 4000, a request at most 500, an edited row is a row of the "
+        "draft, a kept warning is one in its list with a reason, and a draft holds at most 50 "
+        "versions. The message says which; details.field names the field.",
+        "Correct what the message names and send it again.",
+    ),
+    "draft-busy": (
+        "api",
+        None,
+        "A job is making a change to the draft, or someone else changed it in the same moment.",
+        "Read the draft again (GET /studio/draft) and wait until nothing is pending.",
+    ),
+    "draft-not-ready": (
+        "api",
+        None,
+        "The draft is not in a state for this: it is still being made, was declined, failed, "
+        "discarded or published, a change to it is pending, its current version has no clip, or "
+        "a warning of its clip is neither gone nor kept with a reason.",
+        "Read the draft's state and warnings; keep each warning with a reason or ask for a "
+        "change, and start a declined or failed draft again.",
+    ),
 }
 
 CATALOG: dict[str, Code] = {code: Code(*row) for code, row in _ROWS.items()}

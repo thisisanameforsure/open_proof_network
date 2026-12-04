@@ -133,11 +133,14 @@ def test_the_path_has_a_role_of_its_own() -> None:
     assert version is not None and version.role == "explanation"
     signature = paths.locate(f"targets/{TARGET}/explanation/signed/{digest}-1.yaml")
     assert signature is not None and signature.role == "explanation-signature"
+    # F40-R19: answers/signed/ was nobody's path while an answer had no signature (F39-Q7); it
+    # is the signature's now, and still not an answer's (``test_answer_signature_mode``)
+    on_answer = paths.locate(f"targets/{TARGET}/explanation/answers/signed/{digest}-1.yaml")
+    assert on_answer is not None and on_answer.role == "explanation-answer-signature"
 
     for stray in (
         f"targets/{TARGET}/explanation/answers/{digest}.md",
         f"targets/{TARGET}/explanation/answers/{digest}.json",
-        f"targets/{TARGET}/explanation/answers/signed/{digest}-1.yaml",
         f"targets/{TARGET}/explanation/answers/sub/{digest}.yaml",
         f"targets/{TARGET}/explanation/answers/.yaml",
         f"targets/{TARGET}/explanation/signed/answers/{digest}.yaml",

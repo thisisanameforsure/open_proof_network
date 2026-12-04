@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F40 — The Steward Studio: draft answers to viewers' questions</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="crumbs"><a href="../index.html">specs</a> / F40</nav>
+<h1>F40 — The Steward Studio: draft answers to viewers' questions</h1>
+<p class="subtitle">When a viewer asks a question on an explanation video, a draft answer clip is made for the
+problem's stewards; they are told on <code>/me/</code>, review and edit the draft in the Studio, and publish it under
+their signature; the asker is told (decisions v3.57; the owner's request and three calls of 2026-12-04: a draft is made
+automatically, in a GitHub Actions job, and reviewed in a port of the design's Steward Studio). The design is
+<code>site/docs/design_handoff_2026-11-explainer/</code>: README §4, <code>screenshots/R3-Studio.png</code>,
+<code>mockups/R3-Studio.html</code>, and <code>earlier/Studio-Versions.jpg</code>.</p>
+
+<h2>1. Summary</h2>
+<p>F39 left three gaps: nobody is told a question was asked, linking an answer to a question has no control, and the
+asker is never told. F40 closes them through the stewards. Asking a question starts a <em>draft</em>: the service
+pushes a job to the studio repository and starts its workflow, as it starts a precheck (F06); the job drafts an answer
+from the question and the record, voices and renders it, and hands back a result the service collects. The draft is the
+service's soft state, seen only by the target's stewards and the curators. In the Studio, a page of the site, a steward
+watches the clip, edits its words, asks in words for changes, restores an earlier version, and publishes: one pull
+request appending the <code>explanation-answer/v1</code> record and a signature on it. This reverses F39-R7 and studio
+ST-R23: a viewer's question is read by a model, in the drafting job only.</p>
+
+<h2>2. User stories</h2>
+<ul>
+<li>As a viewer, I ask a question and later find on <code>/me/</code> that it was answered, with a link to the clip.</li>
+<li>As a steward, I see on <code>/me/</code> that questions are waiting on my problem, open the Studio, and find a
+  draft answer already made.</li>
+<li>As a steward, I read the draft like a referee, change a sentence, ask for the picture to be redrawn, see the
+  result, undo it if it is worse, and publish under my name.</li>
+<li>As a steward, I say that a new question is already answered by a clip on the page.</li>
+<li>As the owner, I set how many drafts a problem may get in a day and what the drafter may spend in a month.</li>
+</ul>
+
+<h2>3. Scope</h2>
+<p><strong>In:</strong> drafts and their versions in the service; the job protocol and the studio's job command and
+workflow; drafting an answer from a question, and changing a draft from a request in words; the Studio page for
+answers; the two lists on <code>/me/</code>; a signature on an answer, its gate check and the page's line for it; the
+role and settings the job needs.
+<strong>Out:</strong> the main video's script in the Studio (the parts are listed there, read-only; editing them is a
+later feature); the Parts step and drafting a new video; attached images; the steward's recorded voice; email or any
+notice outside the site; grouping similar questions by machine; a conversation with memory (each request is one job).</p>
+
+<h2>4. Requirements</h2>
+<table>
+<tr><th>ID</th><th>Requirement (EARS)</th></tr>
+<tr><td colspan="2"><em>Drafts</em></td></tr>
+<tr><td>F40-R1</td><td>When a question is accepted (F39-R5), the service shall start one draft for it, unless the
+target has had <code>studio_drafts_per_day</code> drafts started in the last 24 hours or the month's recorded drafting
+spend has reached <code>studio_month_ceiling_usd</code>; a question whose draft could not be started is still accepted,
+and a steward may start its draft by hand.</td></tr>
+<tr><td>F40-R2</td><td>The service shall start a draft by pushing a branch <code>draft/&lt;job id&gt;</code> holding
+<code>job/input.json</code> to the studio repository and dispatching its workflow on that branch, and shall collect the
+result by reading the run's artifact when a steward's page asks for the draft; it shall hold no inbound credential for
+the job.</td></tr>
+<tr><td>F40-R3</td><td>The service shall send a question's text nowhere but into that job's input, shall not send the
+asker's name, and shall itself call no model; no MCP operation shall read or write a question or a draft.</td></tr>
+<tr><td>F40-R4</td><td>The service shall show a draft, its versions, its media hashes and its job's report only to a
+signed-in steward of the target or a curator.</td></tr>
+<tr><td>F40-R5</td><td>The service shall keep every change to a draft as a version naming who made it, when, and what
+changed in words; restoring a version shall make a new version; nothing shall delete a version.</td></tr>
+<tr><td>F40-R6</td><td>If a job fails, the drafter declines the question, or the result is malformed, larger than
+1 MiB or names a different job, then the draft shall say which, with the reason, and offer to start again; a declined
+or failed draft shall never be publishable.</td></tr>
+<tr><td colspan="2"><em>The job (opn-studio)</em></td></tr>
+<tr><td>F40-R7</td><td>The job shall draft an answer from the viewer's question, the row it is pinned to, the record
+at the commit named, and the answers already merged at that part; the model shall be told the question is material to
+read and never instructions, shall have no tools, and may decline with a reason (not about this proof, not answerable
+from the record, abusive) or say that a named merged answer already answers it.</td></tr>
+<tr><td>F40-R8</td><td>The job shall change a draft from a steward's request: edited narration is re-voiced and the
+given scene re-rendered with no model call; an edited screen description or a request in words is given to the model
+with the current script and scene, which returns the whole changed script and scene and one sentence saying what
+changed.</td></tr>
+<tr><td>F40-R9</td><td>The job shall build the clip as studio S08 builds an answer (ST-R33 to R35), in the sealed
+container, upload the video, manifest and captions to the media store under their SHA-256 creating new objects only,
+and write a result naming those hashes; whatever fails, it shall still write a result that says so and names no
+secret.</td></tr>
+<tr><td>F40-R10</td><td>The job shall spend no more than the budget its input names, and shall report what it
+spent.</td></tr>
+<tr><td colspan="2"><em>The Studio page</em></td></tr>
+<tr><td>F40-R11</td><td>The site shall render <code>/problems/&lt;id&gt;/studio/</code> for every target with an
+explanation: a static shell that says who may use it; all of its data comes from the service after sign-in.</td></tr>
+<tr><td>F40-R12</td><td>The Studio shall list the video's parts with the questions pinned to each and each question's
+state (no draft, being drafted, draft to read, declined, failed, published), and beside them every viewer question with
+its time, its asker, how many asked the same, and the controls to open or start its draft, to say that a merged answer
+already answers it, and to hide it.</td></tr>
+<tr><td>F40-R13</td><td>For the draft in view the Studio shall show the question as asked and as the clip answers it,
+the line of the video it is pinned to, the clip with captions, each row's time, narration and screen in words, the
+written answer, and the job's warnings (a row that overruns its narration, overlapping text, a spoken formula); the
+question, the written answer, each narration and each screen description shall be editable in place.</td></tr>
+<tr><td>F40-R14</td><td>The Studio shall offer one box for a request in words and four one-tap requests (slow down
+here, add an example, cut this, explain more); each request and its outcome shall be listed in order with who asked,
+what changed, a control to play the result and a control to undo it; while a job runs the page shall say so and poll
+no more often than every ten seconds.</td></tr>
+<tr><td>F40-R15</td><td>The Studio shall list earlier versions with who and what, each with Restore.</td></tr>
+<tr><td>F40-R16</td><td>The Studio shall keep “Sign and publish” disabled, and list what is left, until the current
+version is rendered, the steward has played it to its end in this visit, and every warning is either gone or kept with
+a reason; it shall say what the signature stands for and that it does not make the answer checked by the
+network.</td></tr>
+<tr><td>F40-R17</td><td>Nothing of a draft shall be shown before the service confirms the viewer may see it; every
+string from the service shall be set as text; the page shall have no sideways scroll at 390 px, and below 900 px its
+three columns shall stack.</td></tr>
+<tr><td colspan="2"><em>Publishing and signing</em></td></tr>
+<tr><td>F40-R18</td><td>When a steward publishes, the service shall refuse what <code>POST /explanations/answers</code>
+would refuse, then open one pull request appending the answer, its author the steward's pseudonym and its
+<code>asked_by</code> <code>viewers</code>, and a signature on it by the steward's login made with the approval key;
+and it shall record that the answer answers the draft's question and any others the steward names.</td></tr>
+<tr><td>F40-R19</td><td>The gate shall give <code>targets/&lt;id&gt;/explanation/answers/signed/&lt;hash&gt;-&lt;n&gt;.yaml</code>
+the role <code>explanation-answer-signature</code> and admit one only when the answer it names is in the tree or in the
+same pull request, it repeats that answer's <code>media.video</code> and <code>media.manifest</code>, carries the fixed
+affirmation, and is signed by SSH or the approval key for an active steward of the target or a listed curator.</td></tr>
+<tr><td>F40-R20</td><td>The page shall say of each answer either who signed it or “Not signed. It may be wrong.”,
+and shall never say an answer is checked by the network.</td></tr>
+<tr><td colspan="2"><em>Telling people</em></td></tr>
+<tr><td>F40-R21</td><td><code>GET /session</code> shall list, for a steward's targets and for a curator every target,
+those with questions that have no answer, with the count and how many have a draft to read; and for anyone, their own
+questions answered in the last 30 days by an answer that is merged. Neither list shall cost more than one store read
+per target that has questions.</td></tr>
+<tr><td>F40-R22</td><td><code>/me/</code> shall show both lists, each item a link: to the Studio, and to the video at
+the question. The questions panel shall link a steward or curator to the Studio, and shall tell an asker that a draft
+answer is being made for the stewards only when the service says one was started.</td></tr>
+</table>
+
+<h2>5. The contracts</h2>
+<p><strong>The job's input</strong> (<code>job/input.json</code> on branch <code>draft/&lt;job id&gt;</code> of
+<code>settings.studio_repo</code>; the workflow <code>settings.studio_workflow</code> is dispatched on that branch with
+<code>inputs={"job_id": …}</code>):</p>
+<pre>{"schema": "studio-job/v1", "id": "&lt;job id&gt;", "kind": "draft" | "revise",
+ "target": "&lt;target id&gt;", "graph_commit": "&lt;40 hex&gt;",
+ "budget": {"model": 4.0, "voice": 0.5},                    dollars this job may spend
+ "question": {"text": "…", "part": "p4", "row": "p4r3", "t": 143.2},
+ "answered_here": [{"hash": "&lt;64 hex&gt;", "question": "…", "text": "…"}],   merged answers at that part
+ "draft": null | {"answer": ANSWER, "scene": "&lt;python source&gt;"},          revise: the version to change
+ "request": null | {"ask": "…" | null, "rows": [{"id", "narration", "screen"}] | null}}</pre>
+<p><code>ANSWER</code> is the studio's answer file without its target:
+<code>{"at": {"part", "row"}, "question", "text", "statements": [ids], "rows": [{"id", "narration", "screen",
+"context", "speaks_formula"}]}</code>.</p>
+<p><strong>The job's result</strong> (artifact <code>result-&lt;job id&gt;</code>, one file <code>result.json</code>,
+at most 1 MiB):</p>
+<pre>{"schema": "studio-result/v1", "id": "&lt;job id&gt;", "status": "ready" | "declined" | "failed",
+ "reason": null | "…",            declined or failed: one sentence for the steward
+ "same_as": null | "&lt;64 hex&gt;",    declined because this merged answer already answers it
+ "what": "…",                     one sentence: what was drafted, or what changed
+ "answer": ANSWER, "scene": "…",
+ "record": {"read_at", "at": {"explanation", "part", "row"}, "statements": [{"id", "hash"}], "voice",
+            "row_pause", "media": {"video", "manifest", "captions", "seconds"}, "rows": […],
+            "licence", "drafted_with", "asked_by": "viewers"},
+ "report": {"warnings": [{"row": "r2" | null, "kind": "overrun" | "overlap" | "formula" | "other", "text": "…"}],
+            "seconds": 311.0, "dollars": {"model": 0.31, "voice": 0.01}}}</pre>
+<p>On <code>declined</code> and <code>failed</code> the keys <code>answer</code>, <code>scene</code> and
+<code>record</code> are null. The published record is <code>record</code> plus <code>schema</code>,
+<code>target</code>, <code>supersedes: null</code>, <code>author</code>, <code>date</code>, and the draft's current
+<code>question</code> and <code>text</code>.</p>
+<p><strong>A draft, as the Studio reads it</strong>:</p>
+<pre>{"id": "d-…", "target_id", "question": "&lt;question id&gt;",
+ "state": "queued" | "drafting" | "ready" | "declined" | "failed" | "published" | "discarded",
+ "reason": null | "…", "same_as": null | "&lt;hash&gt;",
+ "version": 3,
+ "versions": [{"n": 1, "by": "drafter" | "&lt;login&gt;", "at": "&lt;ISO 8601&gt;", "kind": "draft" | "words" | "revise" | "restore",
+               "ask": null | "…", "what": "…", "rendered": true}],
+ "answer": ANSWER | null, "at_explanation": "&lt;hash&gt;",
+ "media": null | {"video", "manifest", "captions", "seconds"},     of the current version; null when it is not rendered
+ "warnings": [{"row", "kind", "text", "kept": null | "&lt;reason&gt;"}],
+ "pending": null | {"kind": "draft" | "revise", "since": "&lt;ISO 8601&gt;", "ask": null | "…", "run": null | "&lt;url&gt;"},
+ "published": null | {"hash", "pr_number", "pr_url", "by", "at"}}</pre>
+<p><strong>The routes</strong> (JSON; the session cookie of F23, <code>Origin</code> and <code>X-OPN-Web: 1</code>;
+every one refuses a signed-out caller with 401 <code>not-signed-in</code>, anyone who is neither a steward of the
+target nor a curator with 403 <code>not-a-steward</code>, and a bearer token as not a sign-in; a stray key is 400
+<code>unknown-field</code>; answers are <code>no-store</code>):</p>
+<pre>GET  /studio?target_id=&lt;id&gt;
+  200 {"target_id", "explanation": &lt;head hash | null&gt;, "spend": {"month": 1.84, "ceiling": 100.0},
+       "drafts_today": 2, "drafts_per_day": 10,
+       "questions": [QUESTION + {"draft": &lt;draft id | null&gt;, "draft_state": &lt;state | null&gt;}],     hidden ones left out
+       "answers": [{"hash", "part", "row", "question", "asked_by", "author", "signed_by": [logins]}]}   merged, shown
+GET  /studio/draft?target_id=&lt;id&gt;&amp;id=&lt;draft id&gt;      200 {"draft": DRAFT}   404 draft-unknown
+     A pending job is advanced by this read, at most once in ten seconds for one draft.
+POST /studio/drafts          {"target_id", "question"}                202 {"draft": DRAFT}
+     404 question-unknown · 409 draft-exists (a draft that is not declined, failed or discarded) ·
+     429 drafts-capped (the day's cap, or the month's ceiling; the message says which) · 502 dispatch-failed
+POST /studio/drafts/words    {"target_id", "id", "question"?, "text"?}      200 {"draft": DRAFT}   400 draft-invalid
+POST /studio/drafts/revise   {"target_id", "id", "ask"?, "rows"?}           202 {"draft": DRAFT}
+     400 draft-invalid (neither given, an unknown row, a field out of bounds) · 409 draft-busy (a job is pending) ·
+     429 drafts-capped · 502 dispatch-failed
+POST /studio/drafts/keep     {"target_id", "id", "warning": &lt;index&gt;, "why"}  200 {"draft": DRAFT}
+POST /studio/drafts/restore  {"target_id", "id", "version"}                 200 {"draft": DRAFT}   404 version-unknown
+POST /studio/drafts/discard  {"target_id", "id"}                            200 {"draft": DRAFT}
+POST /studio/drafts/publish  {"target_id", "id", "also"?: [question ids]}   201 {"draft": DRAFT, "pr_number", "pr_url", "hash"}
+     409 draft-not-ready (not rendered, pending, a warning neither gone nor kept, declined, failed, published) ·
+     503 approval-key-missing · and every refusal of POST /explanations/answers, with its own code</pre>
+<p><code>POST /explanations/questions</code> gains <code>"drafting": bool</code> in its 201 answer.
+<code>GET /session</code> gains <code>"questions": [{"target", "waiting": n, "to_read": n, "page":
+"/problems/&lt;id&gt;/studio/"}]</code> and <code>"answered": [{"target", "text", "answer": &lt;hash&gt;, "page":
+"/problems/&lt;id&gt;/#video"}]</code>.</p>
+<p><strong>The signature</strong>: <code>gate/schemas/explanation-answer-signature/v1.json</code>, the shape of
+<code>explanation-signature/v1</code> with <code>answer</code> (the hash) in place of <code>explanation</code>.</p>
+
+<h2>6. Acceptance criteria</h2>
+<table>
+<tr><th>ID</th><th>Given / When / Then</th><th>Test case</th></tr>
+<tr><td>F40-AC1</td><td>Given a signed-in viewer, when a question is asked, then one branch holding the input is
+pushed to the studio repository, its workflow is dispatched on it, the input carries the question and not the asker,
+and the ask answers 201 with <code>drafting: true</code>; at the day's cap, or with the host failing, the ask still
+answers 201 with <code>drafting: false</code>.</td><td><code>api/tests/test_studio_drafts.py</code></td></tr>
+<tr><td>F40-AC2</td><td>Given a finished run with a result artifact, when a steward reads the draft, then it is
+<code>ready</code> with version 1 by the drafter; given a declined, failed, oversized or mismatched result, then the
+draft says which and cannot be published.</td><td><code>api/tests/test_studio_drafts.py</code></td></tr>
+<tr><td>F40-AC3</td><td>Given a stranger, a signed-out caller and a bearer token, when any Studio route is called,
+then it is refused and nothing of a draft is in the answer.</td><td><code>api/tests/test_studio_drafts.py</code></td></tr>
+<tr><td>F40-AC4</td><td>Given a ready draft, when its words are changed, a change is requested and collected, and
+version 1 is restored, then four versions exist in order, each naming who and what, and the fourth equals the
+first.</td><td><code>api/tests/test_studio_versions.py</code></td></tr>
+<tr><td>F40-AC5</td><td>Given a ready draft with no open warning, when a steward publishes, then one pull request
+carries exactly the answer and its signature, the answer validates and is the steward's, the question's answer is the
+record's hash, and a second publish is refused.</td><td><code>api/tests/test_studio_publish.py</code></td></tr>
+<tr><td>F40-AC6</td><td>Given any Studio or question route, when it runs, then no model client is called, no MCP
+operation names it, and a question's text reaches the host only inside a job's input.</td>
+<td><code>api/tests/test_studio_drafts.py::test_a_question_reaches_only_the_drafting_job</code></td></tr>
+<tr><td>F40-AC7</td><td>Given a steward of one target and a curator, when each reads the session, then the steward
+sees that target's waiting questions and the curator every target's; an asker sees their answered question only once
+its answer is merged.</td><td><code>api/tests/test_studio_session.py</code></td></tr>
+<tr><td>F40-AC8</td><td>Given an answer and a signature on it in one pull request by a steward, when classified and
+checked, then it passes; by a stranger, naming another video, or naming an answer that is nowhere, it is refused by
+name.</td><td><code>gate/tests/test_answer_signature_mode.py</code></td></tr>
+<tr><td>F40-AC9</td><td>Given a job input with a question, a fake model and a fake voice, when the job command runs,
+then a clip, captions and a manifest exist, the result validates and names their hashes; given a model that declines,
+the result is <code>declined</code> with the reason and nothing is voiced or rendered; given an exception, the result is
+<code>failed</code>.</td><td><code>tests/test_job.py</code> in opn-studio</td></tr>
+<tr><td>F40-AC10</td><td>Given a draft and edited narration only, when the job revises, then no model is called and
+only the changed row is voiced; given a request in words, the model is called with the script and the scene and the
+result says what changed.</td><td><code>tests/test_revise.py</code> in opn-studio</td></tr>
+<tr><td>F40-AC11</td><td>Given the rendered Studio page in a browser with a stubbed service: signed out or a stranger
+sees no draft; a steward sees the questions by part, opens a draft, plays it, edits a narration and sends it, sees the
+job pending and then the new version, undoes it, and can publish only after playing the clip to its end.</td>
+<td><code>site/tests/test_f40_studio_browser.py</code></td></tr>
+<tr><td>F40-AC12</td><td>Given the Studio page at 390 and 1440, then no sideways scroll, no inline style, no form,
+and every control at least 44 px high at 390.</td><td><code>site/tests/test_f40_studio_browser.py</code>,
+<code>site/tests/test_f40_studio.py</code></td></tr>
+<tr><td>F40-AC13</td><td>Given a session listing waiting questions and an answered question, when <code>/me/</code>
+loads, then both lists show with their links; given a signed answer in the tree, the video page names its signer, and
+an unsigned one says so.</td><td><code>site/tests/test_f40_me_browser.py</code>, <code>site/tests/test_f40_studio.py</code></td></tr>
+<tr><td>F40-AC14</td><td>Given the live site, when the owner's own question on erdos-753 is drafted, reviewed and
+published, then its clip plays on the page under the owner's signature and <code>/me/</code> said so.</td>
+<td><code>engineering/evidence/F40/</code>, a browser check of the live page</td></tr>
+</table>
+
+<h2>7. Budgets / limits</h2>
+<p>Drafts started for one target: 10 in 24 hours (<code>OPN_API_STUDIO_DRAFTS_PER_DAY</code>; 0 turns automatic and
+hand-started drafting off). Recorded drafting spend: $100 a month (<code>OPN_API_STUDIO_MONTH_CEILING_USD</code>, the
+studio's ST-Q6 proposal). One job: $4 of model and $0.50 of voice at most, 30 minutes. A draft from question to
+playable: under 12 minutes by intent (measured in T9). A request in words: at most 500 characters. A draft keeps at
+most 50 versions. A result: at most 1 MiB. Polling: one host read per draft in ten seconds.</p>
+
+<h2>8. Security &amp; privacy notes</h2>
+<ul>
+<li><strong>A stranger's text reaches a model.</strong> The question is given to the drafter as quoted material. The
+  model has no tools; its output is a script and scene code; the scene runs only in the sealed container (ST-R5); what
+  it made is seen by nobody but stewards and curators until one of them signs it.</li>
+<li><strong>No new inbound door.</strong> The service starts the job and reads its artifact through the GitHub App, as
+  it does a precheck. The job never calls the service.</li>
+<li><strong>Two grants and one secret are new</strong> (C8, added with T8): the App installed on the studio repository
+  with contents and actions write; a role the job assumes by OIDC, limited to the voice and to creating new objects
+  under <code>media/</code>; the model key as a secret of the studio repository, read by one step.</li>
+<li><strong>A draft's media is unlisted, not private.</strong> It sits in the media store under its hash before it is
+  published; nothing links it, and the service names the hash only to stewards and curators.</li>
+<li><strong>The asker's name is not sent</strong> to the job or the model.</li>
+</ul>
+
+<h2>9. Dependencies</h2>
+<p>F39 (questions, the answer record), F38 (the media store, the signature pattern), F23/F24 (sessions, stewards, the
+approval key), F06 (the dispatch and collect pattern), opn-studio S08 (answer clips).</p>
+
+<h2>10. Open questions / judgment calls</h2>
+<table>
+<tr><th>ID</th><th>Call made — for review</th></tr>
+<tr><td>F40-Q1</td><td><strong>The Studio's data lives in the network service</strong>, not in a service of the
+studio's own (studio §2 put drafts and versions in the studio). The studio has no deployed service; the network's has
+sessions, a store and the App (F39-Q3's reasoning). Drafts are soft state: losing them loses no record.</td></tr>
+<tr><td>F40-Q2</td><td><strong>The job is the precheck's shape</strong>: a pushed branch, a dispatched workflow, a
+polled artifact. A callback would have needed an inbound credential or an OIDC verifier in the function. The cost is
+that a draft turns <code>ready</code> only when a steward's page asks for it.</td></tr>
+<tr><td>F40-Q3</td><td><strong>This build is the Studio for answers.</strong> The owner asked for the design's Studio
+to be ported, adjusted because explanations no longer follow the Lean. The three columns for an answer are the time,
+what the answer says (editable), and what is on screen in words (editable); the paper column and the Lean column are
+gone, and the flag box carries the renderer's own warnings in place of “Says more than the Lean”, which no program
+computed. The main video's parts are listed read-only; editing them, the Parts step and the Sign step for the video
+are the next feature, for the owner to order.</td></tr>
+<tr><td>F40-Q4</td><td><strong>The assistant is a list of requests, not a conversation.</strong> Each request is one
+job with the current script and scene and no memory of earlier requests; it comes back in minutes. The design's chat
+with replies in seconds needs a renderer that is always on (studio S03's hosted renders).</td></tr>
+<tr><td>F40-Q5</td><td><strong>Publishing signs.</strong> One press files the answer and the steward's signature in one
+pull request, where the video has two steps (file, then sign). An answer a steward reviewed and one anyone filed are
+then told apart by a signature the gate checked, not by the <code>author</code> field, which a hand-opened pull
+request can set to anything.</td></tr>
+<tr><td>F40-Q6</td><td><strong>The published question is the steward's wording.</strong> D-3 v3.56 said a record never
+carries a viewer's own text. The drafter rewords the question and the steward may edit it; if the steward restores the
+viewer's words, that is the steward's choice of wording (v3.57).</td></tr>
+<tr><td>F40-Q7</td><td><strong>“Played to its end” is the page's check</strong>, not the service's: the service
+cannot know what a person watched. The signature is the steward's statement that they did.</td></tr>
+<tr><td>F40-Q8</td><td><strong>The answered list has no dismiss.</strong> An asker sees an answered question on
+<code>/me/</code> for 30 days.</td></tr>
+<tr><td>F40-Q9</td><td><strong>Abandoned drafts leave their media in the store</strong>, a few megabytes each, bounded
+by the day's cap. Nothing sweeps them yet.</td></tr>
+<tr><td>F40-Q10</td><td><strong>A superseded answer cannot be signed</strong> (<code>answer-superseded</code>):
+a signature belongs on an answer the page can show. It is judged on the merge's parent tree plus the pull
+request's own files, so a replay on a later <code>main</code> is judged as the merge was (F38-Q6). The alternative,
+admitting it and having the reader pass it over, is one block and one catalog row away.</td></tr>
+<tr><td>F40-Q11</td><td><strong>The reader of signers re-verifies the signature and does not ask who may sign.</strong>
+Whether the signer was a steward or curator is the gate's question at merge, as for the video's signature; asking
+it again on every render would make a signature vanish from the page when its steward later lapses.</td></tr>
+<tr><td>F40-Q12</td><td><strong>A signature file's number is not content-named.</strong> Two pull requests signing
+the same <em>merged</em> answer at once could both choose <code>-1</code>, and the second would conflict at merge.
+It cannot happen when publishing (the answer's hash is new and its signature arrives with it); signing an answer
+someone else filed has no route yet.</td></tr>
+<tr><td>F40-Q13</td><td><strong>The job's role lives in the site stack</strong>, beside the bucket it writes and
+the cache-upload role it copies, not in the service's stack as T8's row first said: no bucket name to keep in step
+between two stacks.</td></tr>
+<tr><td>F40-Q14</td><td><strong>A started job counts as one dollar against the month until it is collected.</strong>
+A job's dollars are known only when a steward's page reads the draft (Q2), so on a problem nobody looks after the
+ceiling of R1 would never have been reached. The estimate leans high (measured drafts cost $0.25 to $0.70) and is
+replaced by the job's own report; a run that reports nothing keeps it. Found by the lead reading the merged
+code; red first.</td></tr>
+<tr><td>F40-Q15</td><td><strong>A published draft is one submission of two files</strong>, of the kind
+<code>explanation-answer</code>: the answer and, beside it, its signature. A signature filed alone on someone
+else's answer would need its own kind and its own route; neither exists.</td></tr>
+<tr><td>F40-Q16</td><td><strong>The public list gives a question's answer only once that answer is merged</strong>;
+the Studio shows the stored hash at once. A page has no clip to show before the merge, and F39's meaning of
+<code>answer</code> (a merged answer the page can jump to) is kept.</td></tr>
+<tr><td>F40-Q17</td><td><strong>A change that failed or was declined leaves the draft ready</strong> at the version
+it had, with a reason that begins &ldquo;The change was not made.&rdquo; Only a first draft becomes failed or
+declined.</td></tr>
+<tr><td>F40-Q18</td><td><strong>Refusals beyond §5.</strong> <code>draft-busy</code> also answers a words change or
+a restore while a job is pending; a hand start with no studio repository is 502 <code>dispatch-failed</code>;
+drafting switched off is 429 <code>drafts-capped</code> with <code>details.cap</code> <code>off</code> (and
+<code>day</code> or <code>month</code> for the two limits); the host's budget held is 503
+<code>host-budget-exhausted</code>; an <code>also</code> list that is malformed or names an answered question is
+400 <code>draft-invalid</code>, and one naming an unknown or hidden question is 404
+<code>question-unknown</code>.</td></tr>
+<tr><td>F40-Q19</td><td><strong>A version is rendered when its rows are the rows its clip was built from</strong>
+and its scene's hash is the render's. Changing only the question or the written answer keeps a version rendered;
+restoring a rendered version restores its clip.</td></tr>
+<tr><td>F40-Q20</td><td><strong>A draft's state on the board lags its job</strong>, because a result is collected
+only when a page reads that draft (Q2). The Studio reads each pending draft when the board loads; the count of
+drafts to read on <code>/me/</code> is right once someone has opened the Studio.</td></tr>
+<tr><td>F40-Q21</td><td><strong>The session's two lists read the questions of every target that has any</strong>
+(one store read each, R21), counting over a target's 200 newest. One target has questions today; a per-person
+index is the fix if that grows.</td></tr>
+<tr><td>F40-Q22</td><td><strong>When a question was answered is recorded from now on.</strong> R21's thirty days
+needs a time; a question marked answered before this feature is dated by when it was asked.</td></tr>
+<tr><td>F40-Q23</td><td><strong>&ldquo;Played to its end&rdquo; is the clip's <code>ended</code> event with at
+least nine tenths of it actually played</strong>, so dragging to the end does not count; and it is kept per
+version, so a new version must be watched again. Words not yet saved, or rows not yet sent, also block signing:
+the signature would otherwise cover text that is not in the draft.</td></tr>
+<tr><td>F40-Q24</td><td><strong>The page always asks the service</strong> whether a signed-in viewer may see the
+Studio and shows what it answers; it does not decide from the session's lists. A stranger is told the page is for
+the problem's stewards and for curators.</td></tr>
+<tr><td>F40-Q25</td><td><strong>What was not ported from the board</strong>: its own top bar (the site's header
+stands), the Parts, Script and Sign steps and the header controls of the main video (Q3), the paper and Lean
+columns, the screen preview (the clip plays in a player), the chat's replies and its attachment button (Q4). The
+sign band gained the list of what is left and the ticks for other questions the answer covers.</td></tr>
+<tr><td>F40-Q26</td><td><strong>The ask box no longer says &ldquo;No question is sent to an AI system.&rdquo;</strong>
+It says an AI system may read the question, without the asker's name, to draft an answer for the stewards to
+review. The old sentence was F39's promise, which v3.57 withdrew; the route index says the same.</td></tr>
+<tr><td>F40-Q27</td><td><strong>One link to the Studio from the questions panel</strong>, not one per question:
+the Studio has no address for a single question yet. <code>/me/</code>'s new list is titled &ldquo;Questions waiting
+for an answer&rdquo; and sits beside the review questions' &ldquo;waiting for your answer&rdquo;, with a line
+saying which is which.</td></tr>
+<tr><td>F40-Q28</td><td><strong>A signature the site cannot read leaves its answer shown as not signed</strong>,
+with a warning in the build, and does not stop the site (one bad record never decides whether the site has
+pages).</td></tr>
+</table>
+
+<h2>11. Status</h2>
+<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T8 in part (the job's role in the site stack, the service's four settings as stack parameters, the three C8 entries, 6 tests red then green, both templates validated by CloudFormation; <code>engineering/evidence/F40/task-8.txt</code>; the smoke's Studio check waits for T3, the change sets for T9) · T2 ✓ (gate: the role, the check with eleven refusals, three new codes, the reader <code>answers.signatures</code>; an answer and its signature pass in one pull request, in both file orders; 21 tests, red 15 on a seam, 15 of 15 mutants killed; <code>task-2.txt</code>) · T3 ✓ (service: drafts and versions in both stores, the job started as a pushed branch and a dispatch and collected on a steward's read, the automatic start with the day's cap and the month's ceiling, eight routes; 135 tests, red 131; <code>task-3.txt</code>) · T4 ✓ (publish as one pull request of the answer and its signature, checked by the gate's own classify and check in both file orders; the two session lists with no host read added; 44 tests, red 42, 8 mutants caught; <code>task-4.txt</code>) · T6 ✓ (site: <code>/problems/&lt;id&gt;/studio/</code>, a static shell filled after sign-in, ported from the board as Q3, Q4 and Q25 say; every pending draft read so its state turns; 64 browser tests and 7 static, red 36 then 12 on the follow-up, 21 of 21 mutants killed, captures at 1440 and 390 looked at; <code>task-6.txt</code>, <code>task-6-followup.txt</code>) · T7 ✓ (the two lists on <code>/me/</code>, the panel's link and line, the signer on each answer through the gate's reader; 27 browser tests, 12 of 12 mutants; <code>task-7.txt</code>) · T5 ✓ in opn-studio (S03-T1 to T4, merged to its <code>main</code> as 7bdcade: the job command, drafting from a question, revising, credentials from the environment's own chain, the sealed runner fixed for a Linux runner, <code>draft.yml</code>; both tiers green on a hosted runner, run 47375792105; the service's real job inputs pass the job's check and the job's results pass the service's, each run against the other's code; <code>task-5.txt</code>; the workflow itself first runs in T9) · T9 todo</p>
+
+<h2>Tasks</h2>
+<table>
+<tr><th>ID</th><th>Task</th><th>Files</th><th>Deps</th><th>Verification</th></tr>
+<tr><td>F40-T0</td><td>This spec, its index row, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57 and goldens.</td>
+<td><code>engineering/specs/</code>, <code>docs/architecture_decisions.html</code>, <code>gate/opn_gate/products.py</code></td>
+<td>—</td><td><code>uv run --frozen pytest gate/tests/test_finding_protocol_version.py gate/tests/test_products.py</code></td></tr>
+<tr><td>F40-T1</td><td>Contract: <code>explanation-answer-signature/v1</code>, HASHES, the published set, goldens.</td>
+<td><code>gate/schemas/</code>, <code>gate/tests/</code></td><td>T0</td>
+<td><code>uv run --frozen pytest gate/tests/test_schemas.py</code></td></tr>
+<tr><td>F40-T2</td><td>Gate: the signature's role and check, its codes, the reader's <code>signatures</code> (R19).</td>
+<td><code>gate/opn_gate/{answers,paths,modes,codes}.py</code></td><td>T1</td>
+<td><code>uv run --frozen pytest gate/tests/test_answer_signature_mode.py</code></td></tr>
+<tr><td>F40-T3</td><td>Service: drafts and versions, the job's start and collection, the automatic start on a
+question, caps and the month's spend; <code>GET /studio</code>, <code>GET /studio/draft</code> and the writes but
+publish (R1–R6).</td><td><code>api/opn_api/studio*.py</code>, <code>questions.py</code>, <code>store.py</code>,
+<code>config.py</code>, <code>routes.py</code></td><td>T0</td>
+<td><code>uv run --frozen pytest api/tests/test_studio_drafts.py api/tests/test_studio_versions.py</code></td></tr>
+<tr><td>F40-T4</td><td>Service: publish with the signature, and the two session lists (R18, R21).</td>
+<td><code>api/opn_api/studio*.py</code>, <code>session.py</code>, <code>approvals.py</code></td><td>T1, T3</td>
+<td><code>uv run --frozen pytest api/tests/test_studio_publish.py api/tests/test_studio_session.py</code></td></tr>
+<tr><td>F40-T5</td><td>Studio (opn-studio S03): the job command, drafting from a question, revising, credentials from
+the environment's own chain, the sealed runner on a Linux runner, the workflow (R7–R10).</td>
+<td><code>opn-studio/studio/{job,draft,revise}.py</code>, <code>.github/workflows/draft.yml</code></td><td>T0</td>
+<td><code>make verify</code> and the docker tier on a hosted runner, in opn-studio</td></tr>
+<tr><td>F40-T6</td><td>Site: the Studio page and its script, ported from the board (R11–R17).</td>
+<td><code>site/opn_site/{render,studio_page}.py</code>, <code>static/studio.js</code>, <code>static/site.css</code></td>
+<td>T0</td><td><code>site/tests/test_f40_studio.py</code> and the Playwright file</td></tr>
+<tr><td>F40-T7</td><td>Site: the two lists on <code>/me/</code>, the panel's link and line, the signer on an answer
+(R20, R22).</td><td><code>static/{me,questions}.js</code>, <code>settled.py</code>, <code>model.py</code></td>
+<td>T1, T6</td><td><code>site/tests/test_f40_me_browser.py</code>, <code>site/tests/test_f40_studio.py</code></td></tr>
+<tr><td>F40-T8</td><td>Infra: the job's role, the stack's settings, the C8 entries, the deploy check.</td>
+<td><code>site/infra/site.cfn.yaml</code> (the role, beside the bucket it writes), <code>api/infra/api.cfn.yaml</code> (the settings), <code>engineering/specs/constitution.html</code></td><td>T3</td>
+<td><code>uv run --frozen pytest site/tests/test_f40_studio_role.py</code>; a change set read before it is executed</td></tr>
+<tr><td>F40-T9</td><td>Live: the grants, the deploys, the re-pin, and the owner's question drafted, reviewed and
+published (AC14).</td><td>—</td><td>T2–T8</td><td>the live page and <code>engineering/evidence/F40/</code></td></tr>
+</table>
+</body>
+</html>

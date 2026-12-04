@@ -56,6 +56,14 @@ Parameters:
     Type: Number
     Default: 1360513071
     Description: the graph repository's numeric GitHub id (the sub claim carries ids, which survive renames)
+  StudioRepository:
+    Type: String
+    Default: thisisanameforsure/opn-studio
+    Description: owner/name of the studio repository whose drafting job may voice and upload media (F40-R9)
+  StudioRepositoryId:
+    Type: Number
+    Default: 1480889895
+    Description: the studio repository's numeric GitHub id (the sub claim carries ids, which survive renames)
   CachePrefix:
     Type: String
     Default: cache
@@ -450,7 +458,54 @@ Resources:
                 Action: [s3:PutObject, s3:GetObject]
                 Resource: !Sub "${CacheBucket.Arn}/${CachePrefix}/*"
 
+  # F40-R9: assumed only by the studio repository's drafting job, which runs on a branch
+  # draft/<job id> the service pushed (C8). It may use the synthetic voice and CREATE objects
+  # under media/: a write is allowed only when it carries If-None-Match, which S3 refuses for a
+  # key that exists (412), so the job can never replace a file a merged record names. It cannot
+  # read, list or delete, and it cannot upload in parts (a multipart upload takes no such header).
+  StudioJobRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AWS::StackName}-studio-job"
+      Description: assumed only by the studio repo's drafting job to voice and upload a draft clip (F40-R9)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - MakeProvider
+                - !Ref GitHubOidcProvider
+                - !Sub "arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: !Sub
+                  - "repo:${Owner}@${GitHubOwnerId}/${Repo}@${StudioRepositoryId}:ref:refs/heads/draft/*"
+                  - Owner: !Select [0, !Split ["/", !Ref StudioRepository]]
+                    Repo: !Select [1, !Split ["/", !Ref StudioRepository]]
+      Policies:
+        - PolicyName: voice-and-create-media
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [polly:SynthesizeSpeech]
+                Resource: "*"
+              - Effect: Allow
+                Action: [s3:PutObject]
+                Resource: !Sub "${SiteBucket.Arn}/media/*"
+                Condition:
+                  "Null":
+                    s3:if-none-match: "false"
+
 Outputs:
+  StudioJobRoleArn:
+    Description: the role the studio's drafting job assumes (repo variable OPN_STUDIO_JOB_ROLE_ARN on the studio repository)
+    Value: !GetAtt StudioJobRole.Arn
   SiteBucketName:
     Value: !Ref SiteBucket
   DistributionId:

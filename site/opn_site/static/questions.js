@@ -1,8 +1,9 @@
 // F39-T5 (R9-R13; D-36 v3.56): questions on the video.
 //
 // The page already lists, with no script, every answer on the record under its part (settled.py):
-// the question, who asked, that nobody signed it, the prose, the clip's words and a plain link to
-// the clip. This script turns that list into three things, and adds viewers' questions to it:
+// the question, who asked, who signed it or that nobody has, the prose, the clip's words and a
+// plain link to the clip. This script turns that list into three things, and adds viewers'
+// questions to it:
 //
 //   marks   a "?n" on the player's bar where questions are pinned;
 //   panel   the questions of the part that is playing (every part's, before anything has played),
@@ -33,8 +34,12 @@
   var head = panel.getAttribute("data-explanation") || "";
 
   var CANNOT = "Questions cannot be asked right now.";
+  // F40 (D-36 v3.57): a question may start a draft answer, which a model writes from the question
+  // and the record, without the asker's name, for the problem's stewards to review.
   var FINE = "Posted under your GitHub name. A steward or curator can hide a question. " +
-    "No question is sent to an AI system.";
+    "An AI system may read your question, without your name, to draft an answer for the " +
+    "stewards to review.";
+  var DRAFTING = "A draft answer is being made for this problem's stewards to review.";
   // A refusal is shown as the service says it: its messages are written for a reader, and it
   // knows what the page does not (how long the question was, which limit was met). These are
   // the page's words for a refusal that comes with none.
@@ -258,6 +263,15 @@
   var title = el("h3", "q-title");
   var list = el("ol", "q-entries");
   var askBox = el("div", "q-ask");
+  // F40-R22: for a steward of this problem or a curator, the way to the Studio, where a draft
+  // answer to these questions is read, changed and signed. One link for the panel; shown only
+  // once the service has said the viewer may moderate here, which is who the Studio is for.
+  var studio = el("p", "q-studio");
+  studio.hidden = true;
+  var studioLink = el("a", "", "Open the Studio");
+  studioLink.href = "/problems/" + encodeURIComponent(target) + "/studio/";
+  studio.appendChild(studioLink);
+  studio.appendChild(document.createTextNode(" to read, change and sign draft answers."));
   var marks = el("div", "q-marks");
   var bar = el("div", "q-bar");
   var barList = button("q-bar-list", "", function () {
@@ -463,7 +477,10 @@
       followLine();
       changed();
       var here = !q || !shownPart() || shownPart() === q.part;
-      ask.out.textContent = "Asked. It is listed " + (here ? "" : "at " + W.clock(q.t) + " ") + "as not answered yet.";
+      // F40-R22: said only when the service says a draft was started; at the day's cap, or from
+      // a service that starts none, the line is the one it was.
+      ask.out.textContent = "Asked. It is listed " + (here ? "" : "at " + W.clock(q.t) + " ") + "as not answered yet." +
+        (r.data && r.data.drafting === true ? " " + DRAFTING : "");
     }, function () { sendButton.disabled = false; refuse(ask.out, null); });
   }
 
@@ -757,6 +774,7 @@
     if (want !== drawn) { drawn = want; drawList(pid); }
     if (marksDrawn !== version) { marksDrawn = version; drawMarks(); }
     drawAsk();
+    studio.hidden = !(svc.state === "in" && svc.mod);
     chip();
   }
 
@@ -771,6 +789,7 @@
     panel.tabIndex = -1;
     panel.appendChild(title);
     panel.appendChild(list);
+    panel.appendChild(studio);
     panel.appendChild(askBox);
     barList.setAttribute("aria-controls", "questions");
     barList.setAttribute("aria-expanded", "false");

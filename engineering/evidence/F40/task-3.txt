@@ -1,0 +1,134 @@
+F40-T3 — the Steward Studio's drafts: the automatic start, the job, the versions (R1–R6; AC1–AC4, AC6).
+Worktree agent-a8b71e1a7ce25abe7, branch f40-service, on e92bf7c1 (F40-T2 merged from f40-studio).
+Verification command:
+  uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_drafts.py api/tests/test_studio_versions.py
+
+== Red (2026-12-04) ==
+The two test files were written first against §5 of the spec: 36 test functions, 134 cases (every
+route test on both stores). What existed when they first ran: the nine routes in routes.py served
+by the stub module (T0), the four settings and nothing else; POST /explanations/questions still
+answered F39's document.
+
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_drafts.py api/tests/test_studio_versions.py --tb=line
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF..FFFFFFFFF.FFFFFFFF [ 53%]
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF           [100%]
+131 failed, 3 passed
+  122 x  E   KeyError: 'drafting'
+         api/tests/test_studio_drafts.py:267 / :303 and the helper every later test starts with:
+         an accepted question's answer did not say whether a draft started, because none did.
+         This is the defect (R1), seen at each test's first step. It also means the later
+         assertions of those tests (the job's input, collection, the versions) were not each seen
+         red on their own: they could not be reached while no draft existed.
+    2 x  E   AssertionError: assert 'opn_api.studio' in {'__future__', 'dataclasses', 'math', 'opn_api', ...}
+         AC6's test: questions.py did not start a draft at all.
+    1 x  E   KeyError: 'draft-unknown'           the catalog had no row for the new refusals.
+    6 x  E   AttributeError: 'MemoryStore' / 'DynamoStore' object has no attribute
+             'question_targets' / 'put_draft' / 'entries'
+         The three both-stores parity tests. This red is a missing name and proves nothing about
+         behaviour; it is recorded as it was. What the parity tests are worth is in the green run:
+         each drives the same calls through the memory store and through DynamoStore over the
+         strict fake table, which refuses any expression it does not know.
+  passed: the routes' own row test and the two bearer/MCP row tests, which read what T0 added.
+
+The restated F39 test, before its restatement and with the automatic start in:
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_explanation_questions.py --tb=short
+FAILED api/tests/test_explanation_questions.py::test_no_question_reaches_a_model_or_the_mcp[memory]
+FAILED api/tests/test_explanation_questions.py::test_no_question_reaches_a_model_or_the_mcp[dynamodb]
+E   AssertionError: ['studio']
+E   assert {'answers', '...pending', ...} <= frozenset({'a...ending', ...})
+(F39-R7's allow-list, which F40-R3 replaces. The test keeps its name; it now allows that one
+name, runs on a service that may start jobs, and asserts the host was sent exactly one thing: a
+draft/ branch of the studio repository holding job/input.json with the viewer's words and not
+the asker's login, and one dispatch naming that job.)
+
+Three failures on the way to green that were the tests' own, each read before it was fixed:
+  - the day-cap test read GET /studio 23 hours after sign-in and got a 401 document
+    (KeyError: 'drafts_today'): a web session lasts eight hours. The test signs in again.
+  - AC6's "no MCP operation names a question" matched list_review_questions, the formalization
+    review's tool (F26). The scan names draft, studio, explanation_question, ask_question, viewer.
+  - mypy: a list of warnings needed its type said.
+
+== Green ==
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_drafts.py api/tests/test_studio_versions.py
+134 passed, 2 warnings in 11.15s
+
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_routes.py \
+    api/tests/test_explanation_questions.py api/tests/test_explanation_answers.py \
+    api/tests/test_explanations.py api/tests/test_session_roles.py \
+    api/tests/test_session_host_reads.py api/tests/test_web_session.py \
+    api/tests/test_config_boundary.py api/tests/test_mcp_bijection.py \
+    api/tests/test_finding_unknown_fields.py api/tests/test_store_seam.py \
+    gate/tests/test_error_codes.py api/tests/test_finding_error_catalog.py
+399 passed, 2 warnings in 16.20s
+(The brief names gate/tests/test_finding_error_catalog.py; the file is api/tests/test_finding_error_catalog.py.)
+
+$ make lint; echo $?
+uv run --frozen ruff check .
+All checks passed!
+uv run --frozen ruff format --check .
+1190 files already formatted
+0
+
+$ make types; echo $?
+uv run --frozen mypy gate
+Success: no issues found in 522 source files
+uv run --frozen mypy api
+Success: no issues found in 342 source files
+uv run --frozen mypy site
+Success: no issues found in 209 source files
+0
+
+== What the tests hold ==
+AC1  an accepted question answers drafting: true and one job starts: a draft/<job id> branch of
+     the studio repository holding job/input.json, compared whole with §5's document (schema, id,
+     kind, target, graph_commit, budget, the question's text, part, row and second, answered_here,
+     draft and request null), and one dispatch with inputs {"job_id": id}. The asker's login and
+     name are in neither. At the day's cap, the month's ceiling, with drafting off, with no
+     studio repository, with the record's commit unknown and with the host refusing, the
+     question is still accepted with drafting: false and nothing was pushed.
+AC2  queued, then drafting once the run exists, then ready with the whole DRAFT document
+     compared; eleven results that are not a draft (declined, failed, over 1 MiB, another job's,
+     an unknown key, not JSON, ready with no record, rows that differ from the record's, no
+     artifact, a failed run, thirty minutes with no result) each end with the reason saying
+     which, no version, and a 409 on publish; a live draft takes no second one; two reads inside
+     ten seconds make one host read; a host outage leaves the draft as it was.
+AC3  all nine routes: signed out 401, a bearer token 401, a signed-in stranger 403, a cookie
+     without the site's header refused; a curator may; an unknown field is 400 before anything
+     else; every answer and every refusal carries Cache-Control: no-store.
+AC4  words, revise, restore: four versions with who, when, kind, ask and what compared whole;
+     version 1 still readable by restoring it; a second revise while one runs is 409; a revise
+     that fails leaves the draft ready with the reason; kept warnings follow the clip they are
+     about; the 51st version is refused (the cap monkeypatched to 3); a revise counts against the
+     day.
+AC6  no module of api/ imports a model client; the Studio's modules import no HTTP client, hosted
+     checker or MCP adapter; no MCP operation or bijection row names a Studio or question route;
+     across asked, drafted, collected, reworded, revised, restored, a warning kept and discarded
+     the gate's model client was never built or called and the viewer's words reached the host
+     only inside job/input.json on draft/ branches. Publishing joins this run in T4.
+
+== Not verified here ==
+No live host, no real DynamoDB table, no real drafting job: the host is the suite's fake, the
+table is the strict fake of test_store_seam.py, and a job's result is what the tests write.
+POST /studio/drafts/publish answers 409 until a draft is publishable and 501 after: T4.
+
+--- at the merge (lead, 2026-12-04): a started job counts against the month (F40-Q14) ---
+Reading the merged code: the month's ceiling counted only what collected jobs reported, and a
+result is collected only when a steward's page reads the draft. On a problem with no steward
+(erdos-753 today) nothing would ever be collected, so the ceiling could not be reached.
+
+Red (the behaviour, not a missing name):
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_drafts.py -k counts_against_the_month
+E   AssertionError: {... "text":"What if the path closes into a cycle?" ...,"drafting":true}
+E   assert (201, True) == (201, False)
+2 failed (memory, dynamodb)
+
+Fix: studio.START_ESTIMATE_USD = 1.0 is entered in the month's ledger under the job's id when it
+starts, dropped if the start fails, and replaced by the job's reported dollars at collection.
+One existing test restated: the board with two started jobs reads spend.month 2.0, not 0.0.
+
+Green:
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_drafts.py \
+    api/tests/test_studio_versions.py api/tests/test_studio_publish.py \
+    api/tests/test_studio_session.py api/tests/test_store_seam.py
+277 passed, 2 warnings in 16.45s
+$ make lint -> exit 0 ; make types -> Success: no issues found in 209 source files

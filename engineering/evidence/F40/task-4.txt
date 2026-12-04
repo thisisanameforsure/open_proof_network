@@ -1,0 +1,159 @@
+F40-T4 — publishing a draft with the steward's signature, and what the session says (R18, R21; AC5, AC7; AC6 extended).
+Worktree agent-a8b71e1a7ce25abe7, branch f40-service, on 94aa1e64 (F40-T3).
+Verification command:
+  uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_publish.py api/tests/test_studio_session.py
+
+== Red (2026-12-04) ==
+The two test files were written first against §5: 19 test functions, 44 cases (every route test on
+both stores). What existed when they first ran: T3's Studio, with POST /studio/drafts/publish
+answering 409 until a draft was publishable and 501 after, and GET /session with F26's eight keys.
+
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_publish.py api/tests/test_studio_session.py --tb=line
+FFFFFFFFFFFFFFFF..FFFFFFFFFFFFFFFFFFFFFFFFFF                             [100%]
+42 failed, 2 passed, 2 warnings in 4.29s
+   28 x  E   AssertionError: {"error":"not-configured","message":"The Studio cannot publish a draft yet."}
+    6 x  E   AssertionError: assert 501 == 201
+          Publishing a ready draft filed nothing: the defect (R18), seen at the publish step of
+          every test that reaches one, the session tests that publish included. As in T3, the
+          assertions after that step (the two files, the signature, the question's answer, the
+          refusals an answer gets) were not each seen red on their own.
+    4 x  E   KeyError: 'questions'
+    2 x  E   AssertionError: assert {'awaiting', ...reviews', ...} == {'answered', ...eudonym', ...}
+          GET /session carried neither list: the defect (R21).
+    2 x  E   KeyError: 'hash'      the same 501, read by a test that did not check the status first.
+  passed: test_a_draft_with_a_change_pending_or_discarded_is_not_published, on both stores. T3's
+          readiness check already refused those two; the test pins what T4 must not change.
+
+Three failures on the way to green that were the tests' own, each read before it was fixed:
+  - the signature's key was compared with the published key's whole line. The service writes the
+    key without its comment and the gate compares the two that way (signed.same_key); so does
+    the test now.
+  - "the pull request merges" laid the files on the fake host and left main where it was, so
+    the service went on serving its tree of the old head. A merge moves main: the helper moves
+    the fake host's head and ages the service's head check (frontier.expire).
+  - the gate's own check said explanation-root-open of the api fixture tree: the fixture's
+    graph.json says the root is proved and its tree holds no attestation, and the gate derives
+    the status from the tree. Probed (one attestation of the root makes the gate derive proved),
+    and the publish tests' tree carries it.
+
+One regression of T3's found here and fixed in this commit:
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_mcpfix_wb2_filters.py
+FAILED api/tests/test_mcpfix_wb2_filters.py::test_the_union_holds_every_kind_a_route_records
+E       AssertionError: {'draft', 'restore', 'revise', 'words'}
+  That test reads every kind="..." and KIND* = "..." in the service as a kind of submission. T3
+  named a job's purpose KIND_DRAFT / KIND_REVISE and passed kind="words" / kind="restore" for a
+  version; none is a submission. They are JOB_DRAFT, JOB_REVISE, VERSION_WORDS, VERSION_RESTORE
+  now; the guard is untouched. It was not in the brief's keep-green list, so every test that
+  scans the service's source was then run (below).
+
+A first placement that the F39 guard refused: the session lists were first written in
+questions.py, which needed datetime and the clock; test_no_question_reaches_a_model_or_the_mcp
+holds that module's imports to a list. The lists live in studio.py instead (studio.told) and the
+list is unchanged.
+
+== Green ==
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_publish.py api/tests/test_studio_session.py
+44 passed, 2 warnings in 4.99s
+
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_routes.py \
+    api/tests/test_explanation_questions.py api/tests/test_explanation_answers.py \
+    api/tests/test_explanations.py api/tests/test_session_roles.py \
+    api/tests/test_session_host_reads.py api/tests/test_web_session.py \
+    api/tests/test_config_boundary.py api/tests/test_mcp_bijection.py \
+    api/tests/test_finding_unknown_fields.py api/tests/test_store_seam.py \
+    gate/tests/test_error_codes.py api/tests/test_finding_error_catalog.py \
+    api/tests/test_studio_drafts.py api/tests/test_studio_versions.py
+533 passed, 2 warnings in 23.42s
+
+The tests that scan the service's source, and the other callers of appends.append_pr:
+$ uv run --frozen pytest -q -p no:cacheprovider -m "not lean and not docker and not network" \
+    api/tests/test_finding_api_stack_hardening.py api/tests/test_finding_deploy_paths_cover_imports.py \
+    api/tests/test_finding_llms_txt.py api/tests/test_finding_messages_name_real_routes.py \
+    api/tests/test_finding_tools_import_alone.py api/tests/test_mcpfix_wb2_filters.py \
+    gate/tests/test_config.py gate/tests/test_finding_guide_names_exist.py \
+    gate/tests/test_versions_accepted.py api/tests/test_appends.py \
+    api/tests/test_finding_append_pr_body.py api/tests/test_pending_submissions.py \
+    api/tests/test_stewards_route.py api/tests/test_approvals_route.py
+157 passed, 2 warnings in 9.68s
+
+$ make lint; echo $?
+uv run --frozen ruff check .
+All checks passed!
+uv run --frozen ruff format --check .
+1192 files already formatted
+0
+
+$ make types; echo $?
+uv run --frozen mypy gate
+Success: no issues found in 522 source files
+uv run --frozen mypy api
+Success: no issues found in 344 source files
+uv run --frozen mypy site
+Success: no issues found in 209 source files
+0
+
+== Mutants ==
+Eight wrong services, each a pytest plugin that patches in memory (no file of the worktree is
+touched), each run against the two files. Every one fails some test:
+  unmerged-counts          an answer in an open pull request tells the asker     2 failed, 42 passed
+  public-unmasked          the public list names an unmerged answer              2 failed, 42 passed
+  forever                  the asker is told for ever                            2 failed, 42 passed
+  everyone-stewards        anyone signed in is given the waiting counts          2 failed, 42 passed
+  hidden-waits             a hidden question is counted as waiting               4 failed, 40 passed
+  ignores-warnings         a draft that is not publishable is published          6 failed, 38 passed
+  also-unchecked           also is taken as sent                                 2 failed, 42 passed
+  signature-alone-unheld   the submission does not record the signature's path   2 failed, 42 passed
+(The first form of the last mutant patched appends.path_print, which the test calls too, so it
+could not fail; it patches what pending.record is given instead.)
+
+== What the tests hold ==
+AC5  one pull request, one push on an append/ branch, holding exactly two files: the answer at
+     targets/<id>/explanation/answers/<sha256>.yaml and its signature at .../answers/signed/<sha256>-1.yaml.
+     The answer is compared whole: the clip's record, schema, target, supersedes null, the
+     steward's pseudonym as author, the day, the draft's current question and written answer,
+     asked_by viewers, in the schema's order; it validates. The signature is compared whole and
+     verified by ssh-keygen, the gate's verifier. The two files laid over the graph are one
+     append the gate's own classify admits in either order, by a steward and by a curator, and
+     modes.check finds nothing; the page's reader shows the answer at its row and
+     answers.signatures names who signed. The draft is published with {hash, pr_number, pr_url,
+     by, at}; the question's answer is the hash, and so is each question's in also; a second
+     publish is 409 draft-not-ready and files nothing. Refused with nothing filed: a warning
+     neither gone nor kept, a change pending, a discarded draft (409); a malformed also or one
+     naming an answered question (400 draft-invalid, details.field also), a question that is not
+     on the target or is hidden (404 question-unknown); no approval key (503
+     approval-key-missing); a root no longer proved (409 explanation-root-unproved) and a clip
+     pinned to a version not on the record (409 answer-explanation-absent), by
+     POST /explanations/answers' own function. The service records one submission of kind
+     explanation-answer holding both paths. Until the merge the public list of questions gives
+     no answer for the question and the steward's board gives the hash.
+AC7  GET /session: the exact key set; a steward's target with its waiting and to_read counts and
+     its page; a curator every such target; anyone else none; a hidden or answered question in
+     no count; a target with nothing waiting not listed. An asker's answered list is empty
+     while the pull request is open, lists the question once merged, for thirty days, and is
+     nobody else's; an answer recorded by hand lists the same way. With 300 more targets in the
+     index the session reads the questions of the two targets that have any, once each, asks
+     the host for at most the two listings a signed-in session already costs, and a second
+     session at the same head asks for none.
+AC6  (extended in test_studio_drafts.py) a second question is drafted, reworded by the steward
+     and published: no model client built or called, no hosted check, the viewer's own words in
+     nothing sent to the host but that job's input, the answer record carrying the steward's
+     wording, and the asker's name in nothing at all.
+
+== Not verified here ==
+No live host, no real DynamoDB table, no real drafting job, no real merge: the host is the
+suite's fake, a merge is the pushed files laid over the fixture tree with the head moved, and
+the gate's judgment of what lands is its classify and check called in process, not a workflow
+run. The approval key is a fresh test key that the fixture tree publishes; nothing here checks
+that the key the live service holds is the one the live graph publishes. make verify was not run
+(the brief's rule): targeted files only, as listed.
+
+--- at the merge of the site (lead, 2026-12-04) ---
+Two things the site agent's report named in the service:
+1. A published draft kept a stale "The change was not made" note. Red:
+   $ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_publish.py -k no_longer_says
+   E  AssertionError: assert 'The change was not made. The drafting run failed and left no result.' is None
+   2 failed (memory, dynamodb). Fix: publish clears `reason`.
+2. The route index still said of POST /explanations/questions "sent to no model", which F40 makes
+   false; it now says the text, without the asker's name, goes to the drafting job.
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_publish.py api/tests/test_routes.py api/tests/test_mcp_bijection.py
+39 passed, 2 warnings in 3.98s

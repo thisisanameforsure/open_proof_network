@@ -9,7 +9,9 @@ record (D-35: nothing here is a second source of truth). Six routes, all the sit
   target, hidden ones left out, and those whose row is not in the target's *current*
   explanation left out; the session cookie, when the site's page sends it, fills the reader's
   own fields (``signed_in``, ``login``, ``mine``, ``i_same``, ``verdicts[..].mine``,
-  ``may_moderate``).
+  ``may_moderate``). A question's ``answer`` is given once that answer is merged
+  (``merged_only``): a draft published from the Studio (F40-R18) names it while its pull
+  request is still open, and the page has no clip to show until then.
 * ``POST /explanations/questions`` — ask. ``/same`` — "I have this question too", once a person.
   ``/hide`` — the asker, a steward of the target or a curator takes one down. ``/answered`` — a
   steward of the target or a curator records which merged answer answers which questions.
@@ -20,11 +22,14 @@ record (D-35: nothing here is a second source of truth). Six routes, all the sit
 of a person who signed in with GitHub; anything else is ``401 not-signed-in``. A bearer token is
 not a sign-in here: a question is a person's, published under their GitHub login.
 
-**No model, no MCP (R7).** Nothing here sends a question's text anywhere but the store and the
-page that asked for it. This module imports no model client, no hosted checker and no HTTP
-client, and the MCP registry carries no operation for these routes; a test holds both
-(``test_no_question_reaches_a_model_or_the_mcp``). An answer on the record carries its filer's
-wording of a question, never a viewer's text.
+**One drafting job, no model here, no MCP (F40-R3, which replaces F39-R7).** A question that is
+accepted starts one draft answer for the target's stewards (``studio.begin_for_asked``): its
+text, the line and the second go into that job's input and nowhere else, and never the asker's
+login. This service itself calls no model: this module imports no model client, no hosted
+checker and no HTTP client, and the MCP registry carries no operation for these routes; two
+tests hold it (``test_no_question_reaches_a_model_or_the_mcp``,
+``test_a_question_reaches_only_the_drafting_job``). An answer on the record carries the wording
+its filer chose for a question.
 
 The refusals are worded for the page, which may show them as they are.
 """
@@ -41,7 +46,7 @@ from typing import TYPE_CHECKING, Any
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from opn_api import appends, auth, pending, ratelimit, session
+from opn_api import appends, auth, pending, ratelimit, session, studio
 from opn_api import identity as identitymod
 from opn_api.app import ApiError
 from opn_api.store import Question
@@ -195,6 +200,15 @@ def view(question: Question, login: str | None) -> dict[str, Any]:
     }
 
 
+def merged_only(row: dict[str, Any], head: Head) -> dict[str, Any]:
+    """The row as the public list gives it: its ``answer`` only once that answer is on the
+    record. A draft a steward published (F40-R18) names its answer while the pull request is
+    still open, and the page has no clip to show for it until the merge."""
+    if row["answer"] is not None and row["answer"] not in head.answers:
+        return row | {"answer": None}
+    return row
+
+
 def tally(votes: dict[str, bool]) -> dict[str, Any]:
     yes = sum(1 for helped in votes.values() if helped)
     return {"yes": yes, "no": len(votes) - yes}
@@ -225,7 +239,7 @@ async def get_questions(ctx: Context, request: Request) -> Response:
         "signed_in": login is not None,
         "login": login,
         "may_moderate": may_moderate(ctx, target_id, login),
-        "questions": [view(q, login) for q in listed],
+        "questions": [merged_only(view(q, login), head) for q in listed],
         "verdicts": verdicts,
     }
     return JSONResponse(doc, headers=NO_STORE)
@@ -334,7 +348,14 @@ async def post_question(ctx: Context, request: Request) -> Response:
             follows=follows,
         )
     )
-    return JSONResponse({"question": view(question, login)}, status_code=201, headers=NO_STORE)
+    # F40-R1: an accepted question starts one draft answer for the target's stewards, when a
+    # drafting job may start; whether one did is all the asker is told.
+    drafting = studio.begin_for_asked(ctx, question)
+    return JSONResponse(
+        {"question": view(question, login), "drafting": drafting},
+        status_code=201,
+        headers=NO_STORE,
+    )
 
 
 # --- the same question, hiding, answers and verdicts ----------------------------------------------
@@ -422,10 +443,12 @@ async def post_answered(ctx: Context, request: Request) -> Response:
     if answer not in head_of(ctx, target_id).answers:
         raise unknown_answer(answer)
     answered = 0
+    # F40-R21: when, so the asker is told for thirty days
+    at = ctx.clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     for question_id in dict.fromkeys(ids):
         if ctx.store.get_question(target_id, question_id) is None:
             continue
-        ctx.store.answer_question(target_id, question_id, answer)
+        ctx.store.answer_question(target_id, question_id, answer, at)
         answered += 1
     return JSONResponse({"answered": answered}, headers=NO_STORE)
 

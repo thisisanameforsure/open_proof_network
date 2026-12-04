@@ -99,6 +99,12 @@ class FakeTable:
     def put_item(self, **kwargs: Any) -> dict[str, Any]:
         self._fail("put_item", kwargs)
         item = through_dynamo(kwargs["Item"])
+        condition = kwargs.get("ConditionExpression")
+        if condition is not None:  # F40-T3: a draft's version is written once
+            assert condition == "attribute_not_exists(#k)", condition
+            assert kwargs["ExpressionAttributeNames"] == {"#k": self.key}
+            if str(item[self.key]) in self.items:
+                raise client_error("ConditionalCheckFailedException", "PutItem")
         self.items[str(item[self.key])] = item
         return {}
 
@@ -117,9 +123,15 @@ class FakeTable:
     def update_item(self, **kwargs: Any) -> dict[str, Any]:
         self._fail("update_item", kwargs)
         expression = kwargs["UpdateExpression"]
-        if expression in ("ADD #ids :one", "DELETE #ids :one", "SET #a = :v"):
-            one = self._put_attribute if expression.startswith("SET") else self._set_update
-            return one(expression.split()[0], kwargs)
+        one_attribute = {
+            "ADD #ids :one": self._set_update,
+            "DELETE #ids :one": self._set_update,
+            "SET #a = :v": self._put_attribute,
+            "SET #a = :v, expires_at = :exp": self._put_expiring,  # F40-T3: set_entry
+            "REMOVE #a": self._remove_attribute,  # F40-T3: drop_entry
+        }
+        if expression in one_attribute:
+            return one_attribute[expression](expression.split()[0], kwargs)
         if expression == "SET revoked = :yes, renewed = :at":  # F05-T27: renew_token, guarded
             assert kwargs["ConditionExpression"] == (
                 "attribute_exists(#k) AND (attribute_not_exists(revoked) OR revoked = :no)"
@@ -176,6 +188,23 @@ class FakeTable:
         key = str(kwargs["Key"][self.key])
         item = self.items.setdefault(key, {self.key: key})
         item[name] = through_dynamo(kwargs["ExpressionAttributeValues"])[":v"]
+        return {}
+
+    def _put_expiring(self, action: str, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """A named entry with a lifetime (F40-T3): the attribute, and the item's ``expires_at``
+        moved to the time given."""
+        self._put_attribute(action, kwargs)
+        item = self.items[str(kwargs["Key"][self.key])]
+        item["expires_at"] = through_dynamo(kwargs["ExpressionAttributeValues"])[":exp"]
+        return {}
+
+    def _remove_attribute(self, action: str, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """``REMOVE`` of one named attribute (F40-T3), as DynamoDB does it: an absent item or
+        an absent name is no error."""
+        assert action == "REMOVE"
+        item = self.items.get(str(kwargs["Key"][self.key]))
+        if item is not None:
+            item.pop(kwargs["ExpressionAttributeNames"]["#a"], None)
         return {}
 
     def _set_update(self, action: str, kwargs: dict[str, Any]) -> dict[str, Any]:

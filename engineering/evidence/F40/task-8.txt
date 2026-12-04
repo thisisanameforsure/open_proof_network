@@ -1,0 +1,55 @@
+F40-T8 — the drafting job's role, the service's Studio settings, the C8 entries (2026-12-04)
+
+What was built
+- site/infra/site.cfn.yaml: StudioJobRole (beside CacheUploadRole, the precedent: a role in the
+  site stack for another repository's job). Trust: GitHub OIDC, aud sts.amazonaws.com, sub
+  StringLike repo:<owner>@<owner id>/<repo>@<StudioRepositoryId>:ref:refs/heads/draft/*.
+  Policy, two statements: polly:SynthesizeSpeech on *; s3:PutObject on <site bucket>/media/*
+  only when the request carries If-None-Match (Condition Null s3:if-none-match "false"), which
+  S3 answers 412 for a key that exists. No read, list, delete or multipart action.
+  Parameters StudioRepository (thisisanameforsure/opn-studio), StudioRepositoryId (1480889895,
+  read with `gh api repos/<owner>/opn-studio --jq .id`); output StudioJobRoleArn.
+  The spec's T8 row named api.cfn.yaml for the role; it went in the site stack because that
+  stack owns the bucket (no bucket-name parameter to keep in step).
+- api/infra/api.cfn.yaml: parameters StudioRepository (default empty: drafting off),
+  StudioWorkflow (draft.yml), StudioDraftsPerDay (10), StudioMonthCeilingUsd (100), each an
+  OPN_API_STUDIO_* variable of the function. api-deploy updates code, not parameters, so
+  drafting turns on only by the owner's change set.
+- engineering/specs/constitution.html C8: the studio model key (an Actions secret on the studio
+  repository), the App's installation on the studio repository, the third OIDC role; C9: the
+  questions and drafts as operational state, and that a question's text reaches a model while
+  the asker's login does not.
+
+Red (before the template changed)
+$ uv run --frozen pytest -q -p no:cacheprovider site/tests/test_f40_studio_role.py
+E       KeyError: 'StudioJobRole'            (three tests)
+E       ValueError: substring not found      (the forbidden-actions test)
+E       KeyError: 'StudioJobRoleArn'
+E       KeyError: 'OPN_API_STUDIO_REPO'
+6 failed
+
+Green
+$ uv run --frozen pytest -q -p no:cacheprovider site/tests/test_f40_studio_role.py \
+    site/tests/test_finding_cfn_comment_length.py site/tests/test_finding_cache_headers.py \
+    site/tests/test_finding_csp_fonts.py api/tests/test_finding_api_stack_hardening.py
+24 passed, 2 warnings in 1.80s
+$ make lint  -> exit 0
+$ make types -> Success: no issues found in 209 source files
+
+CloudFormation's own reading (read-only call, both stacks live in us-east-1 as opn-site, opn-api)
+$ aws cloudformation validate-template --template-body file://site/infra/site.cfn.yaml
+StudioRepository	thisisanameforsure/opn-studio
+StudioRepositoryId	1480889895
+$ aws cloudformation validate-template --template-body file://api/infra/api.cfn.yaml
+StudioRepository	(empty)
+StudioWorkflow	draft.yml
+StudioMonthCeilingUsd	100
+StudioDraftsPerDay	10
+
+Not done here
+- No stack was changed. Creating the role and setting the parameters are the owner's grants (T9),
+  each by a change set that is read before it is executed.
+- The conditional-write rule (If-None-Match on PutObject, 412 on an existing key) is read from
+  AWS's documentation; it is proved only by the first live upload and a second upload of the same
+  key, which T9 records.
+- The deploy smoke's check of a Studio route waits for the service's routes (T3).

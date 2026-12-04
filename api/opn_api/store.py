@@ -12,6 +12,7 @@ dependency here and part of the Lambda runtime there.
 
 from __future__ import annotations
 
+import copy
 import math
 import re
 from dataclasses import asdict, dataclass, field, replace
@@ -70,6 +71,22 @@ KEY_RECENT_MERGES = "submissions#recentmerges"
 KEY_QUESTIONS = "questions#"
 #: ``questionverdict#<target>#<answer>``: an attribute ``v.<login>`` per person, true or false.
 KEY_QUESTION_VERDICTS = "questionverdict#"
+#: F40-T3 (R21): the targets that have questions at all, as one string set ``ids``, so a list
+#: across targets reads the targets with questions and never walks the index of every target.
+KEY_QUESTION_TARGETS = "questiontargets"
+#: F40-T3 (R4, R5): a draft answer and its versions: soft state with no TTL, in the tokens table.
+#: ``draft#<target>#<draft id>`` is the draft's own record (``draft``: its state, its pending
+#: job, what each version was, small). ``draft#<target>#<draft id>#v<n>`` is one version's body
+#: (``body``: the answer, the scene and the clip's record), written once and never rewritten: a
+#: DynamoDB item holds 400 KB, a scene alone may be tens of kilobytes, and a draft has up to
+#: fifty versions, so each version is an item of its own.
+KEY_DRAFT = "draft#"
+#: F40-T3 (R1): named entries under a key that names its own window, each an attribute
+#: ``e.<name>``: the drafting jobs a target started on a day (``studiostarts#<target>#<day>``)
+#: and what a month's jobs reported spending (``studiospend#<YYYY-MM>``). A window that has
+#: passed is a key nobody reads, so nothing depends on DynamoDB's lazy TTL sweep or on a counter
+#: that never lapses (the 2026-10-29 lesson, ``duplicates.counter_key``).
+ENTRY_PREFIX = "e."
 #: Questions to a page. A DynamoDB item holds 400 KB and a question as asked is under 2 KB, so
 #: a page of 25 leaves each question some 14 KB for the logins that have it too.
 QUESTIONS_PER_PAGE = 25
@@ -211,6 +228,11 @@ class Question:
     same: tuple[str, ...] = ()
     answer: str | None = None
     hidden: bool = False
+    #: F40-T3: the question's latest draft answer and its state, kept beside the question so a
+    #: target's list is one read; ``answered_at`` is when ``answer`` was recorded, when known.
+    draft: str | None = None
+    draft_state: str | None = None
+    answered_at: str | None = None
 
 
 def question_page(question_id: str) -> int | None:
@@ -229,6 +251,9 @@ def _as_asked(question: Question, page: int) -> Question:
         same=(),
         answer=None,
         hidden=False,
+        draft=None,
+        draft_state=None,
+        answered_at=None,
     )
 
 
@@ -407,9 +432,52 @@ class Store(Protocol):
         """F39-R6: the question leaves every list; hiding twice is once."""
         ...
 
-    def answer_question(self, target_id: str, question_id: str, answer: str) -> None:
-        """F39-R6: record ``answer`` (a merged answer's hash) as answering the question; the
-        latest is kept."""
+    def answer_question(
+        self, target_id: str, question_id: str, answer: str, at: str | None = None
+    ) -> None:
+        """F39-R6: record ``answer`` (an answer's hash) as answering the question; the latest
+        is kept. ``at`` is when (F40-R21), or ``None`` when the caller does not say."""
+        ...
+
+    def set_question_draft(
+        self, target_id: str, question_id: str, draft_id: str, state: str
+    ) -> None:
+        """F40-T3: the question's latest draft and the state it is in, as its lists show it.
+        The draft's own record is the truth; this is its copy beside the question."""
+        ...
+
+    def question_targets(self) -> list[str]:
+        """F40-R21: every target that has had a question asked, sorted."""
+        ...
+
+    def put_draft(self, target_id: str, draft_id: str, record: dict[str, Any]) -> None:
+        """F40-R4: a draft's own record, whole; it does not expire."""
+        ...
+
+    def get_draft(self, target_id: str, draft_id: str) -> dict[str, Any] | None:
+        """The draft's record as written, or ``None`` when the target has no such draft."""
+        ...
+
+    def add_draft_version(
+        self, target_id: str, draft_id: str, n: int, body: dict[str, Any]
+    ) -> bool:
+        """F40-R5: keep version ``n``'s body, once. ``False``, with nothing written, when the
+        draft already has a version ``n``: a version is never rewritten."""
+        ...
+
+    def get_draft_version(self, target_id: str, draft_id: str, n: int) -> dict[str, Any] | None: ...
+
+    def set_entry(self, key: str, name: str, value: Any, expires: datetime | None) -> None:
+        """F40-R1: keep ``value`` under ``name`` at ``key``; writing a name again replaces it.
+        ``expires`` is when the whole key may be forgotten, or ``None`` for never."""
+        ...
+
+    def drop_entry(self, key: str, name: str) -> None:
+        """Forget ``name`` at ``key``, whether or not it was there."""
+        ...
+
+    def entries(self, key: str) -> dict[str, Any]:
+        """Every entry at ``key`` by name; empty when there is none."""
         ...
 
     def put_verdict(self, target_id: str, answer: str, login: str, helped: bool) -> None:
@@ -445,6 +513,9 @@ class MemoryStore:
     recent_merges: dict[int, datetime] = field(default_factory=dict)
     questions: dict[str, dict[str, Question]] = field(default_factory=dict)
     question_verdicts: dict[str, dict[str, dict[str, bool]]] = field(default_factory=dict)
+    drafts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    draft_versions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    soft_entries: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def check(self) -> list[str]:
         return []
@@ -663,8 +734,49 @@ class MemoryStore:
     def hide_question(self, target_id: str, question_id: str) -> None:
         self._change_question(target_id, question_id, hidden=True)
 
-    def answer_question(self, target_id: str, question_id: str, answer: str) -> None:
-        self._change_question(target_id, question_id, answer=answer)
+    def answer_question(
+        self, target_id: str, question_id: str, answer: str, at: str | None = None
+    ) -> None:
+        self._change_question(target_id, question_id, answer=answer, answered_at=at)
+
+    def set_question_draft(
+        self, target_id: str, question_id: str, draft_id: str, state: str
+    ) -> None:
+        self._change_question(target_id, question_id, draft=draft_id, draft_state=state)
+
+    def question_targets(self) -> list[str]:
+        return sorted(target for target, held in self.questions.items() if held)
+
+    # --- draft answers (F40-T3) ----------------------------------------------------------------
+
+    def put_draft(self, target_id: str, draft_id: str, record: dict[str, Any]) -> None:
+        self.drafts[_draft_key(target_id, draft_id)] = copy.deepcopy(record)
+
+    def get_draft(self, target_id: str, draft_id: str) -> dict[str, Any] | None:
+        found = self.drafts.get(_draft_key(target_id, draft_id))
+        return copy.deepcopy(found) if found is not None else None
+
+    def add_draft_version(
+        self, target_id: str, draft_id: str, n: int, body: dict[str, Any]
+    ) -> bool:
+        key = _version_key(target_id, draft_id, n)
+        if key in self.draft_versions:
+            return False
+        self.draft_versions[key] = copy.deepcopy(body)
+        return True
+
+    def get_draft_version(self, target_id: str, draft_id: str, n: int) -> dict[str, Any] | None:
+        found = self.draft_versions.get(_version_key(target_id, draft_id, n))
+        return copy.deepcopy(found) if found is not None else None
+
+    def set_entry(self, key: str, name: str, value: Any, expires: datetime | None) -> None:
+        self.soft_entries.setdefault(key, {})[name] = copy.deepcopy(value)
+
+    def drop_entry(self, key: str, name: str) -> None:
+        self.soft_entries.get(key, {}).pop(name, None)
+
+    def entries(self, key: str) -> dict[str, Any]:
+        return copy.deepcopy(self.soft_entries.get(key, {}))
 
     def put_verdict(self, target_id: str, answer: str, login: str, helped: bool) -> None:
         self.question_verdicts.setdefault(target_id, {}).setdefault(answer, {})[login] = helped
@@ -752,6 +864,12 @@ class DynamoStore:
     explanation (F39-T3) are ``questions#<target>`` (the index of a target's pages),
     ``questions#<target>#<page>`` (a page of questions, an attribute each) and
     ``questionverdict#<target>#<answer>`` (who said an answer helped), all without TTL.
+    The Steward Studio (F40-T3): ``questiontargets`` holds the targets that have a question
+    as a string set, ``draft#<target>#<id>`` is a draft answer's record and
+    ``draft#<target>#<id>#v<n>`` one of its versions, written once and never again, all
+    without TTL. Named entries under one key (``set_entry``) hold the day's starts
+    (``studiostarts#<target>#<day>``, an item that expires) and the month's recorded
+    spend (``studiospend#<month>``, kept).
     claims: ``id`` — one row per claim; the registry is read by scan (Stage 0 volume).
     """
 
@@ -1220,12 +1338,21 @@ class DynamoStore:
             if not name.startswith("q.") or not isinstance(record, dict):
                 continue
             question_id = name[2:]
+            draft = item.get("draft." + question_id)
+            found = _question(
+                plain(dict(record)),
+                same=item.get("same." + question_id),
+                answer=item.get("answer." + question_id),
+                hidden=question_id in hidden,
+            )
             out.append(
-                _question(
-                    plain(dict(record)),
-                    same=item.get("same." + question_id),
-                    answer=item.get("answer." + question_id),
-                    hidden=question_id in hidden,
+                replace(
+                    found,
+                    draft=_optional_str(draft.get("id")) if isinstance(draft, dict) else None,
+                    draft_state=_optional_str(draft.get("state"))
+                    if isinstance(draft, dict)
+                    else None,
+                    answered_at=_optional_str(item.get("answered." + question_id)),
                 )
             )
         return out
@@ -1238,8 +1365,10 @@ class DynamoStore:
             page += 1  # the newest page is full: two askers at once may both open the next
         if page not in pages:
             self._add_to_set(KEY_QUESTIONS + target_id, "ids", str(page))
+        if not pages:  # the target's first question (F40-R21); a set, so a race adds it once
+            self._add_to_set(KEY_QUESTION_TARGETS, "ids", target_id)
         kept = _as_asked(question, page)
-        record = {k: v for k, v in asdict(kept).items() if k not in ("same", "answer", "hidden")}
+        record = {k: v for k, v in asdict(kept).items() if k not in _SAID_OF_A_QUESTION}
         self._set_attribute(_question_page_key(target_id, page), "q." + kept.id, record)
         return kept
 
@@ -1272,11 +1401,81 @@ class DynamoStore:
         if page is not None:
             self._add_to_set(_question_page_key(target_id, page), "hidden", question_id)
 
-    def answer_question(self, target_id: str, question_id: str, answer: str) -> None:
+    def answer_question(
+        self, target_id: str, question_id: str, answer: str, at: str | None = None
+    ) -> None:
         page = question_page(question_id)
         if page is not None:
             key = _question_page_key(target_id, page)
+            self._set_attribute(key, "answered." + question_id, at)
             self._set_attribute(key, "answer." + question_id, answer)
+
+    def set_question_draft(
+        self, target_id: str, question_id: str, draft_id: str, state: str
+    ) -> None:
+        page = question_page(question_id)
+        if page is not None:
+            key = _question_page_key(target_id, page)
+            self._set_attribute(key, "draft." + question_id, {"id": draft_id, "state": state})
+
+    def question_targets(self) -> list[str]:
+        return sorted(str(t) for t in self._soft(KEY_QUESTION_TARGETS).get("ids") or ())
+
+    # --- draft answers (F40-T3): a record and an item per version, no TTL ----------------------
+
+    def put_draft(self, target_id: str, draft_id: str, record: dict[str, Any]) -> None:
+        self._tokens.put_item(
+            Item={"key": _draft_key(target_id, draft_id), "draft": storable(record)}
+        )
+
+    def get_draft(self, target_id: str, draft_id: str) -> dict[str, Any] | None:
+        found = self._soft(_draft_key(target_id, draft_id)).get("draft")
+        return plain(dict(found)) if isinstance(found, dict) else None
+
+    def add_draft_version(
+        self, target_id: str, draft_id: str, n: int, body: dict[str, Any]
+    ) -> bool:
+        try:
+            self._tokens.put_item(
+                Item={"key": _version_key(target_id, draft_id, n), "body": storable(body)},
+                ConditionExpression="attribute_not_exists(#k)",
+                ExpressionAttributeNames={"#k": "key"},
+            )
+        except Exception as exc:
+            code = getattr(exc, "response", {}).get("Error", {}).get("Code")
+            if code != "ConditionalCheckFailedException":
+                raise
+            return False
+        return True
+
+    def get_draft_version(self, target_id: str, draft_id: str, n: int) -> dict[str, Any] | None:
+        found = self._soft(_version_key(target_id, draft_id, n)).get("body")
+        return plain(dict(found)) if isinstance(found, dict) else None
+
+    def set_entry(self, key: str, name: str, value: Any, expires: datetime | None) -> None:
+        if expires is None:
+            self._set_attribute(key, ENTRY_PREFIX + name, value)
+            return
+        self._tokens.update_item(
+            Key={"key": key},
+            UpdateExpression="SET #a = :v, expires_at = :exp",
+            ExpressionAttributeNames={"#a": ENTRY_PREFIX + name},
+            ExpressionAttributeValues={":v": storable(value), ":exp": _epoch(expires)},
+        )
+
+    def drop_entry(self, key: str, name: str) -> None:
+        self._tokens.update_item(
+            Key={"key": key},
+            UpdateExpression="REMOVE #a",
+            ExpressionAttributeNames={"#a": ENTRY_PREFIX + name},
+        )
+
+    def entries(self, key: str) -> dict[str, Any]:
+        return {
+            name[len(ENTRY_PREFIX) :]: plain(value)
+            for name, value in self._soft(key).items()
+            if name.startswith(ENTRY_PREFIX)
+        }
 
     def put_verdict(self, target_id: str, answer: str, login: str, helped: bool) -> None:
         self._add_to_set(KEY_QUESTIONS + target_id, "answers", answer)
@@ -1291,6 +1490,18 @@ class DynamoStore:
             if votes:
                 out[answer] = votes
         return out
+
+
+#: What is said of a question after it is asked: kept beside its record, never inside it.
+_SAID_OF_A_QUESTION = ("same", "answer", "hidden", "draft", "draft_state", "answered_at")
+
+
+def _draft_key(target_id: str, draft_id: str) -> str:
+    return f"{KEY_DRAFT}{target_id}#{draft_id}"
+
+
+def _version_key(target_id: str, draft_id: str, n: int) -> str:
+    return f"{_draft_key(target_id, draft_id)}#v{n}"
 
 
 def _question_page_key(target_id: str, page: int) -> str:

@@ -39,7 +39,17 @@ from opn_gate import glosses as glossesmod
 from opn_gate import graph as graphmod
 from opn_gate import ledger as ledgermod
 from opn_gate import names as namesmod
-from opn_site import activity, dag, links, one_view, paper_view, prose, rule_numbers, settled
+from opn_site import (
+    activity,
+    dag,
+    links,
+    one_view,
+    paper_view,
+    prose,
+    rule_numbers,
+    settled,
+    studio_page,
+)
 from opn_site.config import DEFAULT_TEST_IDENTITIES
 from opn_site.model import (
     ADMITTED_BY_CURATOR,
@@ -9457,6 +9467,8 @@ def render_site(  # noqa: PLR0913 — one keyword per configured part of the sit
             )
         if tv.review_records is not None:  # F26-R16: one review page per target with one
             files[f"problems/{tid}/review/index.html"] = r.review_page(tv)
+        if tv.explanation is not None:  # F40-R11: the Steward Studio, where a video plays
+            files[f"problems/{tid}/studio/index.html"] = studio_page.page(r, tv)
         for nid, nv in tv.nodes.items():
             files[f"nodes/{tid}/{nid}/index.html"] = r.node(nv)
         for k, entry in enumerate(target_proofs(tv)):  # F19-T8: one reading view per proof
