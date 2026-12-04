@@ -13,6 +13,9 @@
 //
 // A request for a change is a job that takes minutes. While one runs the page says so and reads
 // the draft again no more often than every ten seconds, and not at all while the tab is hidden.
+// The service finishes a job only when its draft is read, so the page also reads each draft the
+// lists say is still being made, one at a time and under the same two rules, and corrects the
+// lists from the answer. Without that a draft nobody opened would read "Being drafted" for ever.
 // "Sign and publish" stays disabled, with a list of what is left, until the version in view has
 // a clip, that clip has been played to its end in this visit, and every warning is gone or kept
 // with a reason.
@@ -75,8 +78,11 @@
   var selected = null;      // the row a one-tap request is about
   var asked = null;         // what the assistant's list of requests was last built from
   var versionsOpen = false;
-  var lastRead = 0;
-  var timer = null;
+  var readAt = {};          // draft id -> when the service was last asked for it
+  var dropped = {};         // draft id -> true: a read was refused; left until the lists are read again
+  var timer = null;         // the next read of the draft in view
+  var boardTimer = null;    // the next read of a draft the lists say is being made
+  var reading = false;      // the board's reads are in flight, one after another
 
   var gate = one(".studio-gate");
   var grid = one(".studio-grid");
@@ -169,8 +175,9 @@
     quota.textContent = "";
     if (typeof listing.drafts_today === "number" && typeof listing.drafts_per_day === "number" &&
         typeof spend.month === "number" && typeof spend.ceiling === "number") {
+      // The month's figure counts a job from the moment it starts, so it is an estimate.
       quota.textContent = "Drafts started today: " + listing.drafts_today + " of " +
-        listing.drafts_per_day + " · Spent on drafting this month: $" + spend.month.toFixed(2) +
+        listing.drafts_per_day + " · Drafting this month: about $" + spend.month.toFixed(2) +
         " of $" + spend.ceiling.toFixed(2);
     }
     all(".studio-part-qs").forEach(function (ul) { ul.textContent = ""; });
@@ -204,6 +211,27 @@
     }
     markCurrent();
     drawAlso();
+    watch();
+  }
+
+  // One question's state, set again in both lists without rebuilding either: a list rebuilt
+  // under a reader would close the choice they had open and drop what they were just told.
+  function rechip(q) {
+    var s = stateOf(q);
+    all(".studio-part-qs > li, .studio-questions > li").forEach(function (li) {
+      if (li.dataset.question !== String(q.id)) { return; }
+      var c = one(".studio-qstate", li);
+      if (c) { c.dataset.state = s[0]; text(c, s[1]); }
+    });
+  }
+  // What a read of a draft says of its question in the lists. The lists' own state can be
+  // behind it, because the service finishes a job only when the job's draft is read.
+  function learned(d) {
+    var q = questions().filter(function (x) { return x.draft === d.id; })[0];
+    if (!q || q.draft_state === d.state) { return; }
+    if (!STATES[d.state]) { refresh(); return; }
+    q.draft_state = d.state;
+    rechip(q);
   }
 
   function entry(q) {
@@ -297,10 +325,16 @@
   function load() {
     return O.call("GET", "/studio?target_id=" + encodeURIComponent(target));
   }
+  function since(id) { return readAt[id] ? Date.now() - readAt[id] : Infinity; }
+  function readDraft(id) {
+    readAt[id] = Date.now();
+    return O.call("GET", "/studio/draft?target_id=" + encodeURIComponent(target) +
+      "&id=" + encodeURIComponent(id));
+  }
   // The lists, read again after something changed them. A refusal here changes nothing shown.
   function refresh() {
     return load().then(function (r) {
-      if (r.ok && r.data) { listing = r.data; drawLists(); sync(); }
+      if (r.ok && r.data) { listing = r.data; dropped = {}; drawLists(); sync(); }
     }, function () { /* the lists stay as they were */ });
   }
 
@@ -308,9 +342,7 @@
   function openDraft(id) {
     openOut.textContent = "";
     receipt.hidden = true;
-    lastRead = Date.now();
-    O.call("GET", "/studio/draft?target_id=" + encodeURIComponent(target) +
-      "&id=" + encodeURIComponent(id)).then(function (r) {
+    readDraft(id).then(function (r) {
       if (!r.ok || !r.data || !r.data.draft) { O.refusal(openOut, r); return; }
       took(r);
     }, function () { O.refusal(openOut, null); });
@@ -320,7 +352,8 @@
   function took(r) {
     var fresh = !draft || draft.id !== r.data.draft.id;
     draft = r.data.draft;
-    lastRead = Date.now();
+    readAt[draft.id] = Date.now();
+    learned(draft);
     if (fresh) {
       selected = null;
       askOut.textContent = "";
@@ -404,8 +437,10 @@
 
   function build() {
     box.textContent = "";
-    ui = { state: el("p", { "class": "studio-state" }) };
+    ui = { state: el("p", { "class": "studio-state" }),
+      note: el("p", { "class": "studio-note", role: "status", hidden: "" }) };
     box.appendChild(ui.state);
+    box.appendChild(ui.note);
     var q = questionOf(draft);
     var a = draft.answer;
 
@@ -865,14 +900,17 @@
     if (more.length) { body.also = more; }
     send(publish, "/studio/drafts/publish", body, publishOut, function (r) {
       receipt.textContent = "";
-      receipt.appendChild(document.createTextNode("Signed and sent. "));
+      // The answer is a pull request until it merges, and the video's page shows nothing of it
+      // before then: so this names the pull request and links to no clip.
+      var pr = "pull request #" + String(r.data && r.data.pr_number);
+      receipt.appendChild(document.createTextNode("Filed as "));
       if (r.data && typeof r.data.pr_url === "string" && /^https:\/\//.test(r.data.pr_url)) {
-        receipt.appendChild(el("a", { href: r.data.pr_url },
-          "Pull request #" + String(r.data.pr_number)));
-        receipt.appendChild(document.createTextNode(". "));
+        receipt.appendChild(el("a", { href: r.data.pr_url }, pr));
+      } else {
+        receipt.appendChild(document.createTextNode(pr));
       }
       receipt.appendChild(document.createTextNode(
-        "It appears on the problem's page once the pull request is merged."));
+        ". It shows on the video once it merges."));
       receipt.hidden = false;
       if (r.data && r.data.draft) { took(r); } else { draft.state = "published"; draw(); }
       refresh();
@@ -897,10 +935,18 @@
 
     var words = STATES[d.state] || String(d.state);
     if (d.state === "ready") { words += " · version " + String(d.version); }
-    if (d.state === "published" && d.published && d.published.pr_number) {
-      words += " · pull request #" + String(d.published.pr_number);
+    if (d.state === "published" && d.published) {
+      if (d.published.by) { words += " · signed by " + String(d.published.by); }
+      if (d.published.pr_number) {
+        words += " · pull request #" + String(d.published.pr_number);
+      }
     }
     text(ui.state, words);
+    // Why the last thing asked of the draft did not happen: a change that failed or was declined
+    // leaves the draft ready at the version it had. A draft that stopped says its reason below.
+    var stopped = d.state === "declined" || d.state === "failed";
+    ui.note.hidden = !d.reason || stopped;
+    text(ui.note, ui.note.hidden ? "" : String(d.reason));
 
     if (ui.rows) {
       var fixed = !open || busy;
@@ -937,28 +983,70 @@
     return !!draft && (pending() || draft.state === "queued" || draft.state === "drafting");
   }
   function plan() {
+    watch(); // which draft is in view decides which ones the board reads
     if (timer !== null) { clearTimeout(timer); timer = null; }
     if (!waiting() || document.visibilityState === "hidden") { return; }
     var id = draft.id;
     timer = setTimeout(function () {
       timer = null;
       if (!draft || draft.id !== id) { return; }
-      lastRead = Date.now();
-      O.call("GET", "/studio/draft?target_id=" + encodeURIComponent(target) +
-        "&id=" + encodeURIComponent(id)).then(function (r) {
+      readDraft(id).then(function (r) {
         if (!draft || draft.id !== id) { return; }
         if (r.ok && r.data && r.data.draft) {
           var was = waiting();
           draft = r.data.draft;
+          learned(draft);
           draw();
           if (was && !waiting()) { refresh(); }
         } else {
           plan();
         }
       }, plan);
-    }, Math.max(0, POLL_MS - (Date.now() - lastRead)));
+    }, Math.max(0, POLL_MS - since(id)));
   }
   document.addEventListener("visibilitychange", plan);
+
+  // -- the board: drafts the lists say are being made, and that nobody has open -----------------
+  // The draft in view is left to plan() above, so no draft is read by two loops.
+  function lagging() {
+    return questions().filter(function (q) {
+      return q.draft && (q.draft_state === "queued" || q.draft_state === "drafting") &&
+        !(draft && draft.id === q.draft) && !dropped[q.draft];
+    }).map(function (q) { return String(q.draft); });
+  }
+  function watch() {
+    if (boardTimer !== null) { clearTimeout(boardTimer); boardTimer = null; }
+    if (reading || document.visibilityState === "hidden") { return; }
+    var ids = lagging();
+    if (!ids.length) { return; }
+    var wait = Math.min.apply(null, ids.map(function (id) {
+      return Math.max(0, POLL_MS - since(id));
+    }));
+    boardTimer = setTimeout(function () {
+      boardTimer = null;
+      var turn = lagging();
+      reading = true;
+      (function next() {
+        var id = turn.shift();
+        if (id === undefined || document.visibilityState === "hidden") {
+          reading = false;
+          watch();
+          return;
+        }
+        // Asked at its own turn, not when the round began: by now the draft may have been
+        // opened, read, or found finished, and each is read every ten seconds at most.
+        if (lagging().indexOf(id) < 0 || since(id) < POLL_MS) { next(); return; }
+        readDraft(id).then(function (r) {
+          if (r.ok && r.data && r.data.draft) {
+            learned(r.data.draft);
+          } else {
+            dropped[id] = true;
+          }
+          next();
+        }, next);
+      })();
+    }, wait);
+  }
 
   // -- the start: who is signed in, then whether the Studio is theirs to see --------------------
   O.session.then(function (s) {

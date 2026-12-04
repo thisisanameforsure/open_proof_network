@@ -60,6 +60,9 @@ SIGN_IN_AGAIN = "Your sign-in has ended. Sign in again, then send it once more."
 TOO_MANY = "This problem has had its 10 drafts for today. Try again tomorrow."
 NOT_READY = "This draft cannot be published yet: its clip is still being made."
 PR_URL = "https://github.com/example/graph/pull/77"
+FILED = "Filed as pull request #77. It shows on the video once it merges."
+NOT_MADE = "The change was not made. The voice could not be made."
+BUSY = "A change to this draft is being made now. Wait for it to finish, then try again."
 
 #: What each write reads; the service refuses any other top-level key first.
 ACCEPTED = {
@@ -189,6 +192,12 @@ class Service:
     hidden: set[str] = field(default_factory=set)
     job_done: bool = False
     what: str = "Row r2 now waits a second before it speaks."
+    #: why the next requested change fails, when it does (the service's words after its own
+    #: "The change was not made.")
+    fails: str | None = None
+    #: drafts whose reads are answered only at ``release``, so a test can act while one is out
+    hold: set[str] = field(default_factory=set)
+    held: list[Any] = field(default_factory=list)
     staged: dict[str, Any] = field(default_factory=dict)
     refuse: dict[tuple[str, str], tuple[int, dict[str, Any]]] = field(default_factory=dict)
     calls: list[tuple[str, str, Any]] = field(default_factory=list)
@@ -227,11 +236,16 @@ class Service:
             status, data = self.answer(req.method, url.path, body)
         except RefusalError as no:
             status, data = no.status, no.doc
-        route.fulfill(
-            status=status,
-            headers={**cors, "content-type": "application/json", "cache-control": "no-store"},
-            body=json.dumps(data),
-        )
+        headers = {**cors, "content-type": "application/json", "cache-control": "no-store"}
+        if url.path == "/studio/draft" and query.get("id") in self.hold:
+            self.held.append((route, status, headers, json.dumps(data)))
+            return
+        route.fulfill(status=status, headers=headers, body=json.dumps(data))
+
+    def release(self) -> None:
+        held, self.held, self.hold = self.held, [], set()
+        for route, status, headers, body in held:
+            route.fulfill(status=status, headers=headers, body=body)
 
     def answer(self, method: str, path: str, body: Any) -> tuple[int, dict[str, Any]]:
         if self.mode == "down":
@@ -299,7 +313,12 @@ class Service:
             if job["kind"] == "draft":
                 d.update(state="ready", answer=the_answer(), media=self.built.first, version=1,
                          versions=[version(1, "drafter", "draft", "The first draft.")])  # fmt: skip
+            elif self.fails is not None:
+                # the draft stays ready at the version it had, and says why
+                d["reason"] = f"The change was not made. {self.fails}"
+                self.staged.pop(did, None)
             else:
+                d["reason"] = None
                 self.grow(d, "revise", self.what, ask=job["ask"])  # the old version is kept first
                 for row in self.staged.pop(did, []):
                     target = next(r for r in d["answer"]["rows"] if r["id"] == row["id"])
@@ -419,10 +438,12 @@ def service(built: Built, mode: str = "steward", **more: Any) -> Service:
 
 
 def opened(
-    browser: Browser, built: Built, svc: Service, width: int = 1440, *, clock: bool = False
-) -> Page:
+    browser: Browser, built: Built, svc: Service, width: int = 1440, *, clock: bool = False,
+    script: str | None = None,
+) -> Page:  # fmt: skip
     """The Studio, once its script has had its chance to draw. The wait is allowed to run out,
-    so that without the script each test fails on what it asserts and not here."""
+    so that without the script each test fails on what it asserts and not here. ``script`` runs
+    in the page before any of the page's own."""
     page = browser.new_page(viewport={"width": width, "height": 900})
     page.set_default_timeout(6000)
     page.errors = []
@@ -430,6 +451,8 @@ def opened(
     page.route(API + "/**", svc.handle)
     if clock:
         page.clock.install()
+    if script:
+        page.add_init_script(script)
     page.goto(built.url)
     with contextlib.suppress(sync_api.TimeoutError):
         page.wait_for_selector("[data-studio].studio-ready", timeout=2500)
@@ -468,17 +491,18 @@ def publish(page: Page) -> Any:
     return page.locator(".studio-publish")
 
 
-def draft_reads(svc: Service) -> int:
-    return len(svc.gets("/studio/draft"))
+def draft_reads(svc: Service, did: str = "d-1") -> int:
+    """How often one draft was read: the one in view unless another is named."""
+    return sum(1 for q in svc.gets("/studio/draft") if q.get("id") == did)
 
 
-def wait_reads(page: Page, svc: Service, n: int) -> None:
+def wait_reads(page: Page, svc: Service, n: int, did: str = "d-1") -> None:
     """Until the draft has been read ``n`` times; the stand-in answers while the page waits."""
     for _ in range(80):
-        if draft_reads(svc) >= n:
+        if draft_reads(svc, did) >= n:
             return
         page.wait_for_timeout(50)
-    raise AssertionError(f"the draft was read {draft_reads(svc)} times, not {n}")
+    raise AssertionError(f"{did} was read {draft_reads(svc, did)} times, not {n}")
 
 
 # -- who may see a draft (R11, R17; AC11) ----------------------------------------------------------
@@ -511,7 +535,7 @@ def test_a_stranger_is_told_who_the_page_is_for_and_sees_no_draft(
     assert not page.locator(".studio-grid").is_visible()
     assert page.locator(".studio-draft *").count() == 0
     assert page.locator(".studio-questions li").count() == 0
-    assert draft_reads(svc) == 0 and len(svc.gets("/studio")) == 1
+    assert svc.gets("/studio/draft") == [] and len(svc.gets("/studio")) == 1
     assert "/media/" not in page.content()
     assert page.errors == []
 
@@ -538,7 +562,11 @@ def test_every_call_carries_the_web_header_and_names_the_target(
     open_draft(page)
     assert {s["web"] for s in svc.seen} == {"1"}
     assert svc.gets("/studio") == [{"target_id": TARGET}]
-    assert svc.gets("/studio/draft") == [{"target_id": TARGET, "id": "d-1"}]
+    # the draft that was opened, and the one still being made, which the page reads on its own
+    assert sorted(svc.gets("/studio/draft"), key=lambda q: q["id"]) == [
+        {"target_id": TARGET, "id": "d-1"},
+        {"target_id": TARGET, "id": "d-6"},
+    ]
 
 
 # -- the questions, by part and in the list (R12) --------------------------------------------------
@@ -594,7 +622,7 @@ def test_the_list_gives_each_question_its_time_asker_count_and_controls(
     assert answered.locator(".studio-start").count() == 0
     assert answered.locator(".studio-covered").count() == 0
     assert page.locator(".studio-quota").inner_text() == (
-        "Drafts started today: 2 of 10 · Spent on drafting this month: $1.84 of $100.00"
+        "Drafts started today: 2 of 10 · Drafting this month: about $1.84 of $100.00"
     )
 
 
@@ -928,6 +956,400 @@ def test_a_hidden_tab_stops_the_reads_and_a_shown_one_takes_them_up(
     assert draft_reads(svc) == reads + 1, "shown again after more than ten seconds: one read"
 
 
+# -- drafts nobody has open: the service finishes a job only when its draft is read, so the page
+# -- reads each one still being made, or the lists would say "Being drafted" for ever --------------
+
+SEE = (
+    "(state) => { Object.defineProperty(document, 'visibilityState',"
+    " {configurable: true, get: () => state});"
+    " document.dispatchEvent(new Event('visibilitychange')); }"
+)
+# Counts the reads of drafts that are in flight at once, and the timers the page sets, from
+# before the page's own script runs.
+IN_FLIGHT = (
+    "(() => { const real = window.fetch; window.flying = 0; window.most = 0;"
+    " const later = window.setTimeout; window.timers = 0;"
+    " window.setTimeout = function () { window.timers += 1;"
+    "   return later.apply(window, arguments); };"
+    " window.fetch = function (url) {"
+    "   const draft = String(url).includes('/studio/draft?');"
+    "   if (draft) { window.flying += 1; window.most = Math.max(window.most, window.flying); }"
+    "   const done = () => { if (draft) { window.flying -= 1; } };"
+    "   const p = real.apply(this, arguments); p.then(done, done); return p; }; })()"
+)
+
+
+def chips(page: Page, qid: str) -> list[str]:
+    """A question's state, in the left column and in the list."""
+    found: list[str] = page.locator(
+        f'.studio-part-qs > li[data-question="{qid}"] .studio-qstate,'
+        f' .studio-questions > li[data-question="{qid}"] .studio-qstate'
+    ).all_text_contents()
+    return found
+
+
+def second_in_the_making(svc: Service) -> None:
+    """A second draft nobody has open: queued, for the question that had none."""
+    svc.drafts["d-7"] = draft(
+        "d-7", "q-7", svc.built.head, "queued", versions=[], version=0,
+        pending={"kind": "draft", "since": "2026-12-04T10:40:00Z", "ask": None, "run": None},
+    )  # fmt: skip
+
+
+def test_a_draft_being_made_turns_ready_in_the_lists_without_being_opened(
+    browser: Browser, built: Built
+) -> None:
+    svc = service(built, job_done=True)
+    page = opened(browser, built, svc)
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('li[data-question=\"q-6\"] .studio-qstate')]"
+        ".every(c => c.textContent === 'Draft to read')"
+    )
+    assert chips(page, "q-6") == ["Draft to read", "Draft to read"]
+    assert [q["id"] for q in svc.gets("/studio/draft")] == ["d-6"], "only the one being made"
+    assert page.locator(".studio-empty").is_visible(), "and nothing was opened to do it"
+    assert page.locator(".studio-draft *").count() == 0
+    assert chips(page, "q-1") == ["Draft to read", "Draft to read"]
+    assert chips(page, "q-3") == ["Declined", "Declined"]
+    assert page.errors == []
+
+
+def test_a_draft_still_being_made_keeps_saying_so(browser: Browser, built: Built) -> None:
+    svc = service(built)
+    page = opened(browser, built, svc)
+    wait_reads(page, svc, 1, "d-6")
+    page.wait_for_timeout(300)
+    assert chips(page, "q-6") == ["Being drafted", "Being drafted"]
+
+
+def test_drafts_being_made_are_read_one_at_a_time_and_each_every_ten_seconds_at_most(
+    browser: Browser, built: Built
+) -> None:
+    svc = service(built)
+    second_in_the_making(svc)
+    page = opened(browser, built, svc, clock=True, script=IN_FLIGHT)
+    wait_reads(page, svc, 1, "d-6")
+    wait_reads(page, svc, 1, "d-7")
+    page.clock.fast_forward(8000)
+    page.wait_for_timeout(300)
+    assert (draft_reads(svc, "d-6"), draft_reads(svc, "d-7")) == (1, 1), "eight seconds: no read"
+    page.clock.fast_forward(2500)
+    wait_reads(page, svc, 2, "d-6")
+    wait_reads(page, svc, 2, "d-7")
+    page.wait_for_timeout(300)
+    assert (draft_reads(svc, "d-6"), draft_reads(svc, "d-7")) == (2, 2)
+    assert page.evaluate("() => window.most") == 1, "never two reads at once"
+    # one is done: it is read no more, the other still is
+    svc.drafts["d-7"].update(state="failed", pending=None, reason=FAILED)
+    page.clock.fast_forward(10500)
+    wait_reads(page, svc, 3, "d-6")
+    wait_reads(page, svc, 3, "d-7")
+    page.wait_for_function(
+        '() => document.querySelector(\'.studio-questions > li[data-question="q-7"]'
+        " .studio-qstate').textContent === 'Failed'"
+    )
+    page.clock.fast_forward(10500)
+    wait_reads(page, svc, 4, "d-6")
+    page.wait_for_timeout(300)
+    assert draft_reads(svc, "d-7") == 3, "a draft that stopped is not read again"
+    assert page.evaluate("() => window.most") == 1
+    assert page.evaluate("() => window.timers") < 40, "it waits for the next read; it does not spin"
+    assert [q["id"] for q in svc.gets("/studio/draft") if q["id"] not in ("d-6", "d-7")] == []
+
+
+def test_a_hidden_tab_reads_no_draft_and_a_shown_one_takes_it_up(
+    browser: Browser, built: Built
+) -> None:
+    svc = service(built)
+    page = opened(browser, built, svc, clock=True, script=IN_FLIGHT)
+    wait_reads(page, svc, 1, "d-6")
+    page.evaluate(SEE, "hidden")
+    timers = page.evaluate("() => window.timers")
+    page.clock.fast_forward(60000)
+    page.wait_for_timeout(300)
+    assert draft_reads(svc, "d-6") == 1, "hidden: nothing is read"
+    assert page.evaluate("() => window.timers") == timers, "and nothing is waited for"
+    svc.job_done = True
+    page.evaluate(SEE, "visible")
+    page.clock.fast_forward(100)
+    wait_reads(page, svc, 2, "d-6")
+    page.wait_for_function(
+        '() => document.querySelector(\'.studio-questions > li[data-question="q-6"]'
+        " .studio-qstate').textContent === 'Draft to read'"
+    )
+    page.clock.fast_forward(60000)
+    page.wait_for_timeout(300)
+    assert draft_reads(svc, "d-6") == 2, "ready: it is read no more"
+
+
+def test_each_draft_keeps_its_own_ten_seconds(browser: Browser, built: Built) -> None:
+    """Two drafts last read five seconds apart: when the first is due the second is not."""
+    svc = service(built)
+    second_in_the_making(svc)
+    page = opened(browser, built, svc, clock=True)
+    wait_reads(page, svc, 1, "d-6")
+    wait_reads(page, svc, 1, "d-7")
+    page.clock.fast_forward(5000)
+    entry(page, "q-7").locator(".studio-open").click()  # a read of d-7, five seconds in
+    page.locator(".studio-working").wait_for(state="visible")
+    # another draft is opened from the left column: d-7 is out of view again, still being made
+    page.locator('.studio-part-qs > li[data-question="q-1"] .studio-pick').click()
+    page.wait_for_selector(".studio-draft .studio-row")
+    assert (draft_reads(svc, "d-6"), draft_reads(svc, "d-7")) == (1, 2)
+    page.clock.fast_forward(5500)
+    wait_reads(page, svc, 2, "d-6")
+    page.wait_for_timeout(300)
+    assert draft_reads(svc, "d-7") == 2, "read five and a half seconds ago: not yet"
+    page.clock.fast_forward(5000)
+    wait_reads(page, svc, 3, "d-7")
+    page.wait_for_timeout(300)
+    assert draft_reads(svc, "d-7") == 3, "and once it is due, it is read once"
+
+
+def test_a_tab_hidden_between_two_reads_does_not_make_the_second(
+    browser: Browser, built: Built
+) -> None:
+    svc = service(built, hold={"d-6"})
+    second_in_the_making(svc)
+    page = opened(browser, built, svc)
+    for _ in range(80):
+        if svc.held:
+            break
+        page.wait_for_timeout(50)
+    assert draft_reads(svc, "d-6") == 1 and draft_reads(svc, "d-7") == 0, "one at a time"
+    page.evaluate(SEE, "hidden")
+    svc.release()
+    page.wait_for_timeout(400)
+    assert draft_reads(svc, "d-7") == 0, "hidden before its turn: not read"
+    page.evaluate(SEE, "visible")
+    wait_reads(page, svc, 1, "d-7")
+    page.wait_for_timeout(300)
+    assert (draft_reads(svc, "d-6"), draft_reads(svc, "d-7")) == (1, 1)
+
+
+def test_a_draft_the_lists_now_say_has_stopped_is_not_read_in_that_round(
+    browser: Browser, built: Built
+) -> None:
+    """While one read is out, the lists are read again and say the next draft has stopped (as
+    after another steward's page read it): its turn comes and it is passed over."""
+    svc = service(built, hold={"d-6"})
+    second_in_the_making(svc)
+    page = opened(browser, built, svc)
+    for _ in range(80):
+        if svc.held:
+            break
+        page.wait_for_timeout(50)
+    assert draft_reads(svc, "d-6") == 1 and draft_reads(svc, "d-7") == 0
+    svc.drafts["d-7"].update(state="failed", pending=None, reason=FAILED)
+    entry(page, "q-2").locator(".studio-hide").click()  # any write the lists are read after
+    entry(page, "q-2").wait_for(state="detached")
+    assert chips(page, "q-7") == ["Failed", "Failed"]
+    svc.release()
+    page.wait_for_timeout(400)
+    assert draft_reads(svc, "d-7") == 0
+
+
+def test_the_draft_in_view_is_read_by_one_loop_only(browser: Browser, built: Built) -> None:
+    """Opened, a draft being made is the centre's to read: ten seconds between its reads, not two
+    loops each keeping their own time."""
+    svc = service(built)
+    page = opened(browser, built, svc, clock=True)
+    wait_reads(page, svc, 1, "d-6")
+    entry(page, "q-6").locator(".studio-open").click()
+    page.locator(".studio-working").wait_for(state="visible")
+    reads = draft_reads(svc, "d-6")
+    assert reads == 2, "the read at the start, and the one that opened it"
+    page.clock.fast_forward(8000)
+    page.wait_for_timeout(300)
+    assert draft_reads(svc, "d-6") == reads
+    page.clock.fast_forward(2500)
+    wait_reads(page, svc, reads + 1, "d-6")
+    page.wait_for_timeout(300)
+    assert draft_reads(svc, "d-6") == reads + 1, "one read for the ten seconds, not two"
+
+
+def test_opening_a_draft_that_has_turned_ready_says_so_in_the_lists_too(
+    browser: Browser, built: Built
+) -> None:
+    svc = service(built)
+    page = opened(browser, built, svc)
+    wait_reads(page, svc, 1, "d-6")
+    svc.job_done = True
+    open_draft(page, "q-6")
+    assert page.locator(".studio-state").inner_text() == "Draft to read · version 1"
+    assert chips(page, "q-6") == ["Draft to read", "Draft to read"]
+
+
+def test_a_draft_whose_read_is_refused_is_left_alone(browser: Browser, built: Built) -> None:
+    svc = service(built)
+    svc.refuse[("GET", "/studio/draft")] = (
+        404, {"error": "draft-unknown", "message": "That draft is not on this problem."},
+    )  # fmt: skip
+    page = opened(browser, built, svc, clock=True)
+    wait_reads(page, svc, 1, "d-6")
+    page.clock.fast_forward(35000)
+    page.wait_for_timeout(300)
+    assert draft_reads(svc, "d-6") == 1, "a refusal is not asked for again and again"
+    assert chips(page, "q-6") == ["Being drafted", "Being drafted"]
+    assert page.errors == []
+
+
+# -- a change that was not made says why (the draft stays ready, at the version it had) ------------
+
+
+def test_a_change_that_was_not_made_says_why_and_the_draft_stays_ready(
+    browser: Browser, built: Built
+) -> None:
+    svc = service(built, job_done=True, fails="The voice could not be made.")
+    page = opened(browser, built, svc, clock=True)
+    open_draft(page)
+    note = page.locator(".studio-note")
+    assert not note.is_visible(), "a draft with nothing to say says nothing"
+    page.locator("textarea.studio-ask").fill("Explain the swap again, more slowly.")
+    page.locator(".studio-send").click()
+    page.locator(".studio-working").wait_for(state="visible")
+    page.clock.fast_forward(10500)
+    note.wait_for(state="visible")
+    assert note.inner_text() == NOT_MADE
+    assert page.locator(".studio-state").inner_text() == "Draft to read · version 1"
+    assert not page.locator(".studio-working").is_visible()
+    assert page.locator(".studio-sign").is_visible()
+    assert page.locator(".studio-stopped").count() == 0
+    assert page.locator(".studio-asks > li").count() == 0, "no change was made, so none is listed"
+    # the next change that is made takes the line away
+    svc.fails = None
+    page.locator("textarea.studio-ask").fill("Explain the swap again, more slowly.")
+    page.locator(".studio-send").click()
+    page.locator(".studio-working").wait_for(state="visible")
+    page.clock.fast_forward(10500)
+    page.wait_for_function(
+        "() => document.querySelector('.studio-state').textContent.endsWith('version 2')"
+    )
+    assert not note.is_visible() and note.inner_text() == ""
+
+
+def test_a_ready_draft_opened_with_a_reason_shows_it_as_text(
+    browser: Browser, built: Built
+) -> None:
+    svc = service(built)
+    svc.drafts["d-1"]["reason"] = "The change was not made. <img src=x onerror=window.xss=1>"
+    page = opened(browser, built, svc)
+    open_draft(page)
+    note = page.locator(".studio-note")
+    assert note.is_visible()
+    assert note.inner_text() == "The change was not made. <img src=x onerror=window.xss=1>"
+    assert page.locator(".studio img").count() == 0 and page.evaluate("() => window.xss") is None
+    assert page.locator(".studio-rows-head").is_visible(), "and the draft is all there under it"
+    # the line follows the draft: once the service no longer gives a reason, it goes
+    svc.drafts["d-1"]["reason"] = None
+    page.locator(".studio-why").fill("The pause lets the picture land.")
+    page.locator(".studio-keep").click()
+    page.wait_for_selector(".studio-kept")
+    assert not note.is_visible() and note.text_content() == ""
+
+
+@pytest.mark.parametrize("state", ["declined", "failed"])
+def test_a_stopped_draft_gives_its_reason_once(browser: Browser, built: Built, state: str) -> None:
+    svc = service(built)
+    page = opened(browser, built, svc)
+    entry(page, "q-3" if state == "declined" else "q-4").locator(".studio-open").click()
+    page.wait_for_selector(".studio-stopped .studio-reason")
+    reason = DECLINED if state == "declined" else FAILED
+    assert page.locator(".studio-reason").inner_text() == reason
+    assert not page.locator(".studio-note").is_visible()
+
+
+# -- the service's other refusals, each said in its words beside the control that asked ------------
+
+REFUSALS: list[tuple[str, int, str, dict[str, Any], str]] = [
+    ("start", 429, "drafts-capped", {"cap": "day"},
+     "This problem has had its drafts for today. Try again tomorrow."),
+    ("start", 429, "drafts-capped", {"cap": "month"},
+     "This month's budget for drafting is spent. Drafting starts again next month."),
+    ("start", 429, "drafts-capped", {"cap": "off"}, "Drafting is switched off for now."),
+    ("start", 502, "dispatch-failed", {"retry_after_s": 60},
+     "The drafting job could not be started. Try again in a minute."),
+    ("start", 503, "host-budget-exhausted", {}, "The record's host is not taking requests now."),
+    ("revise", 502, "dispatch-failed", {"retry_after_s": 60},
+     "The drafting job could not be started. Try again in a minute."),
+    ("revise", 429, "drafts-capped", {"cap": "month"},
+     "This month's budget for drafting is spent. Drafting starts again next month."),
+    ("revise", 503, "host-budget-exhausted", {}, "The record's host is not taking requests now."),
+    ("words", 409, "draft-busy", {}, BUSY),
+    ("words", 400, "draft-invalid", {"field": "text"}, "The answer's text cannot be empty."),
+    ("restore", 409, "draft-busy", {}, BUSY),
+    ("publish", 503, "host-budget-exhausted", {}, "The record's host is not taking requests now."),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    REFUSALS,
+    ids=[f"{r[0]}-{r[2]}-{next(iter(r[3].values()), '')}" for r in REFUSALS],
+)
+def test_each_refusal_is_said_in_the_service_s_words_beside_its_control(
+    browser: Browser, built: Built, refusal: tuple[str, int, str, dict[str, Any], str]
+) -> None:
+    what, status, code, details, message = refusal
+    path = {"start": "/studio/drafts", "revise": "/studio/drafts/revise",
+            "words": "/studio/drafts/words", "restore": "/studio/drafts/restore",
+            "publish": "/studio/drafts/publish"}[what]  # fmt: skip
+    svc = service(built)
+    svc.refuse[("POST", path)] = (status, {"error": code, "message": message, "details": details})
+    if what == "restore":
+        svc.grow(svc.drafts["d-1"], "words", "The words were edited.")
+    start = ready_to_sign if what == "publish" else opened
+    page = start(browser, built, svc)
+    if what == "start":
+        entry(page, "q-2").locator(".studio-start").click()
+        out = entry(page, "q-2").locator(".q-out")
+    elif what == "publish":
+        publish(page).click()
+        out = page.locator(".studio-publish-out")
+    else:
+        open_draft(page)
+        if what == "revise":
+            page.locator("textarea.studio-ask").fill("Explain the swap again, more slowly.")
+            page.locator(".studio-send").click()
+            out = page.locator(".studio-ask-out")
+        elif what == "words":
+            page.locator("textarea.studio-text").fill("Swapping first is what the lemma expects.")
+            page.locator(".studio-save").click()
+            out = page.locator(".studio-words-out")
+        else:
+            page.locator(".studio-versions > summary").click()
+            page.locator(".studio-versions .studio-restore").click()
+            out = page.locator(".studio-versions .form-error")
+    out.wait_for(state="visible")
+    assert out.inner_text() == message
+    assert len(svc.posts(path)) == 1
+    assert page.errors == []
+
+
+def test_while_a_change_is_being_made_nothing_else_can_be_asked_of_the_draft(
+    browser: Browser, built: Built
+) -> None:
+    """A write while a job is pending is refused by the service, so the page does not offer one."""
+    svc = service(built)
+    svc.grow(svc.drafts["d-1"], "words", "The words were edited.")
+    page = opened(browser, built, svc)
+    open_draft(page)
+    page.locator("textarea.studio-ask").fill("Explain the swap again, more slowly.")
+    page.locator(".studio-send").click()
+    page.locator(".studio-working").wait_for(state="visible")
+    page.locator(".studio-versions > summary").click()
+    off = page.evaluate(
+        "() => ['.studio-save', '.studio-rerender', '.studio-send', '.studio-restore',"
+        " '.studio-taps [data-tap]', '.studio-publish'].map(s =>"
+        " [...document.querySelectorAll('.studio ' + s)].map(b => b.disabled))"
+    )
+    assert off == [[True], [True], [True], [True], [True, True, True, True], [True]]
+    fixed = page.evaluate(
+        "() => [...document.querySelectorAll('.studio-draft textarea')].map(t => t.readOnly)"
+    )
+    assert fixed and all(fixed)
+
+
 def test_the_versions_are_listed_with_who_and_what_and_one_is_restored(
     browser: Browser, built: Built
 ) -> None:
@@ -1058,10 +1480,13 @@ def test_a_steward_reviews_edits_undoes_and_publishes(  # noqa: PLR0915 — AC11
     done.wait_for(state="visible")
     assert svc.posts("/studio/drafts/publish") == [{"target_id": TARGET, "id": "d-1"}]
     assert done.locator("a").get_attribute("href") == PR_URL
-    assert done.locator("a").inner_text() == "Pull request #77"
-    assert "It appears on the problem's page once the pull request is merged." in done.inner_text()
+    assert done.locator("a").inner_text() == "pull request #77"
+    assert done.inner_text() == FILED
+    assert done.locator("a").count() == 1, "the pull request, and no clip on the video's page"
     assert not page.locator(".studio-sign").is_visible()
-    assert page.locator(".studio-state").inner_text().startswith("Published")
+    assert page.locator(".studio-state").inner_text() == (
+        "Published · signed by tester · pull request #77"
+    )
     assert entry(page, "q-1").locator(".studio-qstate").text_content() == "Published"
     assert page.errors == []
 
@@ -1236,3 +1661,24 @@ def test_screenshots(browser: Browser, built: Built, width: int) -> None:
     page.locator('.panel-tabs [data-tab="questions"]').click()
     page.evaluate("() => window.scrollTo(0, 0)")
     page.screenshot(path=str(shots / f"task-6-studio-questions-{width}.png"), full_page=True)
+
+
+@pytest.mark.skipif(not os.environ.get("OPN_SHOTS"), reason="set OPN_SHOTS=<dir> to capture")
+@pytest.mark.parametrize("width", [1440, 390])
+def test_screenshots_of_a_change_not_made_and_of_an_answer_filed(
+    browser: Browser, built: Built, width: int
+) -> None:
+    shots = Path(os.environ["OPN_SHOTS"])
+    shots.mkdir(parents=True, exist_ok=True)
+    svc = service(built)
+    svc.drafts["d-1"]["reason"] = NOT_MADE
+    page = ready_to_sign(browser, built, svc, width)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    page.screenshot(path=str(shots / f"task-6-followup-note-{width}.png"), full_page=True)
+    publish(page).click()
+    page.locator(".studio-published").wait_for(state="visible")
+    page.wait_for_function(
+        "() => document.querySelector('.studio-state').textContent.startsWith('Published')"
+    )
+    page.evaluate("() => window.scrollTo(0, 0)")
+    page.screenshot(path=str(shots / f"task-6-followup-filed-{width}.png"), full_page=True)

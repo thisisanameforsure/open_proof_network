@@ -90,6 +90,8 @@ Files
          it (restore to version 1 as version 3), plays again, signs: POST publish, then
          "Signed and sent. Pull request #77. It appears on the problem's page once the pull
          request is merged."
+         (Reworded since, with the service as built: "Filed as pull request #77. It shows on the
+         video once it merges." See task-6-followup.txt.)
 
 ## Screenshots (looked at, both widths, both tabs)
 

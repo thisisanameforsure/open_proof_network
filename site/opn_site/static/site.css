@@ -2231,6 +2231,8 @@ h1.studio-title { font-size: 26px; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .studio-empty { max-width: 60ch; font-size: 16.5px; color: var(--muted); }
 .studio-draft { display: flex; flex-direction: column; gap: 18px; }
 .studio-state { margin: 0; font-family: var(--sans); font-size: 13px; font-weight: 600; }
+/* why the last thing asked of a draft did not happen; the draft itself is unchanged under it */
+.studio-note { margin: 0; padding: 10px 12px; border: 1px dashed var(--rule-strong); border-radius: var(--radius); font-family: var(--sans); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .studio-asked { margin: 0 0 6px; font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
 .studio-pinned { margin: 0; font-family: var(--sans); font-size: 14px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 .studio-pinned .studio-part-title, .studio-line { color: var(--ink); font-family: var(--serif); font-size: 15px; }
