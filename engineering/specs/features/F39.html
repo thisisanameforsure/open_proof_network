@@ -231,6 +231,21 @@ by claude-fable-5-2, scene by claude-opus-5-5 through opn-studio&rdquo;), are fi
 and carry <code>asked_by: drafter</code>. The studio's check is narrower than the gate's in one place: it lets an
 answer name only statements on the proof, where the gate takes any node of the target.</p>
 
+<p><strong>F39-Q13 &mdash; Where the page departs from the design documents, and why (2026-12-04).</strong> The
+handoff's three lines the spec already refuses stay refused (Q4, Q7, Q8). Beyond those: the questions panel sits
+under the player, because the right-hand column the mock-up gives it already holds the parts list; the pop-in keeps
+that list beside it and does not build the board's right column; on a phone the marks on the bar give way to the two
+44&nbsp;px buttons, because a mark that small cannot be tapped; marks within 5% of the video's length merge into one
+&ldquo;?n&rdquo;; &ldquo;Read&rdquo; opens the pop-in on its reading tab; verdict counts are recorded and not shown,
+and the verdict row is left out when the service does not answer; &ldquo;Hide&rdquo; is offered on an answered
+question too, to its asker or a moderator. &ldquo;Not quite&rdquo; records <code>helped: false</code> on the click,
+before any follow-up is typed. The page shows the service's own words for a refusal and keeps a sentence of its own
+only for a refusal of what the page sent, which <code>details.field</code> tells apart. A question asked on an older
+version of the explanation is placed at its row's start, since its second is that older video's. With scripts off the
+page lists every answer with its prose and a link to its clip (T4); the script only rearranges what is there, sets
+every viewer's or service's string as text, and offers &ldquo;Watch answer&rdquo; only once the clip's manifest
+hashes to what its record names.</p>
+
 <h2>11. Status</h2>
 <p><strong>status:</strong> in progress &middot; <strong>Tasks:</strong> T0 the contract (decisions v3.56,
 <code>PROTOCOL_VERSION</code> 3.56, <code>explanation-answer/v1</code> pinned, goldens, the shared reader; 14 tests;
@@ -243,7 +258,12 @@ tree; 29 tests; the guide's row, its graph copy on graph branch <code>f39-guide<
 <code>task-3.txt</code>) &#10003; &middot; T6 the studio's answer mode (opn-studio S08-T1&ndash;T4, branch
 <code>answers</code>) &#10003; &middot; T7 five answers for erdos-753 (drafted, reviewed, two redrawn, rendered at
 final quality, each record passed through the gate's check on a copy of the live graph;
-<code>task-7-review.md</code>, <code>task-7.txt</code>; opn-studio S08-T5) &#10003; &middot; T4, T5, T8 open</p>
+<code>task-7-review.md</code>, <code>task-7.txt</code>; opn-studio S08-T5) &#10003; &middot; T4 the answers in the
+video view with no script (15 tests; <code>task-4.txt</code>) &#10003; &middot; T5 the questions script (marks, the
+panel, the pop-in and the way back, asking, the verdict, the phone layout; 29 Playwright tests at 1440 and 390 against
+a test service held to the real one's refusals; <code>task-5.txt</code>, four screenshots) &#10003; &middot; the three
+branches merged: <code>make types</code>, <code>make lint</code> clean, 253 passed across the F39 gate, service, site
+and browser files (<code>task-merge.txt</code>) &middot; T8 open</p>
 
 <h2>Tasks</h2>
 <table>
