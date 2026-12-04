@@ -60,15 +60,16 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def video_bytes(tmp: Path) -> bytes:
+def video_bytes(tmp: Path, *, seconds: int = 3, source: str = "testsrc") -> bytes:
     """A three-second test card (VP9 in MP4, which every Chromium build plays), or a stand-in
-    when ffmpeg is absent: the manifest check does not depend on the video decoding."""
+    when ffmpeg is absent: the manifest check does not depend on the video decoding. F39-T5
+    asks for a longer one, and for a second card that looks different (``testsrc2``)."""
     if shutil.which("ffmpeg") is None:
         return b"not a video"
     out = tmp / "card.mp4"
     subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-         "testsrc=d=3:s=320x180:r=10", "-c:v", "libvpx-vp9", "-b:v", "60k",
+         f"{source}=d={seconds}:s=320x180:r=10", "-c:v", "libvpx-vp9", "-b:v", "60k",
          "-pix_fmt", "yuv420p", str(out)],
         check=True,
     )  # fmt: skip

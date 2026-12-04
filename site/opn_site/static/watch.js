@@ -320,7 +320,7 @@
     return;
   }
   controls();
-  fetch("/media/" + want + ".json")
+  var ready = fetch("/media/" + want + ".json")
     .then(function (r) {
       if (!r.ok) { throw new Error("manifest " + r.status); }
       return r.arrayBuffer();
@@ -331,6 +331,20 @@
         return JSON.parse(new TextDecoder("utf-8").decode(buffer));
       });
     })
-    .then(jumps)
-    .catch(unavailable);
+    .then(function (manifest) { jumps(manifest); return manifest; });
+  ready.catch(unavailable);
+
+  // F39-T5: what the questions script (questions.js, loaded after this one) may use. `ready`
+  // settles once the manifest above is checked and its times are on the page; it rejects when the
+  // video is unavailable, and then that script does nothing. Nothing else of this file is shared.
+  window.OPNWatch = {
+    section: section,
+    video: video,
+    ready: ready,
+    seek: seek,
+    clock: clock,
+    hex: hex,
+    current: function () { return current; },
+    length: lasts
+  };
 })();

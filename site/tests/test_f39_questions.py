@@ -404,3 +404,38 @@ def test_the_served_policy_fits_what_the_questions_need(asked: Asked) -> None:
     assert "<form" not in video
     for block in re.findall(r'<li class="q-item".*?</li><!-- answer -->', video, re.S):
         assert not re.search(r'\son\w+="| style="', block)
+
+
+# --- the script (F39-T5), as far as a run with no browser can hold it ---------------------------
+# What the script does is driven in a browser (test_f39_questions_browser.py), which the fast
+# tier does not run. These hold the three facts about it that need none.
+
+
+def test_the_questions_script_is_shipped_and_loads_after_the_video_s(asked: Asked) -> None:
+    watch = '<script src="/watch.js"></script>'
+    questions = '<script src="/questions.js"></script>'
+    assert asked.page.count(questions) == 1
+    assert asked.page.index(watch) < asked.page.index(questions), "it waits on the video's script"
+    assert "questions.js" in asked.site.files and "window.OPNWatch" in asked.site.files["watch.js"]
+
+
+def test_a_page_with_no_video_loads_no_questions_script(
+    tmp_path: Path, keys: dict[str, Path]
+) -> None:
+    root = outline.base(tmp_path, keys)
+    write_grouping(root, settled_grouping())
+    outline.publish(root)
+    put(root, record(statement_hashes(root)))
+    s = Site(root)
+    assert s.tv.explanation is None, "guard: the root is open, so no video is played"
+    assert "/questions.js" not in s.page
+
+
+def test_the_questions_script_writes_text_and_never_markup(asked: Asked) -> None:
+    """A viewer's question and the service's words reach the page as text. The script has no
+    way to write markup from a string at all; what it reuses of the page it copies as nodes."""
+    source = asked.site.files["questions.js"]
+    for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(",
+                 "new Function", "srcdoc", "javascript:"):  # fmt: skip
+        assert sink not in source, sink
+    assert "textContent" in source and "cloneNode(true)" in source

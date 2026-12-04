@@ -3707,6 +3707,8 @@ class Renderer:
             + '<script src="/graph.js"></script>'
             + ('<script src="/panel.js"></script>' if self.api_url else "")
             + ('<script src="/watch.js"></script>' if tv.explanation is not None else "")  # F38
+            # F39-T5: questions on the video; after watch.js, whose checked manifest it waits for
+            + ('<script src="/questions.js"></script>' if tv.explanation is not None else "")
             + ('<script src="/settled.js"></script>' if self.is_settled(tv) else "")  # F36-T7
             + (
                 SHELVE_SCRIPT.replace("$repo", esc(self.repo_url))
