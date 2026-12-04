@@ -40,6 +40,7 @@ from test_studio_drafts import (
     board,
     draft_of,
     finish,
+    jobs,
     ready,
     result,
     started,
@@ -394,6 +395,20 @@ def test_a_draft_with_a_change_pending_or_discarded_is_not_published(
     assert post(h, DISCARD, alice, one).status_code == 200
     refused(post(h, PUBLISH, alice, one), 409, "draft-not-ready")
     assert graph_pushes(h) == [] and h.githost.pulls == []
+
+
+def test_a_published_draft_no_longer_says_a_change_was_not_made(
+    h: Harness, tree: Path, head: str
+) -> None:
+    """A change that failed leaves the draft ready with the reason (R6). Publishing the version
+    it had settles that: the published draft carries no leftover note about a change."""
+    alice, draft_id, _ = ready(h, tree, head)
+    one = {"target_id": TARGET, "id": draft_id}
+    assert post(h, REVISE, alice, one | {"ask": "Draw it as a tree."}).status_code == 202
+    finish(h, jobs(h)[-1], None, conclusion="failure")
+    assert "change was not made" in draft_of(h, alice, draft_id)["reason"]
+    assert published(h, alice, draft_id)["draft"]["reason"] is None
+    assert draft_of(h, alice, draft_id)["reason"] is None
 
 
 # --- 503, and what POST /explanations/answers refuses -------------------------------------------

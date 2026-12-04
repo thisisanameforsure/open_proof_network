@@ -745,7 +745,9 @@ PURPOSES: dict[str, str] = {
     "fields. Soft state: nothing of it is on the graph.",
     "POST /explanations/questions": "Ask a question about one line of a settled problem's "
     "explanation video, at a second of it, as the person signed in on the site (web session); "
-    "ten an hour and thirty a day. Published under your GitHub name; sent to no model.",
+    "ten an hour and thirty a day. Published under your GitHub name. Its text, without your "
+    "name, goes to the studio's drafting job, where an AI system reads it to draft an answer "
+    "for the problem's stewards to review (drafting: whether one was started).",
     "POST /explanations/questions/same": "Say you have the same question, as the person signed "
     "in on the site; once a person.",
     "POST /explanations/questions/hide": "Hide a question, as the person who asked it, a "

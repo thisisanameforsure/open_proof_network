@@ -146,3 +146,14 @@ the gate's judgment of what lands is its classify and check called in process, n
 run. The approval key is a fresh test key that the fixture tree publishes; nothing here checks
 that the key the live service holds is the one the live graph publishes. make verify was not run
 (the brief's rule): targeted files only, as listed.
+
+--- at the merge of the site (lead, 2026-12-04) ---
+Two things the site agent's report named in the service:
+1. A published draft kept a stale "The change was not made" note. Red:
+   $ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_publish.py -k no_longer_says
+   E  AssertionError: assert 'The change was not made. The drafting run failed and left no result.' is None
+   2 failed (memory, dynamodb). Fix: publish clears `reason`.
+2. The route index still said of POST /explanations/questions "sent to no model", which F40 makes
+   false; it now says the text, without the asker's name, goes to the drafting job.
+$ uv run --frozen pytest -q -p no:cacheprovider api/tests/test_studio_publish.py api/tests/test_routes.py api/tests/test_mcp_bijection.py
+39 passed, 2 warnings in 3.98s

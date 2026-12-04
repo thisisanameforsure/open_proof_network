@@ -510,6 +510,7 @@ async def post_publish(ctx: Context, request: Request) -> Response:
         record
         | {
             "state": studio.PUBLISHED,
+            "reason": None,  # a note that an earlier change was not made is settled by publishing
             "published": {
                 "hash": digest,
                 "pr_number": receipt["pr_number"],
