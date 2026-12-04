@@ -313,6 +313,8 @@ Role = Literal[
     "explanation",  # targets/<id>/explanation/<hash>.yaml: a video's script (D-3 v3.54, F38-R1)
     "explanation-signature",  # targets/<id>/explanation/signed/<hash>-<n>.yaml (F38-R4)
     "explanation-answer",  # targets/<id>/explanation/answers/<hash>.yaml (D-3 v3.56, F39-R1)
+    # targets/<id>/explanation/answers/signed/<hash>-<n>.yaml (D-3 v3.57, F40-R19)
+    "explanation-answer-signature",
     "registration",  # targets/<id>/registrations/<date>-<n>.yaml: a registry record (D-10 v3.37)
     "display-name",  # names/<pseudonym>.yaml at the graph root: an opt-in display name (D-3 v3.37)
     "operator-record",  # operators/<pseudonym>/<ts>-<curator>.yaml: whose identities (D-19 v3.51)
@@ -356,8 +358,12 @@ APPEND_ROLES: tuple[Role, ...] = (
     "explanation",
     "explanation-signature",
     # F39-R1 (D-3 v3.56): an answer to a question on an explanation, from anyone; commentary,
-    # with a check of its own (``modes.check_explanation_answer``) and no signature.
+    # with a check of its own (``modes.check_explanation_answer``).
     "explanation-answer",
+    # F40-R19 (D-3 v3.57): a steward's or curator's signature on an answer, which may arrive in
+    # the pull request that files the answer (F40-Q5); checked as an explanation's signature is
+    # (``modes.check_explanation_answer_signature``). It claims nothing a verdict reads.
+    "explanation-answer-signature",
 )
 
 #: Appends that may carry a Lean exhibit, which the gate elaborates in the sandbox (F08-R6, R7).
@@ -451,6 +457,7 @@ SCHEMAS_FOR_ROLE: dict[Role, tuple[str, ...]] = {
     "explanation": ("explanation/v1",),  # F38-R1 (D-3 v3.54)
     "explanation-signature": ("explanation-signature/v1",),  # F38-R4
     "explanation-answer": ("explanation-answer/v1",),  # F39-R1 (D-3 v3.56)
+    "explanation-answer-signature": ("explanation-answer-signature/v1",),  # F40-R19 (v3.57)
     "registration": ("registration/v1",),  # F25-R5 (D-10 v3.37)
     # F26-R1 (D-9 v3.39): the review's records.
     "review": ("review/v1",),
@@ -760,6 +767,15 @@ def locate(path: str) -> Located | None:  # noqa: PLR0911, PLR0912, PLR0915 — 
             and _is_flat(name[8:], YAML_SUFFIXES)
         ):
             return Located("explanation-answer", path, target_match.group("target"), None)
+        # F40-R19 (D-3 v3.57): a steward's or curator's signature on an answer, under
+        # explanation/answers/signed/. The answer's pattern takes flat files alone, so it does
+        # not claim this path, and this one takes nothing nested deeper.
+        if (
+            head == "explanation"
+            and name.startswith("answers/signed/")
+            and _is_flat(name[15:], YAML_SUFFIXES)
+        ):
+            return Located("explanation-answer-signature", path, target_match.group("target"), None)
         # F15-R6: a signed write-up record, append-only; the note's text stays note.md.
         if head == "writeup" and _is_flat(name, YAML_SUFFIXES):
             return Located("writeup", path, target_match.group("target"), None)
