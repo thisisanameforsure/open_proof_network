@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 
 
 #: The fields each write accepts (§5). A key outside its tuple is ``400 unknown-field``.
-START_FIELDS: tuple[str, ...] = ("target_id", "question")
+START_FIELDS: tuple[str, ...] = ("target_id", "question", "write")
 WORDS_FIELDS: tuple[str, ...] = ("target_id", "id", "question", "text")
 REVISE_FIELDS: tuple[str, ...] = ("target_id", "id", "ask", "rows")
 KEEP_FIELDS: tuple[str, ...] = ("target_id", "id", "warning", "why")
@@ -197,7 +197,8 @@ def question_of(ctx: Context, target_id: str, raw: Any) -> Question:
 async def post_draft(ctx: Context, request: Request) -> Response:
     """R1: a steward starts a question's draft by hand: one draft at a time for a question,
     and again only once the last was declined, failed or discarded."""
-    fields, target_id, _, _ = await writer(ctx, request, START_FIELDS)
+    fields, target_id, _, login = await writer(ctx, request, START_FIELDS)
+    written = written_of(fields["write"]) if "write" in fields else None
     question = question_of(ctx, target_id, fields.get("question"))
     last = ctx.store.get_draft(target_id, question.draft) if question.draft else None
     if last is not None and last["state"] not in studio.ENDED:
@@ -207,7 +208,21 @@ async def post_draft(ctx: Context, request: Request) -> Response:
             "This question has a draft already. Open it, or discard it to start again.",
             details={"id": last["id"], "state": last["state"]},
         )
-    return answered(studio.begin(ctx, question), ctx, 202)
+    return answered(studio.begin(ctx, question, written=written, by=login), ctx, 202)
+
+
+def written_of(raw: Any) -> str:
+    """R23: the steward's own answer, as it is to be spoken: text of 12 to 240 words."""
+    low, high = studio.WRITE_WORDS
+    if not isinstance(raw, str):
+        raise studio.invalid("Write the answer as text.", "write")
+    text = raw.strip()
+    n = len(text.split())
+    if not low <= n <= high:
+        raise studio.invalid(
+            f"An answer you write is {low} to {high} words; this one is {n}.", "write"
+        )
+    return text
 
 
 # --- changing a draft (R5) ----------------------------------------------------------------------

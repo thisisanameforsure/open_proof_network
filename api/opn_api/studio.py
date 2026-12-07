@@ -98,6 +98,10 @@ DRAFTER = "drafter"
 #: (``pending.SUBMISSION_KINDS``): nothing here is a pull request.
 JOB_DRAFT = "draft"
 JOB_REVISE = "revise"
+# R23-R25: a steward's own words made into the clip; like a draft, it makes the first version
+JOB_WRITE = "write"
+FIRST_KINDS = frozenset({JOB_DRAFT, JOB_WRITE})
+WRITE_WORDS = (12, 240)  # the steward's words, fewest and most (R23)
 VERSION_WORDS = "words"
 VERSION_RESTORE = "restore"
 QUEUED, DRAFTING, READY = "queued", "drafting", "ready"
@@ -316,9 +320,12 @@ def job_input(  # noqa: PLR0913 — one argument per field of the job's input
     answered_here: list[dict[str, Any]],
     draft: dict[str, Any] | None,
     request: dict[str, Any] | None,
+    written: str | None = None,
 ) -> dict[str, Any]:
-    """``studio-job/v1`` (§5). The asker is not in it (R3): ``question.by`` is never read here."""
-    return {
+    """``studio-job/v1`` (§5). The asker is not in it (R3): ``question.by`` is never read here.
+    ``written`` is a key of a ``write`` job's input alone: the studio reads its input strictly,
+    so every other job's is exactly what it was before the kind existed."""
+    doc: dict[str, Any] = {
         "schema": JOB_SCHEMA,
         "id": job_id,
         "kind": kind,
@@ -335,15 +342,20 @@ def job_input(  # noqa: PLR0913 — one argument per field of the job's input
         "draft": draft,
         "request": request,
     }
+    if written is not None:
+        doc["written"] = {"text": written}
+    return doc
 
 
-def start_job(
+def start_job(  # noqa: PLR0913 — one job, every input it may carry by name
     ctx: Context,
     question: Question,
     *,
     kind: str,
     draft: dict[str, Any] | None = None,
     request: dict[str, Any] | None = None,
+    written: str | None = None,
+    by: str | None = None,
 ) -> dict[str, Any]:
     """Start one job for ``question`` and answer it as a draft's ``pending``; or refuse with
     nothing running and nothing counted: 429 ``drafts-capped`` (drafting off, the month's
@@ -374,6 +386,7 @@ def start_job(
         answered_here=here,
         draft=draft,
         request=request,
+        written=written,
     )
     branch = branch_of(job_id)
     # counted before it runs; ``collect`` replaces this with what the job reports, by job id
@@ -401,13 +414,16 @@ def start_job(
             "The drafting job could not be started. Nothing is running for it, so trying again "
             "is safe."
         ) from exc
-    return {
+    job = {
         "job": job_id,
         "kind": kind,
         "since": clockmod.render(now),
         "ask": request.get("ask") if request else None,
         "run": None,
     }
+    if by is not None:  # whose version the job's result will be (R25); the drafter's otherwise
+        job["by"] = by
+    return job
 
 
 # --- a draft's record ---------------------------------------------------------------------------
@@ -435,10 +451,16 @@ def save(ctx: Context, before: dict[str, Any] | None, after: dict[str, Any]) -> 
     return after
 
 
-def begin(ctx: Context, question: Question) -> dict[str, Any]:
+def begin(
+    ctx: Context, question: Question, *, written: str | None = None, by: str | None = None
+) -> dict[str, Any]:
     """R1, R2: start the question's draft: one job, then the draft that waits for it. A job
-    that could not be started leaves no draft."""
-    job = start_job(ctx, question, kind=JOB_DRAFT)
+    that could not be started leaves no draft. With ``written``, the steward ``by`` wrote the
+    answer and the job makes the clip from their words (R23)."""
+    if written is None:
+        job = start_job(ctx, question, kind=JOB_DRAFT)
+    else:
+        job = start_job(ctx, question, kind=JOB_WRITE, written=written, by=by)
     record: dict[str, Any] = {
         "id": "d-" + identitymod.new_ulid(ctx.clock.now()),
         "target_id": question.target_id,
@@ -872,7 +894,7 @@ def advance(ctx: Context, record: dict[str, Any]) -> dict[str, Any]:
         return ended(ctx, record, FAILED, "The drafting job did not finish in 30 minutes.")
     if run is None:
         return record  # dispatched, and the run is not visible yet
-    state = DRAFTING if job["kind"] == JOB_DRAFT else record["state"]
+    state = DRAFTING if job["kind"] in FIRST_KINDS else record["state"]
     return save(ctx, record, {**record, "state": state, "pending": {**job, "run": run.url}})
 
 
@@ -887,7 +909,7 @@ def ended(
     with the reason. A requested change that failed leaves the draft at the version it had,
     ready as it was, and says the change was not made and why."""
     ctx.studio_polls.pop(record["id"], None)
-    if record["pending"]["kind"] == JOB_DRAFT:
+    if record["pending"]["kind"] in FIRST_KINDS:
         after = {**record, "state": how, "reason": reason, "same_as": same_as, "pending": None}
     else:
         after = {**record, "reason": f"The change was not made. {reason}", "pending": None}
@@ -948,7 +970,7 @@ def collect(  # noqa: PLR0911 — one return per way a run can end
             ctx,
             record,
             body,
-            by=DRAFTER,
+            by=str(job.get("by") or DRAFTER),
             kind=job["kind"],
             ask=job["ask"],
             what=result["what"] or "Drafted an answer.",

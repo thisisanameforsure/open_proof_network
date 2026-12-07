@@ -1,0 +1,47 @@
+F40-T11 (AC15; R23, R25): POST /studio/drafts with write starts a write job.
+Run 2026-12-07 in worktree opn-f40-write.
+
+## Red, before the service knew the kind (summary)
+FAILED api/tests/test_f40_steward_writes.py::test_a_steward_writes_the_answer_to_a_declined_question[memory]
+FAILED api/tests/test_f40_steward_writes.py::test_a_steward_writes_the_answer_to_a_declined_question[dynamodb]
+FAILED api/tests/test_f40_steward_writes.py::test_too_few_or_too_many_words_are_refused_and_nothing_starts[memory-11]
+FAILED api/tests/test_f40_steward_writes.py::test_too_few_or_too_many_words_are_refused_and_nothing_starts[memory-241]
+FAILED api/tests/test_f40_steward_writes.py::test_too_few_or_too_many_words_are_refused_and_nothing_starts[dynamodb-11]
+FAILED api/tests/test_f40_steward_writes.py::test_too_few_or_too_many_words_are_refused_and_nothing_starts[dynamodb-241]
+FAILED api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[memory-None]
+FAILED api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[memory-12]
+FAILED api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[memory-bad2]
+FAILED api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[memory-   ]
+FAILED api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[dynamodb-None]
+FAILED api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[dynamodb-12]
+FAILED api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[dynamodb-bad2]
+FAILED api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[dynamodb-   ]
+FAILED api/tests/test_f40_steward_writes.py::test_a_question_with_a_live_draft_takes_no_written_one[memory]
+FAILED api/tests/test_f40_steward_writes.py::test_a_question_with_a_live_draft_takes_no_written_one[dynamodb]
+FAILED api/tests/test_f40_steward_writes.py::test_a_failed_write_says_so_and_may_be_written_again[memory]
+FAILED api/tests/test_f40_steward_writes.py::test_a_failed_write_says_so_and_may_be_written_again[dynamodb]
+18 failed, 2 passed, 2 warnings in 6.54s
+
+## Green
+$ uv run --frozen pytest api/tests/test_f40_steward_writes.py -v
+api/tests/test_f40_steward_writes.py::test_a_steward_writes_the_answer_to_a_declined_question[memory] PASSED [  5%]
+api/tests/test_f40_steward_writes.py::test_a_steward_writes_the_answer_to_a_declined_question[dynamodb] PASSED [ 10%]
+api/tests/test_f40_steward_writes.py::test_a_draft_job_s_input_is_as_it_was[memory] PASSED [ 15%]
+api/tests/test_f40_steward_writes.py::test_a_draft_job_s_input_is_as_it_was[dynamodb] PASSED [ 20%]
+api/tests/test_f40_steward_writes.py::test_too_few_or_too_many_words_are_refused_and_nothing_starts[memory-11] PASSED [ 25%]
+api/tests/test_f40_steward_writes.py::test_too_few_or_too_many_words_are_refused_and_nothing_starts[memory-241] PASSED [ 30%]
+api/tests/test_f40_steward_writes.py::test_too_few_or_too_many_words_are_refused_and_nothing_starts[dynamodb-11] PASSED [ 35%]
+api/tests/test_f40_steward_writes.py::test_too_few_or_too_many_words_are_refused_and_nothing_starts[dynamodb-241] PASSED [ 40%]
+api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[memory-None] PASSED [ 45%]
+api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[memory-12] PASSED [ 50%]
+api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[memory-bad2] PASSED [ 55%]
+api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[memory-   ] PASSED [ 60%]
+api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[dynamodb-None] PASSED [ 65%]
+api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[dynamodb-12] PASSED [ 70%]
+api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[dynamodb-bad2] PASSED [ 75%]
+api/tests/test_f40_steward_writes.py::test_words_that_are_not_text_are_refused[dynamodb-   ] PASSED [ 80%]
+api/tests/test_f40_steward_writes.py::test_a_question_with_a_live_draft_takes_no_written_one[memory] PASSED [ 85%]
+api/tests/test_f40_steward_writes.py::test_a_question_with_a_live_draft_takes_no_written_one[dynamodb] PASSED [ 90%]
+api/tests/test_f40_steward_writes.py::test_a_failed_write_says_so_and_may_be_written_again[memory] PASSED [ 95%]
+api/tests/test_f40_steward_writes.py::test_a_failed_write_says_so_and_may_be_written_again[dynamodb] PASSED [100%]
+================== 20 passed, 2 warnings in 70.92s (0:01:10) ===================

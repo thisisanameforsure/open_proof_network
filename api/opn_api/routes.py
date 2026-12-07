@@ -810,7 +810,8 @@ PURPOSES: dict[str, str] = {
     "for a signed-in steward of the problem or a curator.",
     "GET /studio/draft": "One draft answer with its versions, its clip and its warnings, for a "
     "steward of the problem or a curator; a job still running is checked on.",
-    "POST /studio/drafts": "Start, or start again, the draft answer to one question.",
+    "POST /studio/drafts": "Start, or start again, the draft answer to one question, or make it "
+    "from a steward's own words.",
     "POST /studio/drafts/words": "Change a draft's question or written answer; a new version, "
     "with no new clip.",
     "POST /studio/drafts/revise": "Ask for a change to a draft, by editing its script or in "
