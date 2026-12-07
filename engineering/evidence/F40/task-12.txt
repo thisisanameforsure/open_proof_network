@@ -1,0 +1,19 @@
+F40-T12 (AC17; R23): the Studio offers to write the answer under a declined or failed draft.
+Run 2026-12-07 in worktree opn-f40-write.
+
+## Red: the seven new tests before the box existed (6 failed on the missing .studio-write-text; the 'no writing on a ready draft' guard passed, as it should)
+FAILED site/tests/test_f40_studio_browser.py::test_a_steward_writes_the_answer_the_drafter_did_not_give[case0]
+FAILED site/tests/test_f40_studio_browser.py::test_a_steward_writes_the_answer_the_drafter_did_not_give[case1]
+FAILED site/tests/test_f40_studio_browser.py::test_too_few_or_too_many_words_are_said_before_sending[0-Write the answer as it is to be spoken: 12 to 240 words.]
+FAILED site/tests/test_f40_studio_browser.py::test_too_few_or_too_many_words_are_said_before_sending[11-11 words. An answer is at least 12.]
+FAILED site/tests/test_f40_studio_browser.py::test_too_few_or_too_many_words_are_said_before_sending[241-241 words. An answer is at most 240.]
+FAILED site/tests/test_f40_studio_browser.py::test_on_a_phone_the_writing_controls_are_a_thumb_s_size
+6 failed, 1 passed, 72 deselected in 48.19s
+
+## A second red, on the stub: it refused the field (400 unknown field write) until its accepted fields matched the service's START_FIELDS
+
+## Green: the whole file
+$ uv run --frozen --with 'playwright==1.58.0' python -m pytest site/tests/test_f40_studio_browser.py
+75 passed, 4 skipped in 86.72s (0:01:26)
+
+## Captures, looked at: task-12-1440.png, task-12-390.png (11 words typed: the count says 'at least 12', the send waits)

@@ -427,6 +427,38 @@
     if (forNode) { l.htmlFor = forNode.id; }
     return editable(l);
   }
+  // R23: the answer the drafter did not give, in the steward's own words. The job voices and
+  // draws them as written (R24); the count says what is wrong before anything is sent.
+  var WRITE_MIN = 12, WRITE_MAX = 240;
+  function writeBox() {
+    var block = el("div", { "class": "studio-write" });
+    var text = el("textarea", { "class": "input studio-write-text", rows: "6", id: "studio-write" });
+    var l = el("label", { "class": "col-label" }, "Or write the answer yourself, as it is to be spoken");
+    l.htmlFor = text.id;
+    var count = el("p", { "class": "studio-write-count studio-quiet", "aria-live": "polite" });
+    var out = el("p", { "class": "form-error", role: "alert" });
+    var go = button("btn btn-primary studio-write-send", "Make the clip from these words",
+      function (b) {
+        send(b, "/studio/drafts", { target_id: target, question: draft.question, write: text.value },
+          out, function (r) { took(r); refresh(); });
+      });
+    function counted() {
+      var n = text.value.trim() ? text.value.trim().split(/\s+/).length : 0;
+      count.textContent = n === 0 ? "Write the answer as it is to be spoken: 12 to 240 words."
+        : n < WRITE_MIN ? n + (n === 1 ? " word" : " words") + ". An answer is at least 12."
+          : n > WRITE_MAX ? n + " words. An answer is at most 240."
+            : n + " words.";
+      go.disabled = n < WRITE_MIN || n > WRITE_MAX;
+    }
+    text.addEventListener("input", counted);
+    counted();
+    block.appendChild(l);
+    block.appendChild(text);
+    block.appendChild(count);
+    block.appendChild(go);
+    block.appendChild(out);
+    return block;
+  }
   function area(cls, value, rows, id, aria) {
     var t = el("textarea", { "class": "input " + cls, rows: String(rows) });
     if (id) { t.id = id; }
@@ -495,6 +527,7 @@
           function (r) { took(r); refresh(); });
       }));
       stop.appendChild(stopOut);
+      stop.appendChild(writeBox());
       box.appendChild(stop);
     }
     if (!a) { ui.rows = null; return; }

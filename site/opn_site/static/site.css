@@ -2254,6 +2254,8 @@ h1.studio-title { font-size: 26px; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .studio-cell-label { display: none; font-family: var(--sans); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .studio-stopped { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; border: 1px dashed var(--rule-strong); border-radius: var(--radius); }
 .studio-stopped p { margin: 0; }
+.studio-write { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.studio-write-text { width: 100%; min-height: 44px; }
 .studio-reason { font-size: 16.5px; overflow-wrap: anywhere; }
 .studio-versions { padding-top: 6px; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: 13.5px; }
 .studio-versions > summary { cursor: pointer; font-weight: 500; }

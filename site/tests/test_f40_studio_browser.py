@@ -66,7 +66,7 @@ BUSY = "A change to this draft is being made now. Wait for it to finish, then tr
 
 #: What each write reads; the service refuses any other top-level key first.
 ACCEPTED = {
-    "/studio/drafts": ("target_id", "question"),
+    "/studio/drafts": ("target_id", "question", "write"),
     "/studio/drafts/words": ("target_id", "id", "question", "text"),
     "/studio/drafts/revise": ("target_id", "id", "ask", "rows"),
     "/studio/drafts/keep": ("target_id", "id", "warning", "why"),
@@ -356,8 +356,8 @@ class Service:
             did = f"d-new-{len(self.drafts) + 1}"
             self.drafts[did] = draft(
                 did, asked, self.built.head, "queued", versions=[], version=0,
-                pending={"kind": "draft", "since": "2026-12-04T11:00:00Z", "ask": None,
-                         "run": None},
+                pending={"kind": "write" if "write" in body else "draft",
+                         "since": "2026-12-04T11:00:00Z", "ask": None, "run": None},
             )  # fmt: skip
             return 202, {"draft": copy.deepcopy(self.drafts[did])}
         d = self.found(body.get("id"))
@@ -780,6 +780,81 @@ def test_a_declined_or_failed_draft_gives_its_reason_and_starts_again(
     )
     assert svc.posts("/studio/drafts") == [{"target_id": TARGET, "question": qid}]
     assert did not in svc.drafts
+
+
+def written(n: int) -> str:
+    """``n`` words of a steward's own answer."""
+    return " ".join(["swapping"] * (n - 1)) + " regroups."
+
+
+@pytest.mark.parametrize("case", [
+    ("d-3", "q-3", "Declined", DECLINED), ("d-4", "q-4", "Failed", FAILED),
+])  # fmt: skip
+def test_a_steward_writes_the_answer_the_drafter_did_not_give(
+    browser: Browser, built: Built, case: tuple[str, str, str, str]
+) -> None:
+    """AC17 (R23): under a stopped draft, one box for the answer as it is to be spoken; the
+    words go to the service as they were typed, and the page shows them being drafted."""
+    did, qid, _, _ = case
+    svc = service(built)
+    page = opened(browser, built, svc)
+    entry(page, qid).locator(".studio-open").click()
+    page.wait_for_selector(".studio-stopped")
+    box = page.locator(".studio-stopped .studio-write-text")
+    assert box.count() == 1
+    assert page.locator(f'label[for="{box.get_attribute("id")}"]').count() == 1, "it is labelled"
+    text = written(40)
+    box.fill(text)
+    assert page.locator(".studio-write-count").inner_text() == "40 words."
+    page.locator(".studio-write-send").click()
+    page.wait_for_function(
+        "() => document.querySelector('.studio-state').textContent.startsWith('Being drafted')"
+    )
+    assert svc.posts("/studio/drafts") == [{"target_id": TARGET, "question": qid, "write": text}]
+    assert did not in svc.drafts
+    assert page.errors == []
+
+
+@pytest.mark.parametrize(("n", "says"), [
+    (0, "Write the answer as it is to be spoken: 12 to 240 words."),
+    (11, "11 words. An answer is at least 12."),
+    (241, "241 words. An answer is at most 240."),
+])  # fmt: skip
+def test_too_few_or_too_many_words_are_said_before_sending(
+    browser: Browser, built: Built, n: int, says: str
+) -> None:
+    """AC17: the count says what is wrong, and nothing can be sent until it is right."""
+    svc = service(built)
+    page = opened(browser, built, svc)
+    entry(page, "q-3").locator(".studio-open").click()
+    page.wait_for_selector(".studio-stopped")
+    page.locator(".studio-write-text").fill(written(n) if n else "")
+    assert page.locator(".studio-write-count").inner_text() == says
+    assert page.locator(".studio-write-send").is_disabled()
+    page.locator(".studio-write-text").fill(written(12))
+    assert page.locator(".studio-write-send").is_enabled()
+    assert svc.posts("/studio/drafts") == []
+
+
+def test_a_draft_in_hand_offers_no_writing(browser: Browser, built: Built) -> None:
+    """The box is for a question the drafter did not answer; a ready draft is edited as it is."""
+    svc = service(built)
+    page = opened(browser, built, svc)
+    open_draft(page)
+    assert page.locator(".studio-write-text").count() == 0
+
+
+def test_on_a_phone_the_writing_controls_are_a_thumb_s_size(browser: Browser, built: Built) -> None:
+    svc = service(built)
+    page = opened(browser, built, svc, 390)
+    entry(page, "q-3").locator(".studio-open").click()
+    page.wait_for_selector(".studio-stopped")
+    page.locator(".studio-write-text").fill(written(20))
+    for sel in (".studio-write-text", ".studio-write-send"):
+        b = page.locator(sel).bounding_box()
+        assert b is not None and b["height"] >= 44, sel
+    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+    assert page.locator(".studio-stopped form, .studio-stopped [style]").count() == 0
 
 
 def test_the_words_are_saved_without_a_job_and_only_what_changed_is_sent(
@@ -1752,3 +1827,16 @@ def test_screenshots_of_a_change_not_made_and_of_an_answer_filed(
     )
     page.evaluate("() => window.scrollTo(0, 0)")
     page.screenshot(path=str(shots / f"task-6-followup-filed-{width}.png"), full_page=True)
+
+
+@pytest.mark.skipif(not os.environ.get("OPN_SHOTS"), reason="set OPN_SHOTS=<dir> to capture")
+@pytest.mark.parametrize("width", [1440, 390])
+def test_screenshots_of_writing_the_answer(browser: Browser, built: Built, width: int) -> None:
+    shots = Path(os.environ["OPN_SHOTS"])
+    shots.mkdir(parents=True, exist_ok=True)
+    page = opened(browser, built, service(built), width)
+    entry(page, "q-3").locator(".studio-open").click()
+    page.wait_for_selector(".studio-stopped")
+    page.locator(".studio-write-text").fill(written(11))
+    page.locator(".studio-stopped").scroll_into_view_if_needed()
+    page.screenshot(path=str(shots / f"task-12-{width}.png"))
