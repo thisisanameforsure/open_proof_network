@@ -197,10 +197,22 @@ be played to their end.</td></tr>
 <tr><td>F41-Q3</td><td><strong>The sources are published beside the media</strong>, since scene code is not on the
 graph and a hosted runner keeps no store; until a head's sources are in the store, its video cannot be changed in the
 Studio.</td></tr>
+<tr><td>F41-Q4</td><td><strong>A pull request files one version.</strong> F38-Q6 said so and nothing enforced it: two arriving versions that each supersede the head both passed the chain check, which leaves the pull request's own files out, so an unsigned pull request would have merged a fork. Found by T1; the gate now refuses <code>explanation-one-per-pull-request</code>.</td></tr>
+<tr><td>F41-Q5</td><td><strong>What the board's <code>video</code> names.</strong> The newest video draft not discarded: the open one, otherwise the last published one, so the Studio can say &ldquo;published, PR #n&rdquo;.</td></tr>
+<tr><td>F41-Q6</td><td><strong><code>rendering</code> is never stored.</strong> The draft stays <code>ready</code> while a job runs, as an answer draft does during a revise, and reads <code>rendering</code> while one is pending; a failed or refused job leaves the draft at its previous version with the reason, so <code>failed</code> is never a video draft's state.</td></tr>
+<tr><td>F41-Q7</td><td><strong>A video result's keys are an answer result's plus <code>script</code>,</strong> strict as F40's check, <code>script</code> null when the job failed.</td></tr>
+<tr><td>F41-Q8</td><td><strong>A video job's input carries <code>written: null</code></strong> as §5 lists it, where F40-T11 omits <code>written</code> from jobs that have no words.</td></tr>
+<tr><td>F41-Q9</td><td><strong>R3 covers the video's settings too:</strong> the result keeps <code>title</code>, <code>voice</code> and <code>row_pause</code>, since a change there would change every part; within the asked part only its id and place are held.</td></tr>
+<tr><td>F41-Q10</td><td><strong><code>changed</code> counts parts made again,</strong> with any whose words differ from the head, in script order: a part rendered again with the same words still has a new render to watch.</td></tr>
+<tr><td>F41-Q11</td><td><strong>Warnings carry over:</strong> a job's version keeps the warnings of the parts it did not touch, with their kept reasons; each new warning names the job's part.</td></tr>
+<tr><td>F41-Q12</td><td><strong>Who a version is by:</strong> a job's version is by &ldquo;drafter&rdquo;, as F40's revise versions are; the opening version and a restore are by the signed-in login.</td></tr>
+<tr><td>F41-Q13</td><td><strong>The record's author is the publisher's pseudonym,</strong> as F40 and <code>POST /explanations</code> (<code>author-not-bearer</code>) require; the signature names the login.</td></tr>
+<tr><td>F41-Q14</td><td><strong>Nothing changed, nothing to publish:</strong> publishing version 1, or a restore back to it, is 409 <code>draft-not-ready</code>; 409 <code>head-moved</code> carries <code>{"opened_from", "head"}</code>.</td></tr>
+<tr><td>F41-Q15</td><td><strong>One open draft per target</strong> is a named store entry; of two opened at once the earlier stands and the other is discarded.</td></tr>
 </table>
 
 <h2>11. Status</h2>
-<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (this spec, decisions v3.58) · T1–T7 todo</p>
+<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (this spec, decisions v3.58, <code>PROTOCOL_VERSION</code> 3.58; <code>task-0.txt</code>) · T1 ✓ (gate: the version a signature must name is the base's head, or the one arriving version that supersedes it; the classifier already took the pair as one append; and a pull request files one version, Q4; 14 tests, red 4 then 1 on behaviour, 6 mutants killed; <code>task-1.txt</code>) · T3 ✓ (service: <code>POST /studio/video</code>, video drafts through F40's routes, <code>part</code> on revise, one-part jobs held to R3, shared caps, publishing the version and its signature in one pull request that the gate's own classify and check pass in both file orders; 75 tests, red 75 on behaviour, api fast tier 3273 green; Q5–Q15; <code>task-3.txt</code>) · T2, T4–T7 todo</p>
 
 <h2>Tasks</h2>
 <table>
