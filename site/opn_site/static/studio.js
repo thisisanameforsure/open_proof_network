@@ -569,6 +569,11 @@
     var text = el("textarea", { "class": "input studio-write-text", rows: "6", id: "studio-write" });
     var l = el("label", { "class": "col-label" }, "Or write the answer yourself, as it is to be spoken");
     l.htmlFor = text.id;
+    // ST-Q27: the voice reads the words as typed, so a formula is written as it is said.
+    var note = el("p", { "class": "studio-write-note studio-quiet", id: "studio-write-note" },
+      "The voice reads exactly what you type, so write maths in words, as you would say it:" +
+      " \u201cx is at most y\u201d, not TeX.");
+    text.setAttribute("aria-describedby", note.id);
     var count = el("p", { "class": "studio-write-count studio-quiet", "aria-live": "polite" });
     var out = el("p", { "class": "form-error", role: "alert" });
     var go = button("btn btn-primary studio-write-send", "Make the clip from these words",
@@ -587,6 +592,7 @@
     text.addEventListener("input", counted);
     counted();
     block.appendChild(l);
+    block.appendChild(note);
     block.appendChild(text);
     block.appendChild(count);
     block.appendChild(go);

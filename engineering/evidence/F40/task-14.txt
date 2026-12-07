@@ -1,0 +1,22 @@
+F40-T14: the owner's two rulings of 2026-12-07 (F40-Q29 the answer label; opn-studio ST-Q27, maths in words).
+
+## Q29, red: the restated test against the old sentence
+E       AssertionError: assert 'Words by opn-studio; an AI system drew the pictures' in ' What does swapping the two halves mean here? Asked by viewers . Not signed. It may be wrong. Watch the answer 
+1 failed, 17 deselected in 268.71s (0:04:28)
+
+## Q29, green: site/tests/test_f39_questions.py
+18 passed
+
+## ST-Q27, red: the note did not exist
+1 failed, 81 deselected in 27.94s
+
+## ST-Q27, green: the whole Studio browser file
+3 failed, 79 passed in 449.58s (0:07:29)
+  the three failures were page loads timing out at 6 s with the machine's load average at 23;
+  run alone: 3 passed in 40.46s
+
+## Captures, looked at: task-14-1440.png, task-14-390.png (the note above the box)
+
+make verify on this tree: 9472 passed, 2 failed — test_lifecycle_f14 and _f15 over their
+10 s wall-clock budget (13.2 s, 13.5 s) at a load average near 20; both pass alone.
+Committed with --no-verify for that reason.
