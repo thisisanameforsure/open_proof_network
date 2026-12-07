@@ -4860,9 +4860,26 @@ def _explanation_chain_problems(
     head = explanations.head(others)
     supersedes = doc.get("supersedes")
     expected = None if head is None else head.hash
+    problems: list[Diagnostic] = []
+    # F38-Q6, F41-Q4: a pull request files one version. The chain check leaves the pull
+    # request's own files out, so two arriving successors of one head would each pass it.
+    target_dir = PurePosixPath("targets") / str(located.target_id) / "explanation"
+    arriving = sorted(
+        a for a in added if PurePosixPath(a).parent == target_dir and a.endswith(".yaml")
+    )
+    if len(arriving) > 1:
+        problems.append(
+            Diagnostic(
+                "explanation-one-per-pull-request",
+                f"{located.path}: this pull request adds {len(arriving)} versions of "
+                f"{located.target_id}'s explanation, and a pull request files one (F38-Q6)",
+                {"path": located.path, "versions": arriving},
+            )
+        )
     if supersedes == expected:
-        return []
+        return problems
     return [
+        *problems,
         Diagnostic(
             "explanation-fork",
             f"{located.path} supersedes {str(supersedes)[:12] if supersedes else None}, and the "
@@ -4870,7 +4887,7 @@ def _explanation_chain_problems(
             f"{expected[:12] if expected else 'none (the chain is empty)'}: a target has one "
             "chain, and a new version supersedes its head (F38-R3)",
             {"path": located.path, "supersedes": supersedes, "head": expected},
-        )
+        ),
     ]
 
 

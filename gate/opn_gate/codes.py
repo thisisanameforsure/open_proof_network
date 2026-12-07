@@ -1906,6 +1906,12 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "the target has no explanation yet).",
         "Set supersedes to the hash of the current head version; a target has one chain.",
     ),
+    "explanation-one-per-pull-request": (
+        "gate",
+        None,
+        "The pull request adds more than one version of the target's explanation (F38-Q6, F41-Q4).",
+        "File one version per pull request; a second one supersedes the first once it merges.",
+    ),
     "explanation-not-head": (
         "gate",
         None,

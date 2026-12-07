@@ -144,6 +144,17 @@ def test_a_signature_on_one_of_two_arriving_successors_is_refused(chain: tuple[T
         assert "explanation-not-head" in found, (digest, found)
 
 
+def test_two_versions_in_one_pull_request_are_refused_unsigned(chain: tuple[Tree, str]) -> None:
+    """F38-Q6 made a rule: a pull request files one version. Two arriving versions that each
+    supersede the head would otherwise both pass the chain check, which leaves the pull request's
+    own files out, and an unsigned pull request would merge a fork."""
+    tree, head = chain
+    one = successor(tree, head, title="One")
+    two = successor(tree, head, title="Two")
+    assert "explanation-one-per-pull-request" in run(tree, [one, two])
+    assert "explanation-one-per-pull-request" not in run(tree, [one])
+
+
 def test_a_stranger_beside_the_new_head_is_refused(chain: tuple[Tree, str]) -> None:
     """The signer of an arriving version is still a steward of the target or a curator."""
     tree, head = chain

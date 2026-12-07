@@ -84,3 +84,9 @@ All six killed.
 
 Not run: make verify (the lead runs it at merge; committed with --no-verify on the
 lead's instruction). The service's pre-flight (check_as_service, base None) is unchanged.
+
+## F41-Q4 (found by this task, fixed by the lead): a pull request files one version
+red: test_two_versions_in_one_pull_request_are_refused_unsigned
+E       AssertionError: assert 'explanation-one-per-pull-request' in []
+1 failed, 13 deselected in 1.56s
+green: the file 14 passed; gate+api -k 'explanation or codes or catalog or signature': 433 passed
