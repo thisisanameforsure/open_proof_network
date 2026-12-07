@@ -606,9 +606,9 @@ def test_an_answer_plays_in_the_player_s_place_and_back_returns(
     assert cap["y"] >= clip["y"] + clip["height"] - 1, "the caption stands under the clip"
     assert "Not signed. It may be wrong." in pop.text_content()
     assert "An AI system drafted this answer" in pop.text_content()
-    # nothing in the pop-in, or in sight beside it, leads to another clip
+    # nothing in the pop-in, or in sight beside it, leads to another clip; the questions may stay
+    # beside it since F39-T10, their clips may not
     assert pop.locator("a[href*='/media/']").count() == 0 and pop.locator(".q-watch").count() == 0
-    assert not page.locator("#questions").is_visible()
     others = page.evaluate(
         "() => [...document.querySelectorAll('#video .q-watch, #video a.q-clip')]"
         ".filter(e => e.checkVisibility()).length"

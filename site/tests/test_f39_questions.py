@@ -311,11 +311,13 @@ def test_the_questions_block_lists_every_answer_by_part(asked: Asked) -> None:
     assert [words(t).strip() for _, t in hrefs] == [Q_VIEWERS, Q_DRAFTER]
     for anchor, _ in hrefs:
         assert video.count(f'id="{anchor}"') == 1
+    # F39-T10 (R16) moved it from under the player's notice to its own column beside the player
     assert (
-        video.index("watch-notice")
+        video.index('class="watch-transcript"')
+        < video.index('class="watch-side"')
         < video.index('class="q-panel"')
-        < video.index('class="watch-transcript"')
-    ), "under the player's notice, beside the parts"
+        < video.index('class="watch-list"')
+    ), "in its own column, between the player's and the parts"
 
 
 def test_a_video_with_no_answers_keeps_an_empty_block_for_the_script(

@@ -2018,8 +2018,18 @@ a.mk-time.near:hover, a.mk-time.near:focus-visible { background: var(--muted); c
 .watch { display: flex; flex-direction: column; gap: var(--s4); padding-bottom: var(--s6); }
 .watch > h2 { margin: var(--s5) 0 0; }
 .view-switch:not([hidden]) ~ .view .watch > h2, .view-switch:not([hidden]) ~ .view .paper-doc:first-child > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.watch-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: 28px; align-items: start; }
-.watch-main { min-width: 0; }
+.watch-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: "main side" "list side"; gap: 28px; align-items: start; }
+.watch-main { grid-area: main; min-width: 0; }
+.watch-list { grid-area: list; min-width: 0; }
+/* F39-T10 (R16): the questions beside the player stay in sight below the sticky switch while the
+   reader scrolls the parts; their list scrolls inside the column and the ask box stays at its foot. */
+.watch-side { grid-area: side; min-width: 0; position: sticky; top: 70px; }
+.watch-side > .q-panel { margin: 0; display: flex; flex-direction: column; max-height: calc(100vh - 86px); }
+.watch-side > .q-panel > * { flex: none; }
+.watch-side > .q-panel > .q-entries, .watch-side > .q-panel > .q-index { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.watch-grid:has(> .watch-side > .q-panel[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "list"; }
+/* beside a clip, nothing in sight leads to another clip (R10): the questions stay, their clips do not */
+.watch-grid:has(> .watch-main.popped) .watch-side .q-watch { display: none; }
 .watch-player { position: relative; }
 .watch-player video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--ink); border-radius: var(--radius); }
 .watch-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
@@ -2052,7 +2062,9 @@ a.mk-time.near:hover, a.mk-time.near:focus-visible { background: var(--muted); c
 .watch-transcript ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); font-size: 15.5px; }
 .watch-context { display: inline-block; font-family: var(--sans); font-size: 12px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--radius); color: var(--muted); }
 @media (max-width: 1000px) {
-  .watch-grid { grid-template-columns: minmax(0, 1fr); }
+  .watch-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "side" "list"; }
+  .watch-side { position: static; }
+  .watch-side > .q-panel { max-height: none; }
 }
 @media (max-width: 760px) {
   .watch-jump { min-height: 44px; padding: 4px 14px; }

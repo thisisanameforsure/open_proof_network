@@ -1,0 +1,30 @@
+F39-T10 — the questions beside the player (R16; AC12; Q15), 2026-12-07
+
+== red, on origin/main 15baffdb with the new tests (five fail on the defect; the phone-order guard passes before and after)
+E           AssertionError: the video view has one class="watch-side"
+site/tests/test_f39_beside.py:20: AssertionError
+E       AssertionError: the questions are right of the player
+site/tests/test_f39_beside_browser.py:56: AssertionError
+E       AssertionError: under the player
+site/tests/test_f39_beside_browser.py:67: AssertionError
+E       AssertionError: .q-askrow runs below the window: {'bar': 70.03125, 'top': 1327.125, 'bottom': 1372.125, 'foot': 800}
+site/tests/test_f39_beside_browser.py:48: AssertionError
+E       AssertionError: the questions stay beside the clip
+site/tests/test_f39_beside_browser.py:97: AssertionError
+5 failed, 1 passed in 22.78s
+
+== green: the two new files
+6 passed in 24.36s
+
+== neighbours: F36, F38 (watch) and F39 markup and browser files, after restating three old-layout assertions
+98 passed, 2 skipped in 73.44s (0:01:13)
+
+== the F39 files after the lint fix
+57 passed, 3 skipped
+
+== the site's fast tier (-m 'not lean and not docker')
+1370 passed, 101 skipped in 708.08s (0:11:48)
+
+== make lint, make types: clean (ruff 1200 files formatted; mypy no issues in 215 files)
+
+== screenshots (fixture page, synthetic words): task-10-1440-arrive.png (questions beside the player, ask box in sight), task-10-1440-end.png (scrolled to the view's end, the column still in sight), task-10-1440-clip.png (a clip open: the questions stay, no Watch answer buttons), task-10-390.png (phone: player, buttons, questions, parts)
