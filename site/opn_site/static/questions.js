@@ -799,7 +799,7 @@
     if (line) { line.parentNode.insertBefore(marks, line); }
     var caption = section.querySelector(".watch-caption");
     var after = caption || line;
-    if (after) { after.parentNode.insertBefore(bar, after.nextSibling); } else { main.insertBefore(bar, panel); }
+    if (after) { after.parentNode.insertBefore(bar, after.nextSibling); } else { main.insertBefore(bar, main.querySelector(".watch-notice")); }
     section.classList.add("questions-ready");
 
     ["timeupdate", "seeked", "play", "pause", "loadedmetadata"].forEach(function (name) {

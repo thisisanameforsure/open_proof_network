@@ -386,9 +386,12 @@ class Settled:
             '<div class="watch-segments" aria-hidden="true" hidden></div>'
             '<p class="watch-caption" hidden></p>'
             '<p class="watch-unavailable" hidden>The video is unavailable.</p>'
-            f'<p class="notice watch-notice">{signed} {label}</p>{self.questions_block()}'
+            f'<p class="notice watch-notice">{signed} {label}</p>'
             '<details class="watch-transcript"><summary>Transcript</summary>'
             f"<ol>{rows}</ol></details></div>"
+            # F39-T10 (R16): the questions have the column beside the player, as the design has
+            # them; the parts list runs under the player. A phone reads the three in this order.
+            f'<div class="watch-side">{self.questions_block()}</div>'
             f'<div class="watch-list"><p class="col-label">The video, part by part'
             f"{' · the same labels as the paper' if self.paper is not None else ''}</p>"
             f'<ol class="watch-parts">{parts}</ol></div></div></section></div><!-- /video -->'
