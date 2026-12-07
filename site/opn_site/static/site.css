@@ -2318,6 +2318,22 @@ h1.studio-title { font-size: 26px; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .studio-sign-acts { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 320px; }
 .studio-sign-acts .form-error { text-align: right; }
 .studio-discard-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* F41-T4 (R10-R12): the main video in the Studio. Each part in the left column is a control,
+   drawn by studio.js: its number and title, and under them what the video draft in view says of
+   it (being made again, changed and still to play, played). The centre shows the chosen part:
+   its title and span, the whole video standing at the part's start, and its rows, what is said
+   editable and what is drawn in words. */
+.studio-part-head:has(> .studio-part-open) { padding-left: 0; }
+.studio-part-open { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; width: 100%; min-height: 44px; margin: -6px 0; padding: 6px 8px 6px 11px; border: 0; border-left: 3px solid transparent; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.studio-part-open:hover .studio-part-title { text-decoration: underline; text-underline-offset: 3px; }
+.studio-part-open[aria-current="true"] { border-left-color: var(--ink); background: var(--surface); }
+.studio-part-open[aria-current="true"] .studio-part-title { font-weight: 600; }
+.studio-part-tag { flex-basis: 100%; margin-left: 24px; font-family: var(--sans); font-size: 12.5px; font-weight: 500; color: var(--refuted); }
+.studio-part-name { margin: 0; font-size: 24px; font-weight: 400; line-height: 1.25; overflow-wrap: anywhere; }
+.studio-part-says { margin: 6px 0 0; font-size: 16px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+.studio-part-when { margin: 4px 0 0; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.studio-part-when:empty { display: none; }
+.studio-screen-words { margin: 0; padding: 8px 10px; border-radius: var(--radius); background: var(--tint); font-family: var(--sans); font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
 @media (max-width: 899px) {
   .studio-grid { grid-template-columns: minmax(0, 1fr); }
   .studio-left { border-right: 0; border-bottom: 1px solid var(--rule); }

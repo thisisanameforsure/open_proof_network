@@ -56,8 +56,9 @@ def left(doc: dict[str, Any]) -> str:
     parts = "".join(part_item(n, p) for n, p in enumerate(doc.get("parts") or [], start=1))
     return (
         '<aside class="studio-col studio-left"><p class="col-label">Parts</p>'
-        '<p class="studio-quiet">The video&rsquo;s own parts, to show where each question was '
-        "asked. The video itself is not edited on this page.</p>"
+        '<p class="studio-quiet">The video&rsquo;s own parts. Choose one to read what it says '
+        "and draws, and to ask for a change to it. The questions viewers asked are under the part "
+        "they were asked at.</p>"
         f'<ol class="studio-parts">{parts}</ol></aside>'
     )
 
@@ -65,8 +66,9 @@ def left(doc: dict[str, Any]) -> str:
 def centre() -> str:
     return (
         '<div class="studio-col studio-centre">'
-        '<p class="studio-empty">Choose a question to read its draft answer, or start one. '
-        "Nothing is published until a steward or curator has watched the clip and signed it.</p>"
+        '<p class="studio-empty">Choose a part of the video to read and change it, or a question '
+        "to read its draft answer. Nothing is published until a steward or curator has watched "
+        "what changed and signed it.</p>"
         '<p class="form-error studio-open-out" role="alert"></p>'
         '<div class="studio-draft" hidden></div>'
         '<p class="receipt studio-published" role="status" hidden></p></div>'
@@ -104,13 +106,19 @@ def right() -> str:
 
 
 def sign() -> str:
-    """R16: the sign step. Disabled as written; the script enables it when nothing is left."""
+    """R16: the sign step. Disabled as written; the script enables it when nothing is left. It
+    says what a signature on an answer stands for and, hidden until the main video is the draft
+    in view (F41-R12), what a signature on the video stands for: each its own fixed sentence."""
     return (
         '<div class="studio-sign" hidden><div class="studio-sign-says">'
-        "<p><strong>Signing.</strong> Your signature says: "
-        f"&ldquo;{esc(answers.AFFIRMATION)}&rdquo; It goes on the record with your GitHub name, "
-        "in place of &ldquo;Not signed. It may be wrong.&rdquo; "
+        '<p class="studio-sign-for" data-for="answer"><strong>Signing.</strong> Your signature '
+        f"says: &ldquo;{esc(answers.AFFIRMATION)}&rdquo; It goes on the record with your GitHub "
+        "name, in place of &ldquo;Not signed. It may be wrong.&rdquo; "
         "It does not make the answer checked by the network.</p>"
+        '<p class="studio-sign-for" data-for="video" hidden><strong>Signing.</strong> Your '
+        f"signature says: &ldquo;{esc(explanations.AFFIRMATION)}&rdquo; It goes on the record "
+        "with your GitHub name, and the problem page names you beside the video once it merges. "
+        "It does not make the video checked by the network.</p>"
         '<p class="studio-left-label">Left before you can sign:</p>'
         '<ul class="studio-todo"></ul>'
         '<div class="studio-also" hidden><p class="studio-also-label">This answer also answers '
@@ -143,11 +151,12 @@ def body(r: Renderer, tv: TargetView) -> str:
         '<div class="studio-head">'
         f'<p class="crumbs"><a href="/problems/">Problems</a> / <a href="{home}">'
         f"{esc(tv.target_id)}</a> / studio</p>"
-        '<p class="kicker">Steward Studio · answers to viewers&rsquo; questions on the video</p>'
+        '<p class="kicker">Steward Studio · the video and answers to viewers&rsquo; questions</p>'
         f'<h1 class="studio-title">{words(str(ex.doc.get("title")))}</h1>'
         '<p class="lead studio-who">This page is for the stewards of this problem and for '
-        "curators. Signed in, they read what viewers asked about the video, review the draft "
-        "answer to each question, and sign the ones they publish. Nobody else is shown a draft."
+        "curators. Signed in, they read the video part by part and change it, read what viewers "
+        "asked about it, review the draft answer to each question, and sign what they publish. "
+        "Nobody else is shown a draft."
         f"</p>{gate}</div>"
         f'<div class="studio-grid" hidden>{left(ex.doc)}{centre()}{right()}</div>'
         f"{sign()}</section>"
