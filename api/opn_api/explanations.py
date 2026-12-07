@@ -30,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import json
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -269,13 +270,10 @@ def check_head(doc: dict[str, Any], target_dir: Path) -> None:
     )
 
 
-async def post_explanations(ctx: Context, request: Request) -> Response:
-    """R5: one explanation, appended by pull request for the bearer, or refused with nothing
-    opened."""
-    identity: Identity = request.state.identity
-    fields, _ = await identitymod.body_fields(request, FIELDS)
-    target_id = appends.known_target(ctx, fields.get("target_id"))
-    content = record_text(fields.get("record"))
+def checked(ctx: Context, identity: Identity, target_id: str, content: str) -> dict[str, Any]:
+    """The record ``content`` is, once everything this route refuses of an explanation has been
+    looked for: the one set of checks for whoever files a version, the bearer here and a steward
+    publishing a video draft (F41-R8), so the two cannot refuse differently."""
     doc = parsed(content)
     check_structure(doc)
     check_target(doc, target_id)
@@ -286,12 +284,30 @@ async def post_explanations(ctx: Context, request: Request) -> Response:
         target_dir = materialise(ctx, root, target_id, roles=True)
         glossroutes.check_own_name(identity, root, target_id, glossroutes.HostVerifier())
         check_head(doc, target_dir)
-    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    path = f"targets/{target_id}/{explanations.EXPLANATION_DIR}/{digest}.yaml"
+    return doc
+
+
+def digest_of(content: str) -> str:
+    """A version's name: the SHA-256 of the file's bytes."""
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def filed(  # noqa: PLR0913 — one pull request, described
+    ctx: Context,
+    identity: Identity,
+    target_id: str,
+    content: str,
+    *,
+    beside: Mapping[str, str] | None = None,
+    extra_body: str = "",
+) -> dict[str, Any]:
+    """One pull request adding the checked version at the path its bytes name, with ``beside``
+    in the same commit (F41-R8: its signature); the receipt, with the version's ``hash``."""
+    digest = digest_of(content)
     body = appends.append_pr(
         ctx,
         identity,
-        path=path,
+        path=f"targets/{target_id}/{explanations.EXPLANATION_DIR}/{digest}.yaml",
         content=content,
         subject=f"explanation: {target_id}",
         what=KIND,
@@ -299,8 +315,21 @@ async def post_explanations(ctx: Context, request: Request) -> Response:
         target_id=target_id,
         node_id=None,
         written=content,
+        beside=beside,
+        extra_body=extra_body,
     )
-    return JSONResponse(body | {"hash": digest}, status_code=201)
+    return body | {"hash": digest}
+
+
+async def post_explanations(ctx: Context, request: Request) -> Response:
+    """R5: one explanation, appended by pull request for the bearer, or refused with nothing
+    opened."""
+    identity: Identity = request.state.identity
+    fields, _ = await identitymod.body_fields(request, FIELDS)
+    target_id = appends.known_target(ctx, fields.get("target_id"))
+    content = record_text(fields.get("record"))
+    checked(ctx, identity, target_id, content)
+    return JSONResponse(filed(ctx, identity, target_id, content), status_code=201)
 
 
 # --- POST /approvals, kind explanation ----------------------------------------------------------

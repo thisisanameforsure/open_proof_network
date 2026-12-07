@@ -4485,6 +4485,14 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Read the draft's state and warnings; keep each warning with a reason or ask for a "
         "change, and start a declined or failed draft again.",
     ),
+    "head-moved": (
+        "api",
+        None,
+        "The target's explanation has a newer version on the record than the one this video "
+        "draft was opened from, so publishing it would not supersede the head (F41-R8).",
+        "Discard the draft, open the video again (POST /studio/video) and make the change "
+        "on the new head.",
+    ),
 }
 
 CATALOG: dict[str, Code] = {code: Code(*row) for code, row in _ROWS.items()}

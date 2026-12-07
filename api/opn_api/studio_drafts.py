@@ -13,6 +13,9 @@ Nine routes, all the site's own. The contract of each is
   ``/keep`` — keep a warning, with a reason. ``/restore`` — make an earlier version the newest.
   ``/discard`` — end a draft. ``/publish`` — file it on the record under the steward's name,
   with their signature, in one pull request (R18; ``post_publish``).
+* ``POST /studio/video`` (F41, D-35 v3.58) — open the target's explanation as a *video draft*
+  (id ``v-…``), which the draft routes above read, revise (``part`` required), keep, restore,
+  discard and publish by its id (F41-Q1); its words route refuses it (F41-R2).
 
 **Who (R4).** Every route needs the web session of F23, read under its cross-site rule
 (``auth.web_session``), of a person signed in with GitHub who is an active steward of the
@@ -29,6 +32,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import yaml
@@ -42,7 +46,7 @@ from opn_api import explanations as explanationroutes
 from opn_api import identity as identitymod
 from opn_api.app import ApiError
 from opn_api.store import Identity, Question
-from opn_gate import answers
+from opn_gate import answers, explanations
 
 if TYPE_CHECKING:
     from opn_api.app import Context
@@ -51,11 +55,12 @@ if TYPE_CHECKING:
 #: The fields each write accepts (§5). A key outside its tuple is ``400 unknown-field``.
 START_FIELDS: tuple[str, ...] = ("target_id", "question", "write")
 WORDS_FIELDS: tuple[str, ...] = ("target_id", "id", "question", "text")
-REVISE_FIELDS: tuple[str, ...] = ("target_id", "id", "ask", "rows")
+REVISE_FIELDS: tuple[str, ...] = ("target_id", "id", "part", "ask", "rows")
 KEEP_FIELDS: tuple[str, ...] = ("target_id", "id", "warning", "why")
 RESTORE_FIELDS: tuple[str, ...] = ("target_id", "id", "version")
 DRAFT_FIELDS: tuple[str, ...] = ("target_id", "id")
 PUBLISH_FIELDS: tuple[str, ...] = ("target_id", "id", "also")
+VIDEO_FIELDS: tuple[str, ...] = ("target_id",)
 
 NO_STORE = {"cache-control": "no-store"}
 TEXT_MAX = 4000  # explanation-answer/v1: the written answer
@@ -164,8 +169,18 @@ async def get_studio(ctx: Context, request: Request) -> Response:
             }
             for found in studio.shown_answers(ctx, target_id)
         ],
+        "video": video_summary(ctx, target_id),
     }
     return JSONResponse(doc)
+
+
+def video_summary(ctx: Context, target_id: str) -> dict[str, Any]:
+    """F41 §5: the target's video draft as the board names it (F41-Q4: the open one, else the
+    last published; a discarded draft is no longer named)."""
+    found = studio.latest_video(ctx, target_id)
+    if found is None:
+        return {"draft": None, "state": None}
+    return {"draft": found["id"], "state": studio.document(ctx, found)["state"]}
 
 
 @never_cached
@@ -263,6 +278,11 @@ async def post_words(ctx: Context, request: Request) -> Response:
     the login that changed them. The clip is not touched, so the version stays rendered."""
     fields, target_id, _, login = await writer(ctx, request, WORDS_FIELDS)
     record = studio.load(ctx, target_id, fields.get("id"))
+    if is_video(record):
+        raise studio.invalid(
+            "A video draft changes by a job on one part: ask for the change, or send the rows "
+            "you edited, with the part (F41-R2)."
+        )
     current = studio.body_of(ctx, record)
     if current is None:
         studio.check_changeable(record)
@@ -316,6 +336,10 @@ async def post_revise(ctx: Context, request: Request) -> Response:
     version it makes arrives when a page next reads the draft."""
     fields, target_id, _, _ = await writer(ctx, request, REVISE_FIELDS)
     record = studio.load(ctx, target_id, fields.get("id"))
+    if is_video(record):
+        return revise_video(ctx, target_id, record, fields)
+    if "part" in fields:
+        raise studio.invalid("An answer's draft has no parts: leave part out.", "part")
     current = studio.body_of(ctx, record)
     if current is None:
         studio.check_changeable(record)
@@ -491,6 +515,8 @@ async def post_publish(ctx: Context, request: Request) -> Response:
     answer. The answer is on the page when the pull request merges."""
     fields, target_id, held, login = await writer(ctx, request, PUBLISH_FIELDS)
     record = studio.load(ctx, target_id, fields.get("id"))
+    if is_video(record):
+        return publish_video(ctx, target_id, record, fields, held=held, login=login)
     body = check_publishable(ctx, record)
     also = also_answered(ctx, record, fields.get("also"))
     key = stewards.approval_key(ctx)
@@ -537,6 +563,156 @@ async def post_publish(ctx: Context, request: Request) -> Response:
     )
     for question_id in (record["question"], *also):
         ctx.store.answer_question(target_id, question_id, digest, at)
+    out = {
+        "draft": studio.document(ctx, after),
+        "pr_number": receipt["pr_number"],
+        "pr_url": receipt["pr_url"],
+        "hash": digest,
+    }
+    return JSONResponse(out, status_code=201)
+
+
+# --- the main video (F41; D-35 v3.58) -----------------------------------------------------------
+
+
+def is_video(record: dict[str, Any]) -> bool:
+    return record.get("kind") == studio.JOB_VIDEO
+
+
+@never_cached
+async def post_video(ctx: Context, request: Request) -> Response:
+    """F41-R1: open the target's explanation as a video draft whose version 1 is the head as
+    merged; no job starts. 201 with the draft made, 200 with the one already open; 404
+    ``no-explanation`` for a target with none."""
+    _, target_id, _, login = await writer(ctx, request, VIDEO_FIELDS)
+    record, made = studio.open_video(ctx, target_id, login)
+    return answered(record, ctx, 201 if made else 200)
+
+
+def part_of(raw: Any, script: dict[str, Any]) -> dict[str, Any]:
+    """The part ``raw`` names in the version's script, or 400 ``draft-invalid``."""
+    for found in script["parts"]:
+        if isinstance(raw, str) and found["id"] == raw:
+            return dict(found)
+    raise studio.invalid("Name the one part to change, as the script lists it.", "part")
+
+
+def revise_video(
+    ctx: Context, target_id: str, record: dict[str, Any], fields: dict[str, Any]
+) -> Response:
+    """F41-R2: a change to one part of the video: one ``video`` job carrying the head, the
+    manifest and the script of the current version, the part, and the request in words or the
+    part's rows as edited. It counts against the day and the month with answer drafts (R4)."""
+    body = studio.body_of(ctx, record)
+    assert body is not None  # a video draft has its version 1 from the moment it is made
+    part = part_of(fields.get("part"), body["script"])
+    request_doc = requested(fields, part)
+    studio.check_changeable(record)
+    studio.check_room(record)
+    job = studio.start_job(
+        ctx,
+        None,
+        kind=studio.JOB_VIDEO,
+        request=request_doc,
+        target_id=target_id,
+        video={
+            "explanation": record["explanation"],
+            "manifest": body["render"]["record"]["media"]["manifest"],
+            "script": body["script"],
+            "part": part["id"],
+        },
+    )
+    after = studio.save(ctx, record, {**record, "pending": job, "reason": None})
+    return answered(after, ctx, 202)
+
+
+def head_moved(opened: str, head: str | None) -> ApiError:
+    return ApiError(
+        409,
+        "head-moved",
+        "The video on the record has changed since this draft was opened. Discard this draft "
+        "and open the video again.",
+        details={"opened_from": opened, "head": head},
+    )
+
+
+def publish_video(  # noqa: PLR0913 — the route's own reads, passed on
+    ctx: Context,
+    target_id: str,
+    record: dict[str, Any],
+    fields: dict[str, Any],
+    *,
+    held: Identity,
+    login: str,
+) -> Response:
+    """F41-R8: file the draft's current version on the record as the next explanation,
+    superseding the head it was opened from and authored by the person publishing, with their
+    signature on it, in one pull request; or refuse with nothing opened.
+
+    In order: ``also`` (400: a video answers no question), a draft not ready to publish (409
+    ``draft-not-ready``: a job pending, a warning neither gone nor kept, or nothing changed from
+    the head), a head that has moved since the draft was opened (409 ``head-moved``), no
+    approval key (503), then everything ``POST /explanations`` refuses of the same record, by the
+    same function (``explanations.checked``)."""
+    if fields.get("also") is not None:
+        raise studio.invalid("A video draft answers no question: leave also out.", "also")
+    body = check_publishable(ctx, record)
+    if not studio.changed_parts(ctx, record, body):
+        raise studio.not_ready(
+            "This version is the video as merged. Change a part before publishing."
+        )
+    head = studio.head_explanation(ctx, target_id)
+    if head is None or head.hash != record["explanation"]:
+        raise head_moved(record["explanation"], head.hash if head is not None else None)
+    key = stewards.approval_key(ctx)
+    now = ctx.clock.now()
+    today = now.strftime("%Y-%m-%d")
+    doc = studio.explanation_document(
+        target_id,
+        body["render"]["record"],
+        supersedes=record["explanation"],
+        author=held.pseudonym,
+        date=today,
+    )
+    content = explanationroutes.record_text(doc)
+    checked = explanationroutes.checked(ctx, held, target_id, content)
+    digest = explanationroutes.digest_of(content)
+    chain = f"targets/{target_id}/{explanations.EXPLANATION_DIR}"
+    signed_at = f"{chain}/{explanations.SIGNED_DIR}/{digest}-1.yaml"
+    unsigned = explanations.signature_document(
+        target_id=target_id,
+        version=explanations.Version(digest, Path(f"{chain}/{digest}.yaml"), checked),
+        signer_login=login,
+        date=today,
+    )
+    signature = stewards.sign_record(unsigned, *key)
+    appends.validated(signature, explanations.SIGNATURE_SCHEMA)
+    receipt = explanationroutes.filed(
+        ctx,
+        held,
+        target_id,
+        content,
+        beside={signed_at: str(yaml.safe_dump(signature, sort_keys=False, allow_unicode=True))},
+        extra_body=(
+            f"\nWith it, in the same commit, `{login}`'s signature on it:\n\n`{signed_at}`\n"
+        ),
+    )
+    after = studio.save(
+        ctx,
+        record,
+        record
+        | {
+            "state": studio.PUBLISHED,
+            "reason": None,
+            "published": {
+                "hash": digest,
+                "pr_number": receipt["pr_number"],
+                "pr_url": receipt["pr_url"],
+                "by": login,
+                "at": clockmod.render(now),
+            },
+        },
+    )
     out = {
         "draft": studio.document(ctx, after),
         "pr_number": receipt["pr_number"],

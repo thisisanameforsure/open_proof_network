@@ -420,6 +420,8 @@ WRITE_ROUTES: dict[str, Prepare] = {
     "/studio/drafts/restore": question_write({"target_id": TARGET, "id": "d-0-x", "version": 1}),
     "/studio/drafts/discard": question_write({"target_id": TARGET, "id": "d-0-x"}),
     "/studio/drafts/publish": question_write({"target_id": TARGET, "id": "d-0-x"}),
+    # F41: opening the main video as a draft, read before the web session as F40's writes
+    "/studio/video": question_write({"target_id": TARGET}),
 }
 
 
