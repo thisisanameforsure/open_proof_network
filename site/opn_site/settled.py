@@ -245,7 +245,9 @@ class Settled:
             "An AI system drafted this answer, and a synthetic voice reads it. Drafted with "
             f'<span class="watch-model">{esc(drafted)}</span>.'
             if drafted
-            else f"Written by {esc(doc.get('author'))}, with no model named; "
+            # F40-Q29: a person's own words; every answer clip's pictures are drawn by the
+            # studio's model, so the page says so
+            else f"Words by {esc(doc.get('author'))}; an AI system drew the pictures, and "
             "a synthetic voice reads it."
         )
         prose = "".join(

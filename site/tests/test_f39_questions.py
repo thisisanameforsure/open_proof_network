@@ -239,15 +239,17 @@ def test_an_answer_says_who_asked_and_that_nobody_signed_it(asked: Asked) -> Non
 
 
 def test_an_answer_names_no_model_it_was_not_drafted_with(asked: Asked) -> None:
-    """``drafted_with`` is null for a person's own script; the page then names the filer and
-    claims no AI system."""
+    """``drafted_with`` is null for a person's own script; the page then names the writer and
+    says the pictures were drawn by an AI system, since every answer clip's screens are
+    (F40-Q29, the owner's ruling of 2026-12-07)."""
     shown = next(s for s in asked.site.tv.answers.at if s.answer.hash == asked.viewers)  # type: ignore[union-attr]
     own = replace(
         shown, answer=replace(shown.answer, doc={**shown.answer.doc, "drafted_with": None})
     )
     page = settled.Settled(render.Renderer(asked.site.site, repo_url=outline.REPO), asked.site.tv)
     said = words(page.answer_html(own))
-    assert "AI system" not in said and "opn-studio" in said and "no model named" in said
+    assert "Words by opn-studio; an AI system drew the pictures" in said
+    assert "drafted" not in said.casefold() and "no model named" not in said
     assert "Not signed. It may be wrong." in said
 
 

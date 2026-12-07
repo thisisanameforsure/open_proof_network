@@ -836,6 +836,21 @@ def test_too_few_or_too_many_words_are_said_before_sending(
     assert svc.posts("/studio/drafts") == []
 
 
+def test_the_box_says_to_write_maths_in_words(browser: Browser, built: Built) -> None:
+    """ST-Q27, the owner's ruling of 2026-12-07: the voice reads the words as typed, so the
+    steward is told to write a formula as it is said, and the note is the box's description."""
+    page = opened(browser, built, service(built))
+    entry(page, "q-3").locator(".studio-open").click()
+    page.wait_for_selector(".studio-stopped")
+    note = page.locator(".studio-write-note")
+    assert note.inner_text() == (
+        "The voice reads exactly what you type, so write maths in words, as you would say it:"
+        " \u201cx is at most y\u201d, not TeX."
+    )
+    described = page.locator(".studio-write-text").get_attribute("aria-describedby") or ""
+    assert note.get_attribute("id") in described.split()
+
+
 def test_a_draft_in_hand_offers_no_writing(browser: Browser, built: Built) -> None:
     """The box is for a question the drafter did not answer; a ready draft is edited as it is."""
     svc = service(built)
