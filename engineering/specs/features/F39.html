@@ -89,6 +89,10 @@ explanation's rows (ST-R27, R28, R32), render it in the same sandbox, and publis
 <tr><td>F39-R15</td><td>The page shall never say that people asked a question nobody asked: an answer whose
 <code>asked_by</code> is <code>drafter</code> reads &ldquo;A question the drafter expected&rdquo;, and a count of askers is
 shown only from the service's record of them.</td></tr>
+<tr><td>F39-R16</td><td>On a window wider than 1000&nbsp;px the questions and the ask box shall stand in a column beside the
+player and stay in sight below the paper/video switch wherever the reader is in the video view, with the parts list under
+the player; while a clip plays in the player's place the questions shall stay, without their clips. A narrower window
+reads the player, the questions, then the parts (the owner's request of 2026-12-07; Q15).</td></tr>
 </table>
 
 <h2>5. The contracts</h2>
@@ -156,6 +160,11 @@ pipeline runs, then a clip, captions and a manifest exist, every hash matches, a
 <td><code>tests/test_answer.py</code> in opn-studio</td></tr>
 <tr><td>F39-AC11</td><td>Given the live erdos-753 page, when a seeded question is chosen, then its clip plays and Back
 returns to the video.</td><td><code>engineering/evidence/F39/</code>, a browser check of the live page</td></tr>
+<tr><td>F39-AC12</td><td>Given the rendered page at 1440, when the video view opens, then the questions stand right of the
+player and level with its top, the ask box is in sight, and both stay in sight at every 300&nbsp;px from the player to the
+view's end; with a clip open the questions and the ask box stay and no clip is in sight; at 390 the questions come between
+the player and the parts.</td><td><code>site/tests/test_f39_beside_browser.py</code>,
+<code>site/tests/test_f39_beside.py</code></td></tr>
 </table>
 
 <h2>7. Budgets / limits</h2>
@@ -253,6 +262,16 @@ because the browser's own move to the fragment follows the script's. T9 gives a 
 switch's height and scrolls a pop-in out from behind the switch. The margin is the switch's measured height, 70&nbsp;px
 at every width from 340 to 1440; a taller switch would need the number changed, and the arrival test would say so.
 No fixture test had looked at where anything stood against the switch.</p>
+<p><strong>F39-Q15 &mdash; The questions moved beside the player, reversing Q13's placement (2026-12-07).</strong> The owner
+asked for a way to see the questions asked and answered, and to ask, in video mode; the page had both, about 225&nbsp;px
+under the player with the ask box at the panel's foot, near 1000&nbsp;px down, and the two buttons that bring them up
+show only on a phone. Q13 had put the panel there because the parts list held the mock-up's right column. T10 gives
+the column back to the questions, as <code>R3-753-Watch</code> draws it, and runs the parts list under the player. The
+column sticks at the switch's 70&nbsp;px (Q14), so it is level with the player on arrival; its list scrolls inside it and
+the ask box stays at its foot. Beside a clip the questions stay but their &ldquo;Watch answer&rdquo; buttons do not,
+which keeps R10's rule that nothing in sight leads to another clip; the test that had asserted the panel hidden during
+a clip was restated to that rule. The mock-up's card for the playing part (its result, label and Lean) above the
+questions is not built: the parts list carries that today, and nobody asked for it.</p>
 
 <h2>11. Status</h2>
 <p><strong>status:</strong> done, live 2026-12-04 &middot; <strong>Tasks:</strong> T0 the contract (decisions v3.56,
@@ -279,7 +298,9 @@ targets; the five answers filed through the service as graph #2924&ndash;#2928 a
 no person; the site deployed; AC11 seen in a browser at 1440 and 390 on the live erdos-753 page: marks, the
 clip in the player's place, Back to the same second, nothing behind the switch, no error;
 <code>task-8.txt</code>) &#10003;. Asking, hiding and the verdict row on the live site need a GitHub sign-in
-and are the owner's to try.</p>
+and are the owner's to try. &middot; T10 the questions beside the player (R16; five red on the defect, one
+phone-order guard green before and after; three old-layout assertions restated; 57 F39 tests and 1370 of the site's fast
+tier green; four screenshots; <code>task-10.txt</code>) &#10003;, to go live with the site's next deploy.</p>
 
 <h2>Tasks</h2>
 <table>
@@ -313,6 +334,10 @@ question, and does it show something the video does not&rdquo;, redrawn where it
 <tr><td>F39-T9</td><td>The player and a pop-in stand below the sticky paper/video switch (R10).</td>
 <td><code>site/opn_site/static/{site.css,questions.js}</code>, <code>site/tests/test_f39_questions_browser.py</code></td><td>T5</td>
 <td>the F39 browser file, named with Playwright</td></tr>
+<tr><td>F39-T10</td><td>The questions and the ask box beside the player, sticky; the parts under it (R16; AC12; Q15).</td>
+<td><code>site/opn_site/settled.py</code>, <code>site/opn_site/static/{site.css,questions.js}</code>,
+<code>site/tests/test_f39_beside{,_browser}.py</code>, <code>site/tests/test_f39_questions{,_browser}.py</code></td><td>T9</td>
+<td><code>uv run --frozen --with 'playwright==1.58.0' python -m pytest site/tests/test_f39_beside.py site/tests/test_f39_beside_browser.py</code></td></tr>
 </table>
 </body>
 </html>
