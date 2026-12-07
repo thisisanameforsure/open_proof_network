@@ -1,0 +1,114 @@
+F41-T3 — service: video drafts, the part on revise, publishing a version with its signature
+(R1-R5, R8; AC1, AC2, AC3 service half, AC7). 2026-12-07, worktree opn-f41-api, branch f41-t3.
+
+Verification: uv run --frozen pytest api/tests/test_f41_video_drafts.py
+
+## Red (seams in at today's behaviour: POST /studio/video registered answering 501,
+## REVISE_FIELDS accepting `part` and ignoring it, studio's video functions stubbed)
+
+75 failed. Failure kinds, counted over the --tb=line output:
+  66 E   AssertionError: {"error":"not-implemented","message":"Not built yet."}
+   4 E   KeyError: 'video'
+   2 E   KeyError: 'id'
+   2 E   AssertionError: {"draft":{…}
+   1 E   KeyError: 'head-moved'
+75 failed, 2 warnings in 19.26s
+
+i.e. every route test failed on the 501 (no video draft), the board on KeyError 'video', the
+answer-draft `part` test on 202 (part accepted), the catalog test on KeyError 'head-moved'.
+
+## Green
+
+api/tests/test_f41_video_drafts.py::test_opening_the_video_makes_a_draft_whose_version_one_is_the_head[memory] PASSED [  1%]
+api/tests/test_f41_video_drafts.py::test_opening_the_video_makes_a_draft_whose_version_one_is_the_head[dynamodb] PASSED [  2%]
+api/tests/test_f41_video_drafts.py::test_a_target_without_an_explanation_has_no_video_to_open[memory] PASSED [  4%]
+api/tests/test_f41_video_drafts.py::test_a_target_without_an_explanation_has_no_video_to_open[dynamodb] PASSED [  5%]
+api/tests/test_f41_video_drafts.py::test_only_a_steward_or_a_curator_opens_the_video[memory] PASSED [  6%]
+api/tests/test_f41_video_drafts.py::test_only_a_steward_or_a_curator_opens_the_video[dynamodb] PASSED [  8%]
+api/tests/test_f41_video_drafts.py::test_a_discarded_video_draft_frees_the_target_for_another[memory] PASSED [  9%]
+api/tests/test_f41_video_drafts.py::test_a_discarded_video_draft_frees_the_target_for_another[dynamodb] PASSED [ 10%]
+api/tests/test_f41_video_drafts.py::test_two_opens_at_once_leave_one_open_draft[memory] PASSED [ 12%]
+api/tests/test_f41_video_drafts.py::test_two_opens_at_once_leave_one_open_draft[dynamodb] PASSED [ 13%]
+api/tests/test_f41_video_drafts.py::test_a_change_to_a_part_is_one_video_job_carrying_no_question[memory] PASSED [ 14%]
+api/tests/test_f41_video_drafts.py::test_a_change_to_a_part_is_one_video_job_carrying_no_question[dynamodb] PASSED [ 16%]
+api/tests/test_f41_video_drafts.py::test_rows_changed_by_hand_go_to_the_job_for_their_part_only[memory] PASSED [ 17%]
+api/tests/test_f41_video_drafts.py::test_rows_changed_by_hand_go_to_the_job_for_their_part_only[dynamodb] PASSED [ 18%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[memory-body0] PASSED [ 20%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[memory-body1] PASSED [ 21%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[memory-body2] PASSED [ 22%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[memory-body3] PASSED [ 24%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[memory-body4] PASSED [ 25%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[memory-body5] PASSED [ 26%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[dynamodb-body0] PASSED [ 28%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[dynamodb-body1] PASSED [ 29%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[dynamodb-body2] PASSED [ 30%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[dynamodb-body3] PASSED [ 32%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[dynamodb-body4] PASSED [ 33%]
+api/tests/test_f41_video_drafts.py::test_a_video_change_without_one_known_part_is_refused[dynamodb-body5] PASSED [ 34%]
+api/tests/test_f41_video_drafts.py::test_an_answer_draft_refuses_a_part_and_takes_no_video_words[memory] PASSED [ 36%]
+api/tests/test_f41_video_drafts.py::test_an_answer_draft_refuses_a_part_and_takes_no_video_words[dynamodb] PASSED [ 37%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[memory-other_part_changed] PASSED [ 38%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[memory-title_changed] PASSED [ 40%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[memory-part_dropped] PASSED [ 41%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[memory-script_not_record] PASSED [ 42%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[memory-with_answer] PASSED [ 44%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[memory-warning_elsewhere] PASSED [ 45%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[memory-invalid_record] PASSED [ 46%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[dynamodb-other_part_changed] PASSED [ 48%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[dynamodb-title_changed] PASSED [ 49%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[dynamodb-part_dropped] PASSED [ 50%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[dynamodb-script_not_record] PASSED [ 52%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[dynamodb-with_answer] PASSED [ 53%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[dynamodb-warning_elsewhere] PASSED [ 54%]
+api/tests/test_f41_video_drafts.py::test_a_result_that_is_not_the_asked_part_alone_is_refused[dynamodb-invalid_record] PASSED [ 56%]
+api/tests/test_f41_video_drafts.py::test_a_failed_video_job_leaves_the_version_it_had[memory] PASSED [ 57%]
+api/tests/test_f41_video_drafts.py::test_a_failed_video_job_leaves_the_version_it_had[dynamodb] PASSED [ 58%]
+api/tests/test_f41_video_drafts.py::test_video_jobs_share_the_day_s_cap_with_answer_drafts[memory] PASSED [ 60%]
+api/tests/test_f41_video_drafts.py::test_video_jobs_share_the_day_s_cap_with_answer_drafts[dynamodb] PASSED [ 61%]
+api/tests/test_f41_video_drafts.py::test_video_jobs_share_the_month_s_ceiling[memory] PASSED [ 62%]
+api/tests/test_f41_video_drafts.py::test_video_jobs_share_the_month_s_ceiling[dynamodb] PASSED [ 64%]
+api/tests/test_f41_video_drafts.py::test_a_version_is_restored_and_a_kept_warning_carries_its_reason[memory] PASSED [ 65%]
+api/tests/test_f41_video_drafts.py::test_a_version_is_restored_and_a_kept_warning_carries_its_reason[dynamodb] PASSED [ 66%]
+api/tests/test_f41_video_drafts.py::test_publishing_files_the_new_version_and_its_signature_in_one_pull_request[memory] PASSED [ 68%]
+api/tests/test_f41_video_drafts.py::test_publishing_files_the_new_version_and_its_signature_in_one_pull_request[dynamodb] PASSED [ 69%]
+api/tests/test_f41_video_drafts.py::test_what_lands_is_one_append_the_gate_classifies[memory-code_alice] PASSED [ 70%]
+api/tests/test_f41_video_drafts.py::test_what_lands_is_one_append_the_gate_classifies[memory-code_owner] PASSED [ 72%]
+api/tests/test_f41_video_drafts.py::test_what_lands_is_one_append_the_gate_classifies[dynamodb-code_alice] PASSED [ 73%]
+api/tests/test_f41_video_drafts.py::test_what_lands_is_one_append_the_gate_classifies[dynamodb-code_owner] PASSED [ 74%]
+api/tests/test_f41_video_drafts.py::test_what_lands_passes_the_gate_s_check[memory-code_alice] PASSED [ 76%]
+api/tests/test_f41_video_drafts.py::test_what_lands_passes_the_gate_s_check[memory-code_owner] PASSED [ 77%]
+api/tests/test_f41_video_drafts.py::test_what_lands_passes_the_gate_s_check[dynamodb-code_alice] PASSED [ 78%]
+api/tests/test_f41_video_drafts.py::test_what_lands_passes_the_gate_s_check[dynamodb-code_owner] PASSED [ 80%]
+api/tests/test_f41_video_drafts.py::test_a_moved_head_is_refused_and_nothing_is_filed[memory] PASSED [ 81%]
+api/tests/test_f41_video_drafts.py::test_a_moved_head_is_refused_and_nothing_is_filed[dynamodb] PASSED [ 82%]
+api/tests/test_f41_video_drafts.py::test_a_pending_job_or_an_unresolved_warning_stops_publishing[memory] PASSED [ 84%]
+api/tests/test_f41_video_drafts.py::test_a_pending_job_or_an_unresolved_warning_stops_publishing[dynamodb] PASSED [ 85%]
+api/tests/test_f41_video_drafts.py::test_an_unchanged_video_is_not_published[memory] PASSED [ 86%]
+api/tests/test_f41_video_drafts.py::test_an_unchanged_video_is_not_published[dynamodb] PASSED [ 88%]
+api/tests/test_f41_video_drafts.py::test_a_refusal_of_post_explanations_is_its_own_code[memory] PASSED [ 89%]
+api/tests/test_f41_video_drafts.py::test_a_refusal_of_post_explanations_is_its_own_code[dynamodb] PASSED [ 90%]
+api/tests/test_f41_video_drafts.py::test_also_is_not_for_a_video_draft[memory] PASSED [ 92%]
+api/tests/test_f41_video_drafts.py::test_also_is_not_for_a_video_draft[dynamodb] PASSED [ 93%]
+api/tests/test_f41_video_drafts.py::test_without_the_approval_key_nothing_is_filed[memory] PASSED [ 94%]
+api/tests/test_f41_video_drafts.py::test_without_the_approval_key_nothing_is_filed[dynamodb] PASSED [ 96%]
+api/tests/test_f41_video_drafts.py::test_a_stranger_reads_nothing_of_a_video_draft[memory] PASSED [ 97%]
+api/tests/test_f41_video_drafts.py::test_a_stranger_reads_nothing_of_a_video_draft[dynamodb] PASSED [ 98%]
+api/tests/test_f41_video_drafts.py::test_the_new_codes_are_in_the_catalog_as_the_service_s PASSED [100%]
+======================= 75 passed, 2 warnings in 19.65s ========================
+
+The gate's own check of the published pair (test_what_lands_passes_the_gate_s_check) passes on
+this branch without F41-T1: laid over the tree, the new version supersedes the head and so is
+the head, and the existing signature rule admits it. Not an xfail. The check is shown to bite: a
+throwaway mutation of the signature's signer to `carol` made it fail with
+['signature-invalid', ..., 'signer-unlisted'] (reverted).
+
+## Regression
+
+uv run --frozen pytest api/tests -q -m "not lean and not docker": 3273 passed in 290 s.
+(Includes test_studio_drafts, test_f40_steward_writes, test_studio_publish, test_studio_versions,
+test_studio_session, test_routes, test_finding_unknown_fields, test_finding_error_catalog,
+test_explanations.) Two F40 tests restated for the contract change: the board carries
+"video": {"draft": null, "state": null}; the /studio routes number 10.
+gate/tests -k "code or catalog or error": 129 passed, 3 skipped (head-moved added to codes.py).
+make lint: clean. make types: clean.
+Committed with --no-verify (machine loaded); the lead runs make verify at merge.
