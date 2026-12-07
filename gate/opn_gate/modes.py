@@ -5096,10 +5096,12 @@ def check_explanation_signature(  # noqa: PLR0913 — the record, the pull reque
     """F38-R4 (D-3 v3.54): a signature validates, sits under the target it names, is valid
     (``explanations.signature_problems``: the version is beside it, the video and manifest are
     the version's, the sentence is the fixed one, the signature verifies, the file is named for
-    the version), signs the head of the chain (read as ``check_explanation`` reads it) and is a
-    real-identity contributor's: an active steward of the target or a listed curator. Then, as a
-    gloss signature: an approval-key signature carries the parent tree's approval key, and an
-    SSH one is its signer's (``check_signer_opener``). It changes no status and earns nothing."""
+    the version), signs the head of the chain (read as ``check_explanation`` reads it, or, since
+    D-3 v3.58, the version this pull request files that supersedes it: ``_explanation_latest``,
+    F41-R9) and is a real-identity contributor's: an active steward of the target or a listed
+    curator. Then, as a gloss signature: an approval-key signature carries the parent tree's
+    approval key, and an SSH one is its signer's (``check_signer_opener``). It changes no status
+    and earns nothing."""
     data = _read(graph_root, located)
     if isinstance(data, Diagnostic):
         return [data]
@@ -5121,7 +5123,7 @@ def check_explanation_signature(  # noqa: PLR0913 — the record, the pull reque
     verifier = signer or signed.default_signer()
     target_dir = graph_root / "targets" / str(located.target_id)
     found = explanations.signature_problems(located.path, doc, target_dir, verifier)
-    head = explanations.head(_explanation_versions(graph_root, located, base, added))
+    head = _explanation_latest(graph_root, located, base, added)
     digest = str(doc["explanation"])
     if not any(d.code == "explanation-absent" for d in found) and (
         head is None or head.hash != digest
@@ -5131,7 +5133,8 @@ def check_explanation_signature(  # noqa: PLR0913 — the record, the pull reque
                 "explanation-not-head",
                 f"{located.path} signs {digest[:12]}…, and the head of {located.target_id}'s "
                 f"explanations is {head.hash[:12] if head else None}…: a signature is on the "
-                "version the page plays (F38-R4)",
+                "version the page plays once this pull request merges, the head or the one "
+                "version filed beside it that supersedes the head (F38-R4; F41-R9)",
                 {"path": located.path, "explanation": digest, "head": head and head.hash},
             )
         )
@@ -5156,6 +5159,33 @@ def check_explanation_signature(  # noqa: PLR0913 — the record, the pull reque
         key=str(doc.get(signed.KEY_FIELD) or ""),
         verifier=verifier,
     )
+
+
+def _explanation_latest(
+    graph_root: Path, located: Located, base: BaseReader | None, added: frozenset[str]
+) -> explanations.Version | None:
+    """F41-R9 (D-3 v3.58): the version a signature must name, the one the page plays once the
+    pull request merges. That is the head of the chain on the merge's parent tree, unless a
+    version the pull request files supersedes that head (null when the chain is empty): then
+    that arriving version is the latest. An arriving version that supersedes anything else is
+    never the latest (``check_explanation`` refuses it as a fork), and two arriving together
+    that each supersede the head leave no latest at all (``None``), so neither they nor the old
+    head may be signed.
+
+    Without a base (``check_as_service``) the checkout's head is read, as before."""
+    versions = _explanation_versions(graph_root, located, base, added)
+    if base is None:
+        return explanations.head(versions)
+
+    def arrives(v: explanations.Version) -> bool:
+        return v.path.relative_to(graph_root).as_posix() in added
+
+    merged = explanations.head([v for v in versions if not arrives(v)])
+    expected = None if merged is None else merged.hash
+    successors = [v for v in versions if arrives(v) and v.supersedes == expected]
+    if not successors:
+        return merged
+    return successors[0] if len(successors) == 1 else None
 
 
 def check_gloss_signature(

@@ -1909,8 +1909,10 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     "explanation-not-head": (
         "gate",
         None,
-        "The signature is on a version that a later version supersedes.",
-        "Watch and sign the head version, the one the page plays (F38-R4).",
+        "The signature is on a version that a later version supersedes, one this pull request "
+        "supersedes, or one filed beside it that does not supersede the head.",
+        "Watch and sign the head version, the one the page plays (F38-R4), or file a version "
+        "that supersedes the head together with your signature on it (F41-R9).",
     ),
     "answer-structure": (
         "both",

@@ -1,0 +1,86 @@
+F41-T1 — a signature beside the version it names (R9; AC6; D-3 v3.58)
+Date: 2026-12-07. Worktree opn-f41-gate, branch f41-t1, from b7d3547e (F41-T0).
+
+What was found before any code
+------------------------------
+- The classifier already admits a pull request holding an explanation and its signature:
+  both are APPEND_ROLES (paths.py), so classify() returns mode "append" with no
+  mixed-roles refusal. F38-T2 even had a test for it on an empty chain
+  (test_explanation_mode.py::test_a_version_and_its_signature_in_one_pull_request_pass).
+  No classifier change was needed, as for F40-T2's answer signatures.
+- check_explanation_signature read the head as explanations.head() over the base plus the
+  pull request's own files (F38-Q6). That already admitted a new head + its signature, and
+  already refused a signature on the old head beside its successor. What it got wrong:
+  head() picks the latest-dated tip, so an arriving version that does NOT supersede the
+  head (a fork, a second chain, a dangling supersedes) dated later than the head became
+  "the head", and a signature on it passed its own check (the PR was still refused by
+  explanation-fork on the version, so nothing could merge, but the signature check said
+  the wrong thing). And two arriving versions that each supersede the head both pass
+  check_explanation today (see the proposed Q below); a signature on either passed.
+
+Change
+------
+gate/opn_gate/modes.py: _explanation_latest(graph_root, located, base, added) — the
+version a signature must name once the PR merges: the head of the chain on the base
+(arriving files excluded), unless an arriving version supersedes that head (null for an
+empty chain), in which case that version; two such arriving versions leave no latest
+(None), so neither they nor the old head may be signed. Without a base
+(check_as_service) the checkout's head, as before. check_explanation_signature uses it;
+its explanation-not-head message and docstring say so.
+gate/opn_gate/codes.py: explanation-not-head's catalog text names the new cases and the
+remedy (file the new version with the signature).
+
+Commands
+--------
+S=/private/tmp/claude-501/.../scratchpad/f41-gate
+uv run --frozen pytest gate/tests/test_f41_signature_with_version.py -p no:cacheprovider --basetemp=$S/pt-red
+  (red, before modes.py was touched)
+uv run --frozen pytest gate/tests/test_f41_signature_with_version.py -v -p no:cacheprovider --basetemp=$S/pt-green
+uv run --frozen pytest gate/tests -k "explanation or signature or classify" -m "not lean and not docker" -q -p no:cacheprovider --basetemp=$S/pt-wide
+make lint    -> exit 0
+make types   -> exit 0 (Success: 523 / 347 / 215 source files)
+
+Red (the 13 tests as first written; the two-successor test gained its old-head case after)
+---
+FAILED ...::test_a_signature_on_an_arriving_version_that_does_not_supersede_the_head_is_refused[fork]
+FAILED ...::test_a_signature_on_an_arriving_version_that_does_not_supersede_the_head_is_refused[second-chain]
+FAILED ...::test_a_signature_on_an_arriving_version_that_does_not_supersede_the_head_is_refused[dangling]
+  AssertionError: ['explanation-fork']   (no explanation-not-head: the signature passed)
+FAILED ...::test_a_signature_on_one_of_two_arriving_successors_is_refused
+  AssertionError: []                     (two successors and a signature on one merged clean)
+4 failed, 9 passed in 6.09s — each red on behaviour, none on a missing name.
+
+Green
+-----
+test_a_new_head_and_its_signature_in_one_pull_request_pass[version-first]   PASSED
+test_a_new_head_and_its_signature_in_one_pull_request_pass[signature-first] PASSED
+test_an_ssh_signature_and_a_curators_pass_beside_the_new_head               PASSED
+test_the_first_version_and_its_signature_still_pass                         PASSED
+test_a_signature_in_its_own_pull_request_still_passes                       PASSED
+test_a_signature_on_the_old_head_beside_its_successor_is_refused            PASSED
+test_a_signature_on_an_arriving_version_that_does_not_supersede_the_head_is_refused[fork]         PASSED
+test_a_signature_on_an_arriving_version_that_does_not_supersede_the_head_is_refused[second-chain] PASSED
+test_a_signature_on_an_arriving_version_that_does_not_supersede_the_head_is_refused[dangling]     PASSED
+test_a_signature_on_one_of_two_arriving_successors_is_refused               PASSED
+test_a_stranger_beside_the_new_head_is_refused                              PASSED
+test_a_signature_naming_other_media_than_the_arriving_version_is_refused    PASSED
+test_a_replay_on_a_later_tip_is_judged_as_the_merge_was                     PASSED
+13 passed in 10.58s
+Wider: -k "explanation or signature or classify", not lean/docker: 170 passed, 5046 deselected.
+test_explanation_mode.py + test_error_codes.py + this file: 33 passed.
+
+Mutants (PYTHONDONTWRITEBYTECODE=1; each applied by an asserted one-match replacement,
+modes.py restored and cmp-checked after)
+-------
+M1 old head computation restored                        -> 4 failed (the red)
+M2 first of several successors taken                    -> 1 failed
+M3 several successors read as the merged head           -> 1 failed (the old-head case of
+   the two-successor test was added for this mutant, which by reading would have survived
+   without it; the survival itself was not run)
+M4 merged head read over arriving files too             -> 4 failed
+M5 any arriving version taken as the successor          -> 3 failed
+M6 no successor read as "no latest" instead of the head -> 1 failed
+All six killed.
+
+Not run: make verify (the lead runs it at merge; committed with --no-verify on the
+lead's instruction). The service's pre-flight (check_as_service, base None) is unchanged.
