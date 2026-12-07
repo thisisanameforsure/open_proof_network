@@ -81,30 +81,61 @@ def test_only_a_draft_branch_of_the_studio_repository_assumes_the_role() -> None
     assert set(condition) == {"StringEquals", "StringLike"}
 
 
-def test_the_role_can_voice_and_create_media_and_nothing_else() -> None:
+def test_the_role_can_voice_read_and_create_media_and_nothing_else() -> None:
+    """F41-T2: a video job reads the head's scene code and renders back (sources, media) and
+    files a new sources document, so the role reads, lists and creates; it still replaces and
+    deletes nothing."""
     allowed = sorted(a for s in statements() for a in actions(s))
-    assert allowed == ["polly:SynthesizeSpeech", "s3:PutObject"]
+    assert allowed == [
+        "polly:SynthesizeSpeech",
+        "s3:GetObject",
+        "s3:ListBucket",
+        "s3:PutObject",
+    ]
     assert all(s["Effect"] == "Allow" for s in statements())
 
 
-def test_a_media_write_is_allowed_only_as_a_create() -> None:
+def test_a_write_is_allowed_only_as_a_create_under_media_and_sources() -> None:
     (put,) = [s for s in statements() if "s3:PutObject" in actions(s)]
-    assert put["Resource"] == {"!Sub": "${SiteBucket.Arn}/media/*"}
+    assert put["Resource"] == [
+        {"!Sub": "${SiteBucket.Arn}/media/*"},
+        {"!Sub": "${SiteBucket.Arn}/sources/*"},
+    ]
     # the header must be present; S3 then refuses the write when the key exists (412)
     assert put["Condition"] == {"Null": {"s3:if-none-match": "false"}}
 
 
-def test_the_role_cannot_read_list_delete_or_upload_in_parts() -> None:
+def test_the_role_reads_only_media_and_sources() -> None:
+    (get,) = [s for s in statements() if "s3:GetObject" in actions(s)]
+    assert actions(get) == ["s3:GetObject"]
+    assert get["Resource"] == [
+        {"!Sub": "${SiteBucket.Arn}/media/*"},
+        {"!Sub": "${SiteBucket.Arn}/sources/*"},
+    ]
+    assert "Condition" not in get
+
+
+def test_the_role_may_list_key_names_so_a_missing_key_is_404() -> None:
+    """Without ListBucket S3 answers a missing key 403, which the job cannot tell from a
+    refusal; with it, 404. No prefix condition: AWS does not document that the existence check
+    behind a GetObject carries an s3:prefix, and the bucket's key names are public pages."""
+    (listing,) = [s for s in statements() if "s3:ListBucket" in actions(s)]
+    assert actions(listing) == ["s3:ListBucket"]
+    assert listing["Resource"] == {"!GetAtt": "SiteBucket.Arn"}
+    assert "Condition" not in listing
+
+
+def test_the_role_cannot_delete_upload_in_parts_or_widen() -> None:
     text = SITE.read_text(encoding="utf-8")
     start = text.index("  StudioJobRole:")
     block = text[start : text.index("\nOutputs:", start)]
     for forbidden in (
-        "s3:GetObject",
-        "s3:ListBucket",
         "s3:DeleteObject",
         "s3:AbortMultipartUpload",
+        "s3:PutObjectAcl",
         "s3:*",
         "polly:*",
+        "${SiteBucket.Arn}/*",
     ):
         assert forbidden not in block, forbidden
 
