@@ -19,6 +19,15 @@
 // "Sign and publish" stays disabled, with a list of what is left, until the version in view has
 // a clip, that clip has been played to its end in this visit, and every warning is gone or kept
 // with a reason.
+//
+// The main video (F41-T4; R10-R13; D-36 v3.58). The parts in the left column are controls: the
+// first one chosen opens the video draft (or reads the one already open), and each shows that
+// part's rows, what is said editable and what is drawn in words, with the whole video standing
+// at the part's start and stopping at its end. A request, a one-tap request or rows changed by
+// hand name the part, and a job remakes that part alone. A part counts as played to its end when
+// nine tenths of its span has been played in this visit; since a job reuses every other part's
+// render, that is remembered by the render the manifest names for the part, so a part played
+// once is not asked for again until a job makes it again.
 (function () {
   "use strict";
   var O = window.OPN;
@@ -36,7 +45,8 @@
   var FOR_STEWARDS = "This page is for the stewards of this problem and for curators.";
   var STATES = {
     queued: "Being drafted", drafting: "Being drafted", ready: "Draft to read",
-    declined: "Declined", failed: "Failed", published: "Published"
+    declined: "Declined", failed: "Failed", published: "Published",
+    rendering: "Being made again"
   };
   var KINDS = {
     overrun: "Runs over.", overlap: "Text overlaps.", formula: "A spoken formula.",
@@ -83,6 +93,10 @@
   var timer = null;         // the next read of the draft in view
   var boardTimer = null;    // the next read of a draft the lists say is being made
   var reading = false;      // the board's reads are in flight, one after another
+  var inPart = null;        // the part of the video draft in view (F41-R10)
+  var seen = {};            // a part's render -> true: played to its end in this visit
+  var stopAt = null;        // where the player stops: the end of the part it was started for
+  var wantPart = false;     // play the part in view from its start once the video is checked
 
   var gate = one(".studio-gate");
   var grid = one(".studio-grid");
@@ -107,6 +121,30 @@
   var count = one(".studio-count");
   var sendAsk = one(".studio-send");
   var askOut = one(".studio-ask-out");
+  var workingWords = working.textContent;
+
+  // -- the video draft: its parts, by the script of the version in view ------------------------
+  function isVideo(d) { return !!(d && d.kind === "video"); }
+  function scriptParts(d) {
+    return isVideo(d) && d.script && Array.isArray(d.script.parts) ? d.script.parts : [];
+  }
+  function partOf(id) {
+    return scriptParts(draft).filter(function (p) { return p.id === id; })[0] || null;
+  }
+  // "part 2, “Its title”": its place in the video, and its title as the version in view has it.
+  function partName(id) {
+    var ps = scriptParts(draft);
+    for (var i = 0; i < ps.length; i += 1) {
+      if (ps[i].id === id) { return "part " + (i + 1) + ", “" + String(ps[i].title) + "”"; }
+    }
+    return "part " + String(id);
+  }
+  function partNumber(id) {
+    var ps = scriptParts(draft);
+    for (var i = 0; i < ps.length; i += 1) { if (ps[i].id === id) { return String(i + 1); } }
+    return String(id);
+  }
+  function upper(words) { return words.charAt(0).toUpperCase() + words.slice(1); }
 
   function say(pieces) {
     gate.textContent = "";
@@ -165,6 +203,45 @@
     return all(".studio-part-rows > li[data-row]").filter(function (li) {
       return li.dataset.row === id;
     })[0] || null;
+  }
+
+  // R10: each part of the shell becomes a control, drawn only once the service has said the
+  // viewer may use the Studio. Its number and title move into the button, so the title is still
+  // the one a question's draft quotes.
+  function partControls() {
+    all(".studio-parts > li[data-part]").forEach(function (li) {
+      var head = one(".studio-part-head", li);
+      if (!head || one(".studio-part-open", li)) { return; }
+      var b = button("studio-part-open", "", function () { openPart(li.dataset.part); });
+      while (head.firstChild) { b.appendChild(head.firstChild); }
+      b.appendChild(el("span", { "class": "studio-part-tag", hidden: "" }));
+      head.appendChild(b);
+    });
+  }
+  // What each part's control says of the video draft in view: being made again, changed and
+  // still to play, changed and played, or how many of its warnings are left to settle.
+  function drawPartTags() {
+    var video = isVideo(draft) ? draft : null;
+    var changed = video && Array.isArray(video.changed) ? video.changed : [];
+    all(".studio-parts > li[data-part]").forEach(function (li) {
+      var id = li.dataset.part;
+      var b = one(".studio-part-open", li);
+      var tag = one(".studio-part-tag", li);
+      if (!b || !tag) { return; }
+      if (video && id === inPart) { b.setAttribute("aria-current", "true"); }
+      else { b.removeAttribute("aria-current"); }
+      var words = "";
+      if (video && video.pending && video.pending.part === id) {
+        words = "Being made again";
+      } else if (video && changed.indexOf(id) >= 0) {
+        words = played(id) ? "Changed · played" : "Changed · to play";
+      } else if (video) {
+        var n = (video.warnings || []).filter(function (w) { return w.part === id && !w.kept; }).length;
+        if (n) { words = n + (n === 1 ? " warning" : " warnings") + " to settle"; }
+      }
+      tag.hidden = !words;
+      if (tag.textContent !== words) { tag.textContent = words; }
+    });
   }
 
   function drawLists() {
@@ -288,7 +365,8 @@
   }
 
   function markCurrent() {
-    var id = draft ? String(draft.question) : null;
+    drawPartTags();
+    var id = draft && !isVideo(draft) ? String(draft.question) : null;
     all(".studio-part-qs > li, .studio-questions > li").forEach(function (li) {
       if (id !== null && li.dataset.question === id) {
         li.setAttribute("aria-current", "true");
@@ -348,8 +426,34 @@
     }, function () { O.refusal(openOut, null); });
   }
 
-  // A draft the service just gave, brought into view.
-  function took(r) {
+  // R10: a part of the main video, chosen in the left column. The video draft in view shows it at
+  // once; otherwise the open one is read, or, when there is none, opened (version 1 is the video
+  // as merged, and no job starts). The part is shown and played from its start.
+  function openPart(id) {
+    openOut.textContent = "";
+    if (isVideo(draft) && draft.state !== "published" && partOf(id)) {
+      showPart(id);
+      return;
+    }
+    var known = listing && listing.video && listing.video.draft ? String(listing.video.draft) : "";
+    var asking = known ? readDraft(known)
+      : O.call("POST", "/studio/video", { target_id: target });
+    asking.then(function (r) {
+      if (!r.ok || !r.data || !r.data.draft) { O.refusal(openOut, r); return; }
+      receipt.hidden = true;
+      took(r, id);
+      if (!known) { refresh(); }
+    }, function () { O.refusal(openOut, null); });
+  }
+  function showPart(id) {
+    if (inPart !== id) { selected = null; }
+    inPart = id;
+    draw();
+    playPart(true);
+  }
+
+  // A draft the service just gave, brought into view; for a video draft, at the part `pid`.
+  function took(r, pid) {
     var fresh = !draft || draft.id !== r.data.draft.id;
     draft = r.data.draft;
     readAt[draft.id] = Date.now();
@@ -360,8 +464,17 @@
       publishOut.textContent = "";
       confirmDiscard(false);
       showTab("assistant");
+      inPart = null;
+    }
+    if (isVideo(draft)) {
+      var ps = scriptParts(draft);
+      if (pid && partOf(pid)) { inPart = pid; } else if (!partOf(inPart)) {
+        inPart = ps.length ? String(ps[0].id) : null;
+      }
+      if (pid) { wantPart = true; }
     }
     draw();
+    if (pid) { playPart(true); }
     if (fresh && window.matchMedia && window.matchMedia("(max-width: 899px)").matches) {
       one(".studio-centre").scrollIntoView();
     }
@@ -372,7 +485,10 @@
     ui = null;
     drawn = "";
     clip = { key: null };
+    inPart = null;
+    stopAt = null;
     box.textContent = "";
+    delete box.dataset.part;
     box.hidden = true;
     empty.hidden = false;
     plan();
@@ -381,13 +497,28 @@
   }
 
   function pending() { return !!(draft && draft.pending); }
-  function ready() { return !!(draft && draft.state === "ready" && draft.answer); }
+  // A video draft reads "rendering" while a job makes a part again: it is still the version it
+  // was, to read and to sign once the job is done (F41 section 5).
+  function ready() {
+    if (isVideo(draft)) {
+      return !!(draft.script && (draft.state === "ready" || draft.state === "rendering"));
+    }
+    return !!(draft && draft.state === "ready" && draft.answer);
+  }
   function rendered() {
     if (!draft || !draft.media) { return false; }
     var now = (draft.versions || []).filter(function (v) { return v.n === draft.version; })[0];
     return !now || now.rendered !== false;
   }
   function rowsDirty() {
+    if (isVideo(draft)) {
+      var p = partOf(inPart);
+      if (!ui || !ui.rows || !p) { return false; }
+      var said = p.rows || [];
+      return ui.rows.some(function (r, i) {
+        return !said[i] || r.narration.value !== String(said[i].narration);
+      });
+    }
     if (!ui || !ui.rows || !draft || !draft.answer) { return false; }
     var rows = draft.answer.rows || [];
     return ui.rows.some(function (r, i) {
@@ -405,8 +536,11 @@
     if (!draft || draft.state === "discarded") { close(); return; }
     empty.hidden = true;
     box.hidden = false;
-    var key = [draft.id, draft.version, draft.state].join("/");
-    if (key !== drawn) { build(); drawn = key; }
+    var key = [draft.id, draft.version, draft.state, isVideo(draft) ? inPart : ""].join("/");
+    if (key !== drawn) {
+      if (isVideo(draft)) { buildVideo(); } else { delete box.dataset.part; build(); }
+      drawn = key;
+    }
     drawWarnings();
     drawVersions();
     markCurrent();
@@ -622,6 +756,144 @@
     fillTimes();
   }
 
+  // R10: one part of the video draft: its title and what it says, the whole video standing at
+  // the part's start, the warnings, and the part's rows — what is said, editable, and what is
+  // drawn, in words (a screen changes by a request in words, F41 section 3).
+  function buildVideo() {
+    box.textContent = "";
+    box.dataset.part = String(inPart || "");
+    ui = { state: el("p", { "class": "studio-state" }),
+      note: el("p", { "class": "studio-note", role: "status", hidden: "" }), hints: [] };
+    box.appendChild(ui.state);
+    box.appendChild(ui.note);
+    var p = partOf(inPart);
+    if (!p) { ui.rows = null; return; }
+
+    var head = el("div", { "class": "studio-block studio-part-view" });
+    head.appendChild(el("p", { "class": "col-label" }, "The video, part by part"));
+    head.appendChild(el("h2", { "class": "studio-part-name" },
+      "Part " + partNumber(inPart) + " · " + String(p.title)));
+    if (p.says) { head.appendChild(el("p", { "class": "studio-part-says" }, String(p.says))); }
+    ui.when = el("p", { "class": "studio-part-when" });
+    head.appendChild(ui.when);
+    box.appendChild(head);
+
+    drawClip();
+    box.appendChild(clip.box);
+    var playActs = el("p", { "class": "studio-acts" });
+    ui.playPart = button("btn btn-secondary studio-play-part", "Play this part", function () {
+      playPart(true);
+    });
+    playActs.appendChild(ui.playPart);
+    playActs.appendChild(el("span", { "class": "studio-quiet" },
+      "It plays from the part’s start and stops at its end."));
+    box.appendChild(playActs);
+
+    ui.warnings = el("div", { "class": "studio-warnings" });
+    ui.warned = null;
+    box.appendChild(ui.warnings);
+
+    var script = el("div", { "class": "studio-script" });
+    var heads = el("div", { "class": "studio-rows-head", "aria-hidden": "true" });
+    heads.appendChild(el("span", {}, "Time"));
+    heads.appendChild(editable(el("span", {}, "What is said")));
+    heads.appendChild(el("span", {}, "What is drawn, in words"));
+    script.appendChild(heads);
+    var table = el("div", { "class": "studio-rows" });
+    var count = (p.rows || []).length;
+    ui.rows = (p.rows || []).map(function (r, i) {
+      var n = String(i + 1);
+      var item = {
+        id: String(r.id),
+        screen: String(r.screen),
+        node: el("div", { "class": "studio-row", "data-row": String(r.id) }),
+        narration: area("studio-narration", r.narration, 3, null,
+          "What row " + n + " of " + count + " says")
+      };
+      item.time = button("watch-jump studio-time", "", function () {
+        select(item.id);
+        var t = clip.times ? clip.times[item.id] : undefined;
+        if (clip.video && typeof t === "number") { stopAt = null; clip.video.currentTime = t; }
+      });
+      item.time.hidden = true;
+      item.node.appendChild(item.time);
+      item.node.appendChild(cell("What is said", item.narration));
+      item.node.appendChild(cell("What is drawn, in words",
+        el("p", { "class": "studio-screen-words" }, item.screen)));
+      item.node.addEventListener("focusin", function () { select(item.id); });
+      table.appendChild(item.node);
+      return item;
+    });
+    script.appendChild(table);
+    var rowActs = el("p", { "class": "studio-acts" });
+    ui.rowsOut = el("p", { "class": "form-error studio-rows-out", role: "alert" });
+    ui.rerender = button("btn btn-secondary studio-rerender", "Make this part again with these words",
+      function (b) {
+        var rows = ui.rows.map(function (r) {
+          return { id: r.id, narration: r.narration.value, screen: r.screen };
+        });
+        send(b, "/studio/drafts/revise",
+          { target_id: target, id: draft.id, part: inPart, rows: rows }, ui.rowsOut, took);
+      });
+    rowActs.appendChild(ui.rerender);
+    rowActs.appendChild(el("span", { "class": "studio-quiet" },
+      "Only this part is voiced and drawn again, which takes a few minutes. " +
+      "The rest of the video stays as it is."));
+    script.appendChild(rowActs);
+    script.appendChild(ui.rowsOut);
+    box.appendChild(script);
+
+    ui.versions = el("details", { "class": "studio-versions" });
+    ui.versions.open = versionsOpen;
+    ui.versions.addEventListener("toggle", function () { versionsOpen = ui.versions.open; });
+    box.appendChild(ui.versions);
+
+    if (!selected || !ui.rows.some(function (r) { return r.id === selected; })) {
+      selected = ui.rows.length ? ui.rows[0].id : null;
+    }
+    fillTimes();
+  }
+
+  // -- the part in view, played from its start to its end ---------------------------------------
+  function spanOf(id) { return clip.ok && clip.parts ? clip.parts[id] || null : null; }
+  function endOf(span, v) {
+    var whole = v && isFinite(v.duration) && v.duration > 0 ? v.duration : Infinity;
+    return typeof span.end === "number" ? Math.min(span.end, whole) : whole;
+  }
+  function played(id) {
+    var span = spanOf(id);
+    return !!(span && seen[span.render]);
+  }
+  function playPart(go) {
+    if (!isVideo(draft) || !inPart) { return; }
+    var span = spanOf(inPart);
+    if (!clip.video || !span) { wantPart = true; return; }
+    wantPart = false;
+    var v = clip.video;
+    stopAt = typeof span.end === "number" ? span.end : null;
+    v.currentTime = span.start;
+    if (go) {
+      var started = v.play();
+      if (started && started.catch) { started.catch(function () { /* the player's own button */ }); }
+    }
+  }
+  // Which parts the player has now covered: nine tenths of a part's span, played in this visit.
+  function note(v) {
+    if (!isVideo(draft) || !clip.parts) { return; }
+    var grew = false;
+    Object.keys(clip.parts).forEach(function (id) {
+      var span = clip.parts[id];
+      var end = endOf(span, v);
+      if (!isFinite(end) || end <= span.start || seen[span.render]) { return; }
+      var sum = 0;
+      for (var i = 0; i < v.played.length; i += 1) {
+        sum += Math.max(0, Math.min(end, v.played.end(i)) - Math.max(span.start, v.played.start(i)));
+      }
+      if (sum / (end - span.start) >= WATCHED_SHARE) { seen[span.render] = true; grew = true; }
+    });
+    if (grew) { sync(); }
+  }
+
   // -- the clip, played only once its manifest is the one named ---------------------------------
   function hex(buffer) {
     return Array.prototype.map.call(new Uint8Array(buffer), function (b) {
@@ -636,6 +908,22 @@
       });
     });
     return times;
+  }
+  // The checked manifest's parts: each one's span, and the render it was cut from (its
+  // render_key; for a manifest that names none, the manifest and the part, so it counts once).
+  function partsOf(doc, name) {
+    var list = (doc && Array.isArray(doc.parts) ? doc.parts : []).filter(function (p) {
+      return p && typeof p.id === "string" && typeof p.start === "number" && isFinite(p.start);
+    }).slice().sort(function (a, b) { return a.start - b.start; });
+    var parts = {};
+    list.forEach(function (p, i) {
+      var end = typeof p.end === "number" && isFinite(p.end) ? p.end
+        : i + 1 < list.length ? list[i + 1].start : null;
+      parts[p.id] = { start: p.start, end: end,
+        render: typeof p.render_key === "string" && p.render_key ? "r/" + p.render_key
+          : "m/" + name + "/" + p.id };
+    });
+    return parts;
   }
   function playedShare(v) {
     if (!isFinite(v.duration) || v.duration <= 0) { return 0; }
@@ -683,6 +971,7 @@
     }).then(function (doc) {
       if (mine !== clip) { return; }
       mine.times = timesOf(doc);
+      mine.parts = partsOf(doc, m.manifest);
       mine.ok = true;
       var player = el("div", { "class": "watch-player" });
       var v = el("video", { controls: "", preload: "metadata", playsinline: "",
@@ -694,16 +983,38 @@
         watched[draft.id] = draft.version;
         sync();
       });
+      // F41: a part started from its start stops at its end; a seek out of it lets it run on.
+      v.addEventListener("timeupdate", function () {
+        if (mine !== clip) { return; }
+        if (stopAt !== null && v.currentTime >= stopAt) { stopAt = null; v.pause(); }
+        note(v);
+      });
+      v.addEventListener("seeking", function () {
+        var span = mine === clip && inPart ? spanOf(inPart) : null;
+        if (stopAt !== null && (!span || v.currentTime < span.start - 0.3 ||
+            v.currentTime > stopAt)) { stopAt = null; }
+      });
+      ["pause", "ended"].forEach(function (name) {
+        v.addEventListener(name, function () {
+          if (mine === clip) { note(v); }
+        });
+      });
       mine.video = v;
       player.appendChild(v);
       mine.box.insertBefore(player, gone);
       fillTimes();
+      if (isVideo(draft)) { playPart(wantPart); } // a new version stands at the part in view
       sync();
     }).catch(fail);
   }
 
   function fillTimes() {
     if (!ui || !ui.rows) { return; }
+    if (ui.when) {
+      var span = isVideo(draft) ? spanOf(inPart) : null;
+      var end = span ? endOf(span, clip.video) : Infinity;
+      text(ui.when, span ? clock(span.start) + (isFinite(end) ? "–" + clock(end) : "") : "");
+    }
     ui.rows.forEach(function (r) {
       var t = clip.ok ? clip.times[r.id] : undefined;
       r.time.hidden = typeof t !== "number";
@@ -717,6 +1028,16 @@
   }
 
   // -- the job's warnings: each is cleared by a new version, or kept with a reason --------------
+  // For the video, where a warning is: every warning of the draft is listed in every part, since
+  // each one must be settled before signing.
+  function where(w) {
+    if (!isVideo(draft) || !w.part) { return ""; }
+    var p = partOf(String(w.part));
+    var rows = p && Array.isArray(p.rows) ? p.rows : [];
+    var at = -1;
+    rows.forEach(function (r, i) { if (r.id === w.row) { at = i; } });
+    return "In part " + partNumber(String(w.part)) + (at >= 0 ? ", row " + (at + 1) : "") + ": ";
+  }
   function drawWarnings() {
     if (!ui || !ui.warnings) { return; }
     var list = Array.isArray(draft.warnings) ? draft.warnings : [];
@@ -729,7 +1050,7 @@
       var item = el("div", { "class": "studio-warning", "data-warning": String(i) });
       var says = el("p", { "class": "studio-warning-text" });
       says.appendChild(el("strong", {}, KINDS[w.kind] || KINDS.other));
-      says.appendChild(document.createTextNode(" " + String(w.text)));
+      says.appendChild(document.createTextNode(" " + where(w) + String(w.text)));
       item.appendChild(says);
       if (w.kept) {
         item.appendChild(el("p", { "class": "studio-kept" }, "Kept, because: " + String(w.kept)));
@@ -768,7 +1089,9 @@
     list.sort(function (a, b) { return b.n - a.n; }).forEach(function (v) {
       var li = el("li", { "data-version": String(v.n) });
       li.appendChild(el("span", { "class": "studio-vn" }, "v" + String(v.n)));
-      var what = el("span", { "class": "studio-vwhat" }, String(v.what || ""));
+      var what = el("span", { "class": "studio-vwhat" },
+        (isVideo(draft) && v.part ? "Part " + partNumber(String(v.part)) + " · " : "") +
+        String(v.what || ""));
       if (v.rendered === false) { what.appendChild(el("em", {}, " No clip yet.")); }
       li.appendChild(what);
       li.appendChild(el("span", { "class": "studio-vwho" }, by(v) + " · " + when(v.at)));
@@ -794,7 +1117,9 @@
 
   // -- the assistant: requests and what came of them (R14) --------------------------------------
   function ask(b, words, after) {
-    send(b, "/studio/drafts/revise", { target_id: target, id: draft.id, ask: words }, askOut,
+    var body = { target_id: target, id: draft.id, ask: words };
+    if (isVideo(draft)) { body = { target_id: target, id: draft.id, part: inPart, ask: words }; }
+    send(b, "/studio/drafts/revise", body, askOut,
       function (r) {
         if (after) { after(); }
         took(r);
@@ -809,44 +1134,55 @@
     asks.textContent = "";
     if (!draft) { return; }
     var out = el("p", { "class": "form-error", role: "alert" });
-    (draft.versions || []).filter(function (v) { return v.kind === "revise"; })
-      .forEach(function (v) {
-        var li = el("li", { "data-version": String(v.n) });
-        var head = el("p", { "class": "studio-ask-head" });
-        head.appendChild(el("span", { "class": "studio-ask-who" }, String(v.by)));
-        head.appendChild(el("span", { "class": "studio-ask-at" }, when(v.at)));
-        li.appendChild(head);
-        li.appendChild(el("p", { "class": "studio-ask-text" },
-          v.ask ? String(v.ask) : "Changed the rows by hand."));
-        li.appendChild(el("p", { "class": "studio-ask-what" }, String(v.what || "")));
-        if (v.n === draft.version && draft.state === "ready") {
-          var acts = el("p", { "class": "studio-acts" });
-          if (clip.ok && clip.video) {
-            acts.appendChild(button("btn btn-secondary btn-small studio-play", "Play the result",
-              function () {
-                clip.box.scrollIntoView({ block: "nearest" });
-                clip.video.currentTime = 0;
-                var started = clip.video.play();
-                if (started && started.catch) { started.catch(function () { /* the player's own button */ }); }
-              }));
-          }
-          if (v.n > 1) {
-            var undo = button("btn btn-secondary btn-small studio-undo", "Undo", function (b) {
-              restore(b, v.n - 1, out);
-            });
-            undo.disabled = pending();
-            acts.appendChild(undo);
-          }
-          li.appendChild(acts);
-          li.appendChild(out);
+    var video = isVideo(draft);
+    function onPart(job) {
+      return video && job.part ? "Part " + partNumber(String(job.part)) + ": " : "";
+    }
+    (draft.versions || []).filter(function (v) {
+      return v.kind === (video ? "video" : "revise");
+    }).forEach(function (v) {
+      var li = el("li", { "data-version": String(v.n) });
+      var head = el("p", { "class": "studio-ask-head" });
+      head.appendChild(el("span", { "class": "studio-ask-who" }, String(v.by)));
+      head.appendChild(el("span", { "class": "studio-ask-at" }, when(v.at)));
+      li.appendChild(head);
+      li.appendChild(el("p", { "class": "studio-ask-text" },
+        onPart(v) + (v.ask ? String(v.ask) : "Changed the rows by hand.")));
+      li.appendChild(el("p", { "class": "studio-ask-what" }, String(v.what || "")));
+      if (v.n === draft.version && draft.state === "ready") {
+        var acts = el("p", { "class": "studio-acts" });
+        if (clip.ok && clip.video) {
+          acts.appendChild(button("btn btn-secondary btn-small studio-play", "Play the result",
+            function () {
+              clip.box.scrollIntoView({ block: "nearest" });
+              if (video && v.part && partOf(String(v.part))) {
+                // the part the change was made to, from its start to its end
+                if (inPart !== String(v.part)) { showPart(String(v.part)); return; }
+                playPart(true);
+                return;
+              }
+              clip.video.currentTime = 0;
+              var started = clip.video.play();
+              if (started && started.catch) { started.catch(function () { /* the player's own button */ }); }
+            }));
         }
-        asks.appendChild(li);
-      });
+        if (v.n > 1) {
+          var undo = button("btn btn-secondary btn-small studio-undo", "Undo", function (b) {
+            restore(b, v.n - 1, out);
+          });
+          undo.disabled = pending();
+          acts.appendChild(undo);
+        }
+        li.appendChild(acts);
+        li.appendChild(out);
+      }
+      asks.appendChild(li);
+    });
     var job = draft.pending;
-    if (job && job.kind === "revise") {
+    if (job && job.kind === (video ? "video" : "revise")) {
       var waiting = el("li", { "class": "studio-ask-pending" });
       waiting.appendChild(el("p", { "class": "studio-ask-text" },
-        job.ask ? String(job.ask) : "Changed the rows by hand."));
+        onPart(job) + (job.ask ? String(job.ask) : "Changed the rows by hand.")));
       asks.appendChild(waiting);
     }
   }
@@ -869,7 +1205,32 @@
   });
 
   // -- signing (R16) ------------------------------------------------------------------------------
+  // R12 for the video: a job running; each part a job changed, not yet played to its end in this
+  // visit; a warning neither gone nor kept; and rows changed here and not sent.
+  function leftOfVideo() {
+    var out = [];
+    if (pending()) {
+      out.push(upper(partName(String(draft.pending.part))) + ", is still being made again.");
+    } else if (!rendered()) {
+      out.push("This version has no video yet.");
+    } else if (clip.failed) {
+      out.push("The video could not be checked, so it cannot be played here.");
+    } else {
+      (Array.isArray(draft.changed) ? draft.changed : []).forEach(function (id) {
+        if (!played(String(id))) { out.push("Play " + partName(String(id)) + ", to its end."); }
+      });
+    }
+    var open = (draft.warnings || []).filter(function (w) { return !w.kept; }).length;
+    if (open) {
+      out.push(open + (open === 1 ? " warning" : " warnings") + " to clear, or to keep with a reason.");
+    }
+    if (!pending() && rowsDirty()) {
+      out.push("You have changes on this page that are not saved or sent.");
+    }
+    return out;
+  }
   function left() {
+    if (isVideo(draft)) { return leftOfVideo(); }
     var out = [];
     if (pending()) {
       out.push("The job is still running.");
@@ -892,7 +1253,7 @@
 
   function drawAlso() {
     var list = one("ul", also);
-    var others = draft ? questions().filter(function (q) {
+    var others = draft && !isVideo(draft) ? questions().filter(function (q) {
       return !q.answer && q.id !== draft.question;
     }) : [];
     var key = (draft ? draft.id : "") + "/" + others.map(function (q) { return q.id; }).join(",");
@@ -938,7 +1299,8 @@
     var more = questions().filter(function (q) {
       return mine[q.id] === true && !q.answer && q.id !== draft.question;
     }).map(function (q) { return q.id; });
-    if (more.length) { body.also = more; }
+    if (more.length && !isVideo(draft)) { body.also = more; }
+    var video = isVideo(draft);
     send(publish, "/studio/drafts/publish", body, publishOut, function (r) {
       receipt.textContent = "";
       // The answer is a pull request until it merges, and the video's page shows nothing of it
@@ -950,8 +1312,8 @@
       } else {
         receipt.appendChild(document.createTextNode(pr));
       }
-      receipt.appendChild(document.createTextNode(
-        ". It shows on the video once it merges."));
+      receipt.appendChild(document.createTextNode(video
+        ? ". The problem page plays it once it merges." : ". It shows on the video once it merges."));
       receipt.hidden = false;
       if (r.data && r.data.draft) { took(r); } else { draft.state = "published"; draw(); }
       refresh();
@@ -963,10 +1325,20 @@
     var d = draft;
     var busy = pending();
     var open = ready();
+    var video = isVideo(d);
     signBox.hidden = !open;
-    none.hidden = !!(d && d.answer);
+    all(".studio-sign-for").forEach(function (p) {
+      p.hidden = p.dataset.for !== (video ? "video" : "answer");
+    });
+    none.hidden = !!(d && (video ? d.script : d.answer));
     request.hidden = !open;
     working.hidden = !(d && (busy || d.state === "queued" || d.state === "drafting"));
+    // F41-R11: while a job runs, which part is being made again, and that nothing else may be asked.
+    var job = video && busy ? partName(String(d.pending.part)) : "";
+    var says = job ? upper(job) + ", is being made again. This takes a few minutes. " +
+      "Nothing more can be asked of the video until it is done." : workingWords;
+    if (working.textContent !== says) { working.textContent = says; }
+    drawPartTags();
     drawAsks();
     count.textContent = askBox.value.length + " / " + ASK_MAX;
     sendAsk.disabled = !open || busy || !askBox.value.trim();
@@ -975,7 +1347,9 @@
     if (!d) { return; }
 
     var words = STATES[d.state] || String(d.state);
-    if (d.state === "ready") { words += " · version " + String(d.version); }
+    if (d.state === "ready" || (video && d.state === "rendering")) {
+      words += " · version " + String(d.version);
+    }
     if (d.state === "published" && d.published) {
       if (d.published.by) { words += " · signed by " + String(d.published.by); }
       if (d.published.pr_number) {
@@ -993,20 +1367,23 @@
       var fixed = !open || busy;
       ui.rows.forEach(function (r, i) {
         r.narration.readOnly = fixed;
-        r.screen.readOnly = fixed;
+        if (r.screen && typeof r.screen === "object") { r.screen.readOnly = fixed; }
         r.node.classList.toggle("selected", r.id === selected);
         if (r.id === selected && open) {
-          tapRow.textContent = "About row " + (i + 1) + " of " + ui.rows.length + ": “" +
-            cut(r.narration.value, 80) + "”";
+          tapRow.textContent = "About " + (video ? "part " + partNumber(inPart) + ", " : "") +
+            "row " + (i + 1) + " of " + ui.rows.length + ": “" + cut(r.narration.value, 80) + "”";
         }
       });
-      ui.question.readOnly = fixed;
-      ui.text.readOnly = fixed;
+      if (ui.question) { ui.question.readOnly = fixed; }
+      if (ui.text) { ui.text.readOnly = fixed; }
       ui.hints.forEach(function (h) { h.hidden = fixed; });
       ui.rerender.hidden = !open;
-      ui.save.hidden = !open;
       ui.rerender.disabled = busy || !(rowsDirty() || !rendered());
-      ui.save.disabled = busy || !wordsDirty();
+      if (ui.save) {
+        ui.save.hidden = !open;
+        ui.save.disabled = busy || !wordsDirty();
+      }
+      if (ui.playPart) { ui.playPart.disabled = !(clip.ok && clip.video && spanOf(inPart)); }
       (ui.restores || []).forEach(function (b) { b.disabled = busy; });
     }
     if (!open) { return; }
@@ -1102,6 +1479,7 @@
       }
       if (!r.ok || !r.data) { say([O.errorText(r)]); return; }
       listing = r.data;
+      partControls();
       drawLists();
       sync();
       gate.hidden = true;
