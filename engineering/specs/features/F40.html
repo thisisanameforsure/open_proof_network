@@ -124,19 +124,34 @@ per target that has questions.</td></tr>
 <tr><td>F40-R22</td><td><code>/me/</code> shall show both lists, each item a link: to the Studio, and to the video at
 the question. The questions panel shall link a steward or curator to the Studio, and shall tell an asker that a draft
 answer is being made for the stewards only when the service says one was started.</td></tr>
+<tr><td colspan="2"><em>The steward's own words (the owner's request of 2026-12-07)</em></td></tr>
+<tr><td>F40-R23</td><td>When a question's draft is declined or failed, the Studio shall
+offer to write the answer instead, beside "Start again": one box for the answer as it is to be spoken, 12 to 240 words, and the service shall
+start a <code>write</code> job with that text, under R1's cap and ceiling.</td></tr>
+<tr><td>F40-R24</td><td>A <code>write</code> job shall keep the steward's words: the clip's rows, read in order, shall be
+the steward's text word for word, split into rows of 12 to 30 words, at most eight; the model shall be asked only for
+the question as the clip answers it, the statements, each row's screen and its context flag, and where the rows break;
+it shall not decline. A result whose rows differ from the steward's words is a failure, never a draft. The answer's
+prose is the steward's text.</td></tr>
+<tr><td>F40-R25</td><td>A draft started from the steward's words shall be version 1 by that steward, of kind
+<code>write</code>; once ready it shall be read, changed and published as any draft is (R13&ndash;R18).</td></tr>
+<tr><td>F40-R26</td><td>The record of an answer whose words a steward wrote shall say so: <code>drafted_with</code> is
+null (a person's own script, as <code>explanation-answer/v1</code> defines it), and the page names its author as the
+one who wrote it (Q29).</td></tr>
 </table>
 
 <h2>5. The contracts</h2>
 <p><strong>The job's input</strong> (<code>job/input.json</code> on branch <code>draft/&lt;job id&gt;</code> of
 <code>settings.studio_repo</code>; the workflow <code>settings.studio_workflow</code> is dispatched on that branch with
 <code>inputs={"job_id": …}</code>):</p>
-<pre>{"schema": "studio-job/v1", "id": "&lt;job id&gt;", "kind": "draft" | "revise",
+<pre>{"schema": "studio-job/v1", "id": "&lt;job id&gt;", "kind": "draft" | "revise" | "write",
  "target": "&lt;target id&gt;", "graph_commit": "&lt;40 hex&gt;",
  "budget": {"model": 4.0, "voice": 0.5},                    dollars this job may spend
  "question": {"text": "…", "part": "p4", "row": "p4r3", "t": 143.2},
  "answered_here": [{"hash": "&lt;64 hex&gt;", "question": "…", "text": "…"}],   merged answers at that part
  "draft": null | {"answer": ANSWER, "scene": "&lt;python source&gt;"},          revise: the version to change
- "request": null | {"ask": "…" | null, "rows": [{"id", "narration", "screen"}] | null}}</pre>
+ "request": null | {"ask": "…" | null, "rows": [{"id", "narration", "screen"}] | null},
+ "written": null | {"text": "…"}}                    write: the steward's words, 12 to 240</pre>
 <p><code>ANSWER</code> is the studio's answer file without its target:
 <code>{"at": {"part", "row"}, "question", "text", "statements": [ids], "rows": [{"id", "narration", "screen",
 "context", "speaks_formula"}]}</code>.</p>
@@ -161,12 +176,12 @@ at most 1 MiB):</p>
  "state": "queued" | "drafting" | "ready" | "declined" | "failed" | "published" | "discarded",
  "reason": null | "…", "same_as": null | "&lt;hash&gt;",
  "version": 3,
- "versions": [{"n": 1, "by": "drafter" | "&lt;login&gt;", "at": "&lt;ISO 8601&gt;", "kind": "draft" | "words" | "revise" | "restore",
+ "versions": [{"n": 1, "by": "drafter" | "&lt;login&gt;", "at": "&lt;ISO 8601&gt;", "kind": "draft" | "write" | "words" | "revise" | "restore",
                "ask": null | "…", "what": "…", "rendered": true}],
  "answer": ANSWER | null, "at_explanation": "&lt;hash&gt;",
  "media": null | {"video", "manifest", "captions", "seconds"},     of the current version; null when it is not rendered
  "warnings": [{"row", "kind", "text", "kept": null | "&lt;reason&gt;"}],
- "pending": null | {"kind": "draft" | "revise", "since": "&lt;ISO 8601&gt;", "ask": null | "…", "run": null | "&lt;url&gt;"},
+ "pending": null | {"kind": "draft" | "write" | "revise", "since": "&lt;ISO 8601&gt;", "ask": null | "…", "run": null | "&lt;url&gt;"},
  "published": null | {"hash", "pr_number", "pr_url", "by", "at"}}</pre>
 <p><strong>The routes</strong> (JSON; the session cookie of F23, <code>Origin</code> and <code>X-OPN-Web: 1</code>;
 every one refuses a signed-out caller with 401 <code>not-signed-in</code>, anyone who is neither a steward of the
@@ -179,7 +194,8 @@ target nor a curator with 403 <code>not-a-steward</code>, and a bearer token as 
        "answers": [{"hash", "part", "row", "question", "asked_by", "author", "signed_by": [logins]}]}   merged, shown
 GET  /studio/draft?target_id=&lt;id&gt;&amp;id=&lt;draft id&gt;      200 {"draft": DRAFT}   404 draft-unknown
      A pending job is advanced by this read, at most once in ten seconds for one draft.
-POST /studio/drafts          {"target_id", "question"}                202 {"draft": DRAFT}
+POST /studio/drafts          {"target_id", "question", "write"?}     202 {"draft": DRAFT}
+     write: the steward's words, which start a write job (R23); fewer than 12 or more than 240 words is 400 draft-invalid
      404 question-unknown · 409 draft-exists (a draft that is not declined, failed or discarded) ·
      429 drafts-capped (the day's cap, or the month's ceiling; the message says which) · 502 dispatch-failed
 POST /studio/drafts/words    {"target_id", "id", "question"?, "text"?}      200 {"draft": DRAFT}   400 draft-invalid
@@ -246,6 +262,17 @@ an unsigned one says so.</td><td><code>site/tests/test_f40_me_browser.py</code>,
 <tr><td>F40-AC14</td><td>Given the live site, when the owner's own question on erdos-753 is drafted, reviewed and
 published, then its clip plays on the page under the owner's signature and <code>/me/</code> said so.</td>
 <td><code>engineering/evidence/F40/</code>, a browser check of the live page</td></tr>
+<tr><td>F40-AC15</td><td>Given a declined draft, when the steward writes 12 to 240 words and sends them, then a
+<code>write</code> job is dispatched with the text, and the draft's version 1 is theirs, of kind <code>write</code>;
+11 or 241 words are refused <code>draft-invalid</code> and nothing is dispatched.</td>
+<td><code>api/tests/test_f40_steward_writes.py</code></td></tr>
+<tr><td>F40-AC16</td><td>Given a <code>write</code> input and a model that changes, adds or drops a word, then the
+result is <code>failed</code>; given one that keeps every word, then the result is <code>ready</code> with the
+steward's words as its rows and its prose, and <code>drafted_with</code> null.</td>
+<td>opn-studio <code>tests/test_write.py</code></td></tr>
+<tr><td>F40-AC17</td><td>Given the Studio with a declined draft, when the steward writes the answer and sends it, then
+the page shows it being drafted; with too few or too many words the page says so before sending.</td>
+<td><code>site/tests/test_f40_studio_browser.py</code></td></tr>
 </table>
 
 <h2>7. Budgets / limits</h2>
@@ -372,10 +399,20 @@ saying which is which.</td></tr>
 <tr><td>F40-Q28</td><td><strong>A signature the site cannot read leaves its answer shown as not signed</strong>,
 with a warning in the build, and does not stop the site (one bad record never decides whether the site has
 pages).</td></tr>
+<tr><td>F40-Q29</td><td><strong>How a steward-written answer is labelled</strong> (the owner's to settle). Its words
+are the steward's and its screens are drawn by the studio's model. <code>explanation-answer/v1</code> defines
+<code>drafted_with</code> as the model that drafted the <em>script</em>, null for a person's own, so the record sets it
+null and needs no new version; the page then says &ldquo;Drafted by &lt;author&gt;, with no model named&rdquo;. Built
+that way; the alternative is a sentence that also says an AI system drew the screens, which is a site change and no
+record change.</td></tr>
+<tr><td>F40-Q30</td><td><strong>The model still words the question and draws the screens</strong> of a steward's
+answer, and may not decline it: the steward has already decided the question deserves an answer. The viewer's
+question reaches the model as in a <code>draft</code> job, as quoted material. A steward's text the model cannot split
+into rows of 12 to 30 words without changing a word fails with that reason, and the steward rewrites it.</td></tr>
 </table>
 
 <h2>11. Status</h2>
-<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T8 ✓ (the job's role in the site stack, the service's four settings as stack parameters, the three C8 entries, 6 tests red then green, both templates validated by CloudFormation; <code>engineering/evidence/F40/task-8.txt</code>; the deploy smoke asks <code>GET /studio</code> signed out and wants <code>401 not-signed-in</code>, printing the status and the code only: the seam first, red 6 on the missing check, green 7, and <code>401 not-signed-in</code> from the live service after the deploy of 67b79b04; <code>task-8-smoke.txt</code>; the change sets wait for T9) · T2 ✓ (gate: the role, the check with eleven refusals, three new codes, the reader <code>answers.signatures</code>; an answer and its signature pass in one pull request, in both file orders; 21 tests, red 15 on a seam, 15 of 15 mutants killed; <code>task-2.txt</code>) · T3 ✓ (service: drafts and versions in both stores, the job started as a pushed branch and a dispatch and collected on a steward's read, the automatic start with the day's cap and the month's ceiling, eight routes; 135 tests, red 131; <code>task-3.txt</code>) · T4 ✓ (publish as one pull request of the answer and its signature, checked by the gate's own classify and check in both file orders; the two session lists with no host read added; 44 tests, red 42, 8 mutants caught; <code>task-4.txt</code>) · T6 ✓ (site: <code>/problems/&lt;id&gt;/studio/</code>, a static shell filled after sign-in, ported from the board as Q3, Q4 and Q25 say; every pending draft read so its state turns; 64 browser tests and 7 static, red 36 then 12 on the follow-up, 21 of 21 mutants killed, captures at 1440 and 390 looked at; <code>task-6.txt</code>, <code>task-6-followup.txt</code>) · T7 ✓ (the two lists on <code>/me/</code>, the panel's link and line, the signer on each answer through the gate's reader; 27 browser tests, 12 of 12 mutants; <code>task-7.txt</code>) · T5 ✓ in opn-studio (S03-T1 to T4, merged to its <code>main</code> as 7bdcade: the job command, drafting from a question, revising, credentials from the environment's own chain, the sealed runner fixed for a Linux runner, <code>draft.yml</code>; both tiers green on a hosted runner, run 47375792105; the service's real job inputs pass the job's check and the job's results pass the service's, each run against the other's code; <code>task-5.txt</code>; the workflow itself first runs in T9) · T9 todo</p>
+<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (the spec, decisions v3.57, <code>PROTOCOL_VERSION</code> 3.57, the nine routes registered as stubs; <code>engineering/evidence/F40/task-0.txt</code>) · T1 ✓ (<code>explanation-answer-signature/v1</code> pinned, goldens) · T8 ✓ (the job's role in the site stack, the service's four settings as stack parameters, the three C8 entries, 6 tests red then green, both templates validated by CloudFormation; <code>engineering/evidence/F40/task-8.txt</code>; the deploy smoke asks <code>GET /studio</code> signed out and wants <code>401 not-signed-in</code>, printing the status and the code only: the seam first, red 6 on the missing check, green 7, and <code>401 not-signed-in</code> from the live service after the deploy of 67b79b04; <code>task-8-smoke.txt</code>; the change sets wait for T9) · T2 ✓ (gate: the role, the check with eleven refusals, three new codes, the reader <code>answers.signatures</code>; an answer and its signature pass in one pull request, in both file orders; 21 tests, red 15 on a seam, 15 of 15 mutants killed; <code>task-2.txt</code>) · T3 ✓ (service: drafts and versions in both stores, the job started as a pushed branch and a dispatch and collected on a steward's read, the automatic start with the day's cap and the month's ceiling, eight routes; 135 tests, red 131; <code>task-3.txt</code>) · T4 ✓ (publish as one pull request of the answer and its signature, checked by the gate's own classify and check in both file orders; the two session lists with no host read added; 44 tests, red 42, 8 mutants caught; <code>task-4.txt</code>) · T6 ✓ (site: <code>/problems/&lt;id&gt;/studio/</code>, a static shell filled after sign-in, ported from the board as Q3, Q4 and Q25 say; every pending draft read so its state turns; 64 browser tests and 7 static, red 36 then 12 on the follow-up, 21 of 21 mutants killed, captures at 1440 and 390 looked at; <code>task-6.txt</code>, <code>task-6-followup.txt</code>) · T7 ✓ (the two lists on <code>/me/</code>, the panel's link and line, the signer on each answer through the gate's reader; 27 browser tests, 12 of 12 mutants; <code>task-7.txt</code>) · T5 ✓ in opn-studio (S03-T1 to T4, merged to its <code>main</code> as 7bdcade: the job command, drafting from a question, revising, credentials from the environment's own chain, the sealed runner fixed for a Linux runner, <code>draft.yml</code>; both tiers green on a hosted runner, run 47375792105; the service's real job inputs pass the job's check and the job's results pass the service's, each run against the other's code; <code>task-5.txt</code>; the workflow itself first runs in T9) · T9 todo · T11 ✓ (service: <code>POST /studio/drafts</code> with <code>write</code> starts a <code>write</code> job carrying the words, 12 to 240 of them, and a draft job's input is unchanged; version 1 is the steward's, of kind <code>write</code>; 20 tests on both stores, red on the missing kind; <code>task-11.txt</code>) · T10, T12, T13 todo</p>
 
 <h2>Tasks</h2>
 <table>
@@ -412,6 +449,16 @@ the environment's own chain, the sealed runner on a Linux runner, the workflow (
 <td><code>uv run --frozen pytest site/tests/test_f40_studio_role.py api/tests/test_f40_smoke_studio.py</code>; a change set read before it is executed</td></tr>
 <tr><td>F40-T9</td><td>Live: the grants, the deploys, the re-pin, and the owner's question drafted, reviewed and
 published (AC14).</td><td>—</td><td>T2–T8</td><td>the live page and <code>engineering/evidence/F40/</code></td></tr>
+<tr><td>F40-T10</td><td>Studio job: the <code>write</code> kind (R24, R26; AC16).</td><td>opn-studio
+<code>studio/{job,write}.py</code>, <code>tests/test_write.py</code></td><td>T4</td><td>opn-studio <code>make test</code></td></tr>
+<tr><td>F40-T11</td><td>Service: <code>POST /studio/drafts</code> with <code>write</code> (R23, R25; AC15).</td>
+<td><code>api/opn_api/studio.py</code>, <code>api/tests/test_f40_steward_writes.py</code></td><td>T3</td>
+<td><code>uv run --frozen pytest api/tests/test_f40_steward_writes.py</code></td></tr>
+<tr><td>F40-T12</td><td>Site: write the answer yourself, in the Studio (R23; AC17).</td>
+<td><code>site/opn_site/static/{studio.js,site.css}</code>, <code>site/tests/test_f40_studio_browser.py</code></td><td>T6</td>
+<td>the Playwright file</td></tr>
+<tr><td>F40-T13</td><td>Live: the owner writes the answer to their own declined question, reviews, signs and publishes it
+(AC14 by this route).</td><td>&mdash;</td><td>T10&ndash;T12</td><td>the live page and <code>engineering/evidence/F40/</code></td></tr>
 </table>
 </body>
 </html>
