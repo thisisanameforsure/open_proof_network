@@ -1,0 +1,15 @@
+F41-T6 — merged, deployed, re-pinned, rendered, site live
+
+- opn-studio #4 (video kind) merged after CI verify pass (8m18s).
+- network #170 merged as f8135d30 after fast tier, harness and lean tier (2h8m) all passed;
+  prose scan over the branch: 0 hits in 2691 added lines. api-deploy: success.
+  POST /studio/video unauthenticated -> 401 (a made-up /studio/ route -> 404): the route is live.
+- tag gate-f8135d30, image-publish run 48001041531: plain sha256:34108305…, mathlib sha256:2d1cd3ad…
+- graph re-pin 6148acc4 (owner's word): 945 gate-specs + devcontainer, checked; pregate on
+  tutorial/tutorial-and-swap at the new pin: steps 1, 2, 4-8 passed, verdict pass.
+  The push's gate run dispatched render (48008544053, success): graph 208a181c, 'gate: render f8135d301d2c'.
+- site-deploy dispatched: success at f8135d30; the live site names graph 208a181c; info.json protocol_version 3.58;
+  live /studio.js byte-identical to f8135d30's; /problems/erdos-753/studio/ 200.
+
+Seen on the way: GitHub's Actions incident of 2026-12-07 ~19:00Z dropped the first push events of both
+repositories (no run created); a re-push started them once Actions recovered.
