@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from opn_api import clock as clockmod
+from opn_api import explanations as explanationroutes
 from opn_api import frontier, pending, session
 from opn_api import identity as identitymod
 from opn_api.app import ApiError, host_budget_refusal
@@ -101,17 +102,24 @@ JOB_REVISE = "revise"
 # R23-R25: a steward's own words made into the clip; like a draft, it makes the first version
 JOB_WRITE = "write"
 FIRST_KINDS = frozenset({JOB_DRAFT, JOB_WRITE})
+# F41-R2: a change to one part of the main video; and the first version of a video draft, the
+# head as merged, which no job makes
+JOB_VIDEO = "video"
+VERSION_OPEN = "open"
 WRITE_WORDS = (12, 240)  # the steward's words, fewest and most (R23)
 VERSION_WORDS = "words"
 VERSION_RESTORE = "restore"
 QUEUED, DRAFTING, READY = "queued", "drafting", "ready"
+#: F41 §5: what a video draft's page reads while a job is making a part again. Never stored: the
+#: draft stays ``ready`` at the version it has, as an answer draft does while it is revised.
+RENDERING = "rendering"
 DECLINED, FAILED, PUBLISHED, DISCARDED = "declined", "failed", "published", "discarded"
 #: The states in which a question's draft may be started again (R6).
 ENDED = (DECLINED, FAILED, DISCARDED)
 WARNING_KINDS = ("overrun", "overlap", "formula", "other")
 YAML_SUFFIXES = (".yaml", ".yml")
 
-DRAFT_ID_RE = re.compile(r"^d-[0-9A-HJKMNP-TV-Z]{26}$")
+DRAFT_ID_RE = re.compile(r"^[dv]-[0-9A-HJKMNP-TV-Z]{26}$")  # d- an answer's, v- a video's
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 
 RESULT_KEYS = frozenset(
@@ -315,24 +323,31 @@ def job_input(  # noqa: PLR0913 — one argument per field of the job's input
     *,
     job_id: str,
     kind: str,
-    question: Question,
+    question: Question | None,
     graph_commit: str,
     answered_here: list[dict[str, Any]],
     draft: dict[str, Any] | None,
     request: dict[str, Any] | None,
     written: str | None = None,
+    target_id: str | None = None,
+    video: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """``studio-job/v1`` (§5). The asker is not in it (R3): ``question.by`` is never read here.
     ``written`` is a key of a ``write`` job's input alone: the studio reads its input strictly,
-    so every other job's is exactly what it was before the kind existed."""
+    so every other job's is exactly what it was before the kind existed. A ``video`` job
+    (F41 §5) has no question and carries ``written: null`` and ``video``, the head, the manifest
+    and script of the version being changed and the one part to change."""
+    target = question.target_id if question is not None else target_id
     doc: dict[str, Any] = {
         "schema": JOB_SCHEMA,
         "id": job_id,
         "kind": kind,
-        "target": question.target_id,
+        "target": target,
         "graph_commit": graph_commit,
         "budget": dict(BUDGET),
-        "question": {
+        "question": None
+        if question is None
+        else {
             "text": question.text,
             "part": question.part,
             "row": question.row,
@@ -344,23 +359,31 @@ def job_input(  # noqa: PLR0913 — one argument per field of the job's input
     }
     if written is not None:
         doc["written"] = {"text": written}
+    if video is not None:
+        doc["written"] = None
+        doc["video"] = video
     return doc
 
 
 def start_job(  # noqa: PLR0913 — one job, every input it may carry by name
     ctx: Context,
-    question: Question,
+    question: Question | None,
     *,
     kind: str,
     draft: dict[str, Any] | None = None,
     request: dict[str, Any] | None = None,
     written: str | None = None,
     by: str | None = None,
+    target_id: str | None = None,
+    video: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Start one job for ``question`` and answer it as a draft's ``pending``; or refuse with
     nothing running and nothing counted: 429 ``drafts-capped`` (drafting off, the month's
     ceiling, the day's cap), 502 ``dispatch-failed`` (no studio repository, the record's commit
-    unknown, the host refusing), 503 when the host's budget is spent."""
+    unknown, the host refusing), 503 when the host's budget is spent. A ``video`` job (F41-R2)
+    has no question: it names ``target_id``, carries ``video`` and counts against the same day
+    and month (R4)."""
+    target = question.target_id if question is not None else str(target_id)
     check_open(ctx)
     settings = ctx.settings
     frontier.pin_head(ctx)
@@ -370,14 +393,18 @@ def start_job(  # noqa: PLR0913 — one job, every input it may carry by name
             "The record's current commit could not be read, so no draft was started. Try again "
             "in a minute."
         )
-    here = [
-        {"hash": a["hash"], "question": a["question"], "text": a["text"]}
-        for a in shown_answers(ctx, question.target_id)
-        if a["part"] == question.part
-    ]
+    here = (
+        []
+        if question is None
+        else [
+            {"hash": a["hash"], "question": a["question"], "text": a["text"]}
+            for a in shown_answers(ctx, question.target_id)
+            if a["part"] == question.part
+        ]
+    )
     now = ctx.clock.now()
     job_id = identitymod.new_ulid(now)
-    reserve(ctx, question.target_id, job_id, now)
+    reserve(ctx, target, job_id, now)
     doc = job_input(
         job_id=job_id,
         kind=kind,
@@ -387,6 +414,8 @@ def start_job(  # noqa: PLR0913 — one job, every input it may carry by name
         draft=draft,
         request=request,
         written=written,
+        target_id=target,
+        video=video,
     )
     branch = branch_of(job_id)
     # counted before it runs; ``collect`` replaces this with what the job reports, by job id
@@ -406,7 +435,7 @@ def start_job(  # noqa: PLR0913 — one job, every input it may carry by name
         # A branch that was pushed and not dispatched stays where it is, as a precheck's does:
         # the studio repository clears old job branches, and one more call could fail too (C7).
         log.warning("draft job %s could not be started: %s", job_id, exc)
-        ctx.store.drop_entry(day_key(question.target_id, now), job_id)
+        ctx.store.drop_entry(day_key(target, now), job_id)
         ctx.store.drop_entry(month_key(now), job_id)
         if isinstance(exc, RateLimitError):
             raise host_budget_refusal(ctx, exc) from exc
@@ -423,6 +452,8 @@ def start_job(  # noqa: PLR0913 — one job, every input it may carry by name
     }
     if by is not None:  # whose version the job's result will be (R25); the drafter's otherwise
         job["by"] = by
+    if video is not None:  # the part asked about, read again when the result is collected
+        job["part"] = video["part"]
     return job
 
 
@@ -444,6 +475,8 @@ def save(ctx: Context, before: dict[str, Any] | None, after: dict[str, Any]) -> 
     if before == after:
         return after
     ctx.store.put_draft(after["target_id"], after["id"], after)
+    if after["question"] is None:  # a video draft (F41) answers no question
+        return after
     if before is None or before["state"] != after["state"]:
         ctx.store.set_question_draft(
             after["target_id"], after["question"], after["id"], after["state"]
@@ -509,6 +542,8 @@ def is_rendered(body: dict[str, Any] | None) -> bool:
     """Whether the clip the body carries is a clip of this body: the same rows, and the scene
     it was drawn from byte for byte."""
     render = (body or {}).get("render")
+    if body is not None and "script" in body:  # a video's version: its script is its render's
+        return isinstance(render, dict) and script_of(render["record"]) == body["script"]
     return (
         body is not None
         and isinstance(render, dict)
@@ -519,6 +554,8 @@ def is_rendered(body: dict[str, Any] | None) -> bool:
 
 def document(ctx: Context, record: dict[str, Any]) -> dict[str, Any]:
     """DRAFT (§5): the draft as a steward's page reads it."""
+    if record.get("kind") == JOB_VIDEO:
+        return video_document(ctx, record)
     body = body_of(ctx, record)
     rendered = is_rendered(body)
     render = body["render"] if body is not None and rendered else None
@@ -559,6 +596,7 @@ def add_version(  # noqa: PLR0913 — one argument per field of a version
     what: str,
     ask: str | None = None,
     changes: dict[str, Any] | None = None,
+    part: str | None = None,
 ) -> dict[str, Any]:
     """R5: one more version, by ``by``, and the draft now at it (with ``changes`` to its record,
     when the version is a job's). The body is written first and once; a draft someone else
@@ -566,15 +604,15 @@ def add_version(  # noqa: PLR0913 — one argument per field of a version
     n = len(record["versions"]) + 1
     if not ctx.store.add_draft_version(record["target_id"], record["id"], n, body):
         raise busy()
-    entry = {
+    entry: dict[str, Any] = {
         "n": n,
         "by": by,
         "at": clockmod.render(ctx.clock.now()),
         "kind": kind,
-        "ask": ask,
-        "what": what,
-        "rendered": is_rendered(body),
     }
+    if record.get("kind") == JOB_VIDEO:  # F41 §5: a video's version names the part it changed
+        entry["part"] = part
+    entry |= {"ask": ask, "what": what, "rendered": is_rendered(body)}
     after = {
         **record,
         **(changes or {}),
@@ -782,15 +820,19 @@ def checked_report(report: Any) -> dict[str, Any]:
     }
 
 
-def checked_result(doc: dict[str, Any], job_id: str, target_id: str) -> dict[str, Any]:
+def checked_result(
+    doc: dict[str, Any], job_id: str, target_id: str, keys: frozenset[str] = RESULT_KEYS
+) -> dict[str, Any]:
     """The result, held to §5: the keys it defines and no other, this job's id, and, when it is
     ready, an answer whose rows are the rows of a record that would be a valid answer. Answers
     ``{"status", "reason", "same_as", "what", "answer", "scene", "record", "report"}`` with the
-    report checked (``None`` when a failed or declined job sent none)."""
+    report checked (``None`` when a failed or declined job sent none). A video job's result
+    (``keys``: ``VIDEO_RESULT_KEYS``) is checked here as far as the answer's goes; what it made
+    is ``checked_video``'s."""
     if doc.get("schema") != RESULT_SCHEMA:
         raise _malformed(f"it is not a {RESULT_SCHEMA} document")
-    if set(doc) != RESULT_KEYS:
-        odd = sorted(set(doc) ^ RESULT_KEYS)
+    if set(doc) != keys:
+        odd = sorted(set(doc) ^ keys)
         raise _malformed(f"it does not hold exactly the keys of a result ({', '.join(odd)})")
     if doc["id"] != job_id:
         msg = "The drafting job's result is for another job, so it was not used."
@@ -817,7 +859,7 @@ def checked_result(doc: dict[str, Any], job_id: str, target_id: str) -> dict[str
         "record": None,
         "report": None if report is None and status != READY else checked_report(report),
     }
-    if status != READY:
+    if status != READY or keys != RESULT_KEYS:
         return out
     return {**out, **checked_draft(doc, target_id)}
 
@@ -936,8 +978,10 @@ def collect(  # noqa: PLR0911 — one return per way a run can end
             else "The drafting run failed and left no result."
         )
         return ended(ctx, record, FAILED, why)
+    keys = VIDEO_RESULT_KEYS if job["kind"] == JOB_VIDEO else RESULT_KEYS
     try:
-        result = checked_result(read_result(zipped), job_id, record["target_id"])
+        doc = read_result(zipped)
+        result = checked_result(doc, job_id, record["target_id"], keys)
     except ResultError as exc:
         log.warning("draft %s: %s", record["id"], exc)
         return ended(ctx, record, FAILED, str(exc))
@@ -945,6 +989,8 @@ def collect(  # noqa: PLR0911 — one return per way a run can end
     if report is not None:  # by job id, so the same result read twice is counted once
         month = month_key(clockmod.parse(job["since"]))
         ctx.store.set_entry(month, job_id, report["dollars"], None)
+    if job["kind"] == JOB_VIDEO:
+        return collect_video(ctx, record, run, result, doc)
     if result["status"] == DECLINED:
         why = result["reason"] or "The drafter declined this question."
         return ended(ctx, record, DECLINED, why, result["same_as"])
@@ -975,6 +1021,318 @@ def collect(  # noqa: PLR0911 — one return per way a run can end
             ask=job["ask"],
             what=result["what"] or "Drafted an answer.",
             changes={"state": READY, "same_as": None, "pending": None},
+        )
+    except ApiError:  # another read collected this job in the same moment: theirs stands
+        return ctx.store.get_draft(record["target_id"], record["id"]) or record
+
+
+# --- the main video (F41; D-35 v3.58) -----------------------------------------------------------
+#
+# A *video draft* (id ``v-…``, ``kind: video``) is the target's explanation opened in the Studio.
+# Its version 1 is the head as merged and no job makes it (R1); every later version is one job on
+# one part (R2), whose result must leave every other part as it was (R3). A version's body is
+# ``{"script", "remade", "render"}``: the script (SCRIPT, §5), the parts a job has made again since
+# the head (so the page knows which parts to watch), and the render, as an answer's is: the record
+# the job returned, the warnings that stand against it and the seconds it took. The record is the
+# explanation without the fields only the publisher knows (``PUBLISHER_FIELDS``).
+#
+# One open draft a target (R1): each draft is a named entry under ``studiovideo#<target>``, and the
+# open one is the newest that is neither published nor discarded. Two opened in the same moment
+# both see both, and the earlier stands (``settle_open``).
+
+VIDEO_INDEX = "studiovideo#{}"
+SCRIPT_KEYS = frozenset({"title", "voice", "row_pause", "parts"})
+PUBLISHER_FIELDS = ("schema", "target", "supersedes", "author", "date")
+VIDEO_RECORD_KEYS = frozenset(
+    {"drafted_with", "licence", "read_at", "title", "voice", "row_pause", "media", "parts"}
+)
+#: §5: a video job's result is an answer's with ``script`` beside it.
+VIDEO_RESULT_KEYS = RESULT_KEYS | {"script"}
+#: The order an ``explanation/v1`` record is written in (its schema's own).
+EXPLANATION_ORDER = (
+    "schema",
+    "target",
+    "supersedes",
+    "author",
+    "drafted_with",
+    "date",
+    "licence",
+    "read_at",
+    "title",
+    "voice",
+    "row_pause",
+    "media",
+    "parts",
+)
+
+
+def no_explanation(target_id: str) -> ApiError:
+    return ApiError(
+        404,
+        "no-explanation",
+        "This problem has no explanation video yet, so there is nothing to open.",
+        details={"target_id": target_id},
+    )
+
+
+def script_of(doc: dict[str, Any]) -> dict[str, Any]:
+    """SCRIPT (§5): an explanation's script without its media."""
+    return {key: doc[key] for key in ("title", "voice", "row_pause", "parts")}
+
+
+def head_explanation(ctx: Context, target_id: str) -> explanations.Version | None:
+    """The head of the target's explanation chain as the host holds it now, by the gate's own
+    reader over a scratch tree of the chain; ``None`` when the target has no explanation."""
+    with tempfile.TemporaryDirectory(prefix="opn-studio-video-") as tmp:
+        target_dir = explanationroutes.materialise(ctx, Path(tmp), target_id, roles=False)
+        return explanations.head_of(target_dir)
+
+
+def video_drafts(ctx: Context, target_id: str) -> list[dict[str, Any]]:
+    """Every video draft of the target, newest first."""
+    names = sorted(ctx.store.entries(VIDEO_INDEX.format(target_id)), reverse=True)
+    found = (ctx.store.get_draft(target_id, name) for name in names)
+    return [record for record in found if record is not None]
+
+
+def is_open(record: dict[str, Any]) -> bool:
+    return record["state"] not in (PUBLISHED, DISCARDED)
+
+
+def latest_video(ctx: Context, target_id: str) -> dict[str, Any] | None:
+    """The newest video draft that was not discarded: the open one if there is one, else the
+    last published (F41-Q4)."""
+    return next((r for r in video_drafts(ctx, target_id) if r["state"] != DISCARDED), None)
+
+
+def new_video_draft(
+    ctx: Context, target_id: str, login: str, head: explanations.Version
+) -> dict[str, Any]:
+    """A video draft at version 1, the head as merged, by ``login``; written and indexed."""
+    now = ctx.clock.now()
+    record: dict[str, Any] = {
+        "id": "v-" + identitymod.new_ulid(now),
+        "target_id": target_id,
+        "kind": JOB_VIDEO,
+        "question": None,
+        "explanation": head.hash,
+        "state": READY,
+        "reason": None,
+        "same_as": None,
+        "version": 0,
+        "versions": [],
+        "kept": {},
+        "pending": None,
+        "published": None,
+    }
+    save(ctx, None, record)
+    merged = {k: v for k, v in head.doc.items() if k not in PUBLISHER_FIELDS}
+    body = {
+        "script": script_of(head.doc),
+        "remade": [],
+        "render": {"of": 1, "record": merged, "warnings": [], "seconds": None},
+    }
+    after = add_version(ctx, record, body, by=login, kind=VERSION_OPEN, what="The video as merged.")
+    ctx.store.set_entry(VIDEO_INDEX.format(target_id), after["id"], clockmod.render(now), None)
+    return after
+
+
+def settle_open(ctx: Context, target_id: str, mine: dict[str, Any]) -> dict[str, Any]:
+    """R1: of the open video drafts, the earliest stands; ``mine``, if it is not that one, is
+    discarded, and the one that stands is answered."""
+    opened = [r for r in video_drafts(ctx, target_id) if is_open(r)]
+    winner = min(opened, key=lambda r: r["id"], default=mine)
+    if winner["id"] != mine["id"]:
+        save(ctx, mine, {**mine, "state": DISCARDED})
+    return winner
+
+
+def open_video(ctx: Context, target_id: str, login: str) -> tuple[dict[str, Any], bool]:
+    """R1: the target's open video draft, and whether this call made it; 404
+    ``no-explanation`` when the target has none."""
+    found = next((r for r in video_drafts(ctx, target_id) if is_open(r)), None)
+    if found is not None:
+        return found, False
+    head = head_explanation(ctx, target_id)
+    if head is None:
+        raise no_explanation(target_id)
+    mine = new_video_draft(ctx, target_id, login, head)
+    winner = settle_open(ctx, target_id, mine)
+    return winner, winner["id"] == mine["id"]
+
+
+def changed_parts(ctx: Context, record: dict[str, Any], body: dict[str, Any]) -> list[str]:
+    """§5 ``changed``: the parts of this version that differ from the head, in its order: made
+    again by a job since the head (its render is new), or with words other than the head's."""
+    first = body_of(ctx, record, 1)
+    head_parts = {p["id"]: p for p in (first or body)["script"]["parts"]}
+    remade = set(body.get("remade", []))
+    return [
+        p["id"]
+        for p in body["script"]["parts"]
+        if p["id"] in remade or p != head_parts.get(p["id"])
+    ]
+
+
+def video_document(ctx: Context, record: dict[str, Any]) -> dict[str, Any]:
+    """A video DRAFT (F41 §5): the draft as the Studio reads it."""
+    body = body_of(ctx, record)
+    assert body is not None  # a video draft has its version 1 from the moment it is made
+    render = body["render"]
+    kept = record["kept"].get(str(render["of"]), {})
+    job = record["pending"]
+    state = RENDERING if job is not None and record["state"] == READY else record["state"]
+    return {
+        "id": record["id"],
+        "target_id": record["target_id"],
+        "kind": JOB_VIDEO,
+        "question": None,
+        "state": state,
+        "reason": record["reason"],
+        "head": record["explanation"],
+        "version": record["version"],
+        "versions": record["versions"],
+        "script": body["script"],
+        "media": render["record"]["media"],
+        "changed": changed_parts(ctx, record, body),
+        "warnings": [
+            {**warning, "kept": kept.get(str(index))}
+            for index, warning in enumerate(render["warnings"])
+        ],
+        "pending": None
+        if job is None
+        else {
+            "kind": job["kind"],
+            "part": job.get("part"),
+            "since": job["since"],
+            "ask": job["ask"],
+            "run": job["run"],
+        },
+        "published": record["published"],
+    }
+
+
+def explanation_document(
+    target_id: str, record: dict[str, Any], *, supersedes: str, author: str, date: str
+) -> dict[str, Any]:
+    """The ``explanation/v1`` record a video draft publishes (R8): the version's record plus the
+    fields only the publisher knows, in the schema's order."""
+    doc = {
+        **record,
+        "schema": explanations.SCHEMA,
+        "target": target_id,
+        "supersedes": supersedes,
+        "author": author,
+        "date": date,
+    }
+    return {key: doc[key] for key in EXPLANATION_ORDER if key in doc}
+
+
+def _changed_elsewhere(base: dict[str, Any], script: dict[str, Any], part: str) -> str | None:
+    """R3: what of ``script`` differs from ``base`` outside ``part``, in words, or ``None``."""
+    for key in ("title", "voice", "row_pause"):
+        if script[key] != base[key]:
+            return f"the video's {key}"
+    ids = [p.get("id") if isinstance(p, dict) else None for p in script["parts"]]
+    if ids != [p["id"] for p in base["parts"]]:
+        return "the list of parts"
+    for was, now in zip(base["parts"], script["parts"], strict=True):
+        if was["id"] != part and now != was:
+            return f"part {was['id']}"
+    return None
+
+
+def checked_video(
+    doc: dict[str, Any], target_id: str, base: dict[str, Any], part: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """What a ready video result made, as ``(script, record)``: a record that would be a valid
+    explanation once published, whose script is the script returned, which differs from the
+    version it was asked to change (``base``) in ``part`` alone (R3); its warnings name rows of
+    that part only (§5)."""
+    if any(doc[key] is not None for key in ("answer", "scene", "same_as")):
+        raise _malformed("a video job's result carries no answer, scene or same_as")
+    script, record = doc["script"], doc["record"]
+    if not isinstance(script, dict) or set(script) != SCRIPT_KEYS:
+        raise _malformed("a ready video result has no script")
+    if not isinstance(record, dict) or set(record) != VIDEO_RECORD_KEYS:
+        raise _malformed("a ready video result has no record of the video it built")
+    candidate = explanation_document(
+        target_id, record, supersedes="0" * 64, author=DRAFTER, date="2026-01-01"
+    )
+    found = schemas.violations(candidate, explanations.SCHEMA)
+    if found:
+        raise _malformed(
+            f"its record would not be a valid explanation ({found[0].path}: {found[0].message})"
+        )
+    if explanations.structure_problems("the result", candidate):
+        raise _malformed("its record's parts or rows are not consistent")
+    if script_of(record) != script:
+        raise _malformed("its script is not the script its video was rendered from")
+    elsewhere = _changed_elsewhere(base, script, part)
+    if elsewhere is not None:
+        msg = f"The job changed {elsewhere}, and it was asked to change part {part} alone."
+        raise ResultError(msg)
+    rows = {row["id"] for p in script["parts"] if p["id"] == part for row in p["rows"]}
+    for warning in doc["report"]["warnings"]:
+        if warning["row"] is not None and warning["row"] not in rows:
+            raise _malformed(f"a warning names a row outside part {part}")
+    return script, record
+
+
+def collect_video(
+    ctx: Context,
+    record: dict[str, Any],
+    run: WorkflowRun,
+    result: dict[str, Any],
+    doc: dict[str, Any],
+) -> dict[str, Any]:
+    """R2, R3: a video job's checked result made the next version, or the change was not made.
+    The warnings of the parts it did not touch stand, with the reasons they were kept for; the
+    part it made has the job's own."""
+    job = record["pending"]
+    part = str(job["part"])
+    if result["status"] != READY or not run.succeeded:
+        why = result["reason"] or "The run failed."
+        return ended(ctx, record, FAILED, f"The job failed. {why}")
+    base = body_of(ctx, record)
+    assert base is not None  # a video draft always has a version
+    try:
+        script, made = checked_video(doc, record["target_id"], base["script"], part)
+    except ResultError as exc:
+        log.warning("draft %s: %s", record["id"], exc)
+        return ended(ctx, record, FAILED, str(exc))
+    report = result["report"]
+    was = base["render"]
+    was_kept = record["kept"].get(str(was["of"]), {})
+    carried = [
+        (warning, was_kept.get(str(index)))
+        for index, warning in enumerate(was["warnings"])
+        if warning["part"] != part
+    ]
+    warnings = [w for w, _ in carried] + [{"part": part, **w} for w in report["warnings"]]
+    n = len(record["versions"]) + 1
+    kept = {str(i): why for i, (_, why) in enumerate(carried) if why is not None}
+    remade = {*base.get("remade", []), part}
+    body = {
+        "script": script,
+        "remade": [p["id"] for p in script["parts"] if p["id"] in remade],
+        "render": {"of": n, "record": made, "warnings": warnings, "seconds": report["seconds"]},
+    }
+    ctx.studio_polls.pop(record["id"], None)
+    changes: dict[str, Any] = {"state": READY, "pending": None}
+    if kept:
+        changes["kept"] = {**record["kept"], str(n): kept}
+    try:
+        return add_version(
+            ctx,
+            record,
+            body,
+            by=str(job.get("by") or DRAFTER),
+            kind=JOB_VIDEO,
+            ask=job["ask"],
+            what=result["what"] or f"Made part {part} again.",
+            changes=changes,
+            part=part,
         )
     except ApiError:  # another read collected this job in the same moment: theirs stands
         return ctx.store.get_draft(record["target_id"], record["id"]) or record

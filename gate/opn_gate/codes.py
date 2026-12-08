@@ -1906,11 +1906,19 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "the target has no explanation yet).",
         "Set supersedes to the hash of the current head version; a target has one chain.",
     ),
+    "explanation-one-per-pull-request": (
+        "gate",
+        None,
+        "The pull request adds more than one version of the target's explanation (F38-Q6, F41-Q4).",
+        "File one version per pull request; a second one supersedes the first once it merges.",
+    ),
     "explanation-not-head": (
         "gate",
         None,
-        "The signature is on a version that a later version supersedes.",
-        "Watch and sign the head version, the one the page plays (F38-R4).",
+        "The signature is on a version that a later version supersedes, one this pull request "
+        "supersedes, or one filed beside it that does not supersede the head.",
+        "Watch and sign the head version, the one the page plays (F38-R4), or file a version "
+        "that supersedes the head together with your signature on it (F41-R9).",
     ),
     "answer-structure": (
         "both",
@@ -4484,6 +4492,14 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "a warning of its clip is neither gone nor kept with a reason.",
         "Read the draft's state and warnings; keep each warning with a reason or ask for a "
         "change, and start a declined or failed draft again.",
+    ),
+    "head-moved": (
+        "api",
+        None,
+        "The target's explanation has a newer version on the record than the one this video "
+        "draft was opened from, so publishing it would not supersede the head (F41-R8).",
+        "Discard the draft, open the video again (POST /studio/video) and make the change "
+        "on the new head.",
     ),
 }
 

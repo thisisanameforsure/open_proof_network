@@ -171,6 +171,10 @@ D35_OWNED_BY_F40: frozenset[str] = frozenset(
         D35_POST_STUDIO_DRAFTS_PUBLISH,
     }
 )
+# F41's row (D-35 v3.58): the Studio's main video. One route opens it as a video draft; the
+# draft routes of F40's row take a video draft's id as they take an answer's (F41-Q1).
+D35_POST_STUDIO_VIDEO = "POST /studio/video"
+D35_OWNED_BY_F41: frozenset[str] = frozenset({D35_POST_STUDIO_VIDEO})
 
 ROUTES: tuple[RouteSpec, ...] = (
     # F05-T13, Q13: the index of this table, served at the root. Open, no D-35 row.
@@ -656,6 +660,15 @@ ROUTES: tuple[RouteSpec, ...] = (
         feature="F40",
         web=True,
     ),
+    # F41 (D-35 v3.58): open the target's explanation as a video draft. The site's own, as F40's.
+    RouteSpec(
+        "POST",
+        "/studio/video",
+        "studio_drafts:post_video",
+        D35_POST_STUDIO_VIDEO,
+        feature="F41",
+        web=True,
+    ),
     # F13-R8, Q2: open like the tutorial precheck; a presented token is authenticated and charged
     # per identity, and an anonymous caller is charged per address, by the handler.
     RouteSpec("POST", "/check", "checks:post_check", D35_POST_CHECK, feature="F13"),
@@ -822,6 +835,8 @@ PURPOSES: dict[str, str] = {
     "POST /studio/drafts/discard": "Set a draft aside; its question stays.",
     "POST /studio/drafts/publish": "Sign and publish a draft: one pull request with the answer "
     "and the steward's signature on it.",
+    "POST /studio/video": "Open a problem's explanation video as a draft whose first version is "
+    "the video as merged; opening it again returns the same draft.",
     # --- F05-T23, F05-T24 ---
     "GET /errors.json": "Every error code the gate and the service emit, what it means and what "
     "to do about it; ?prefix= narrows it.",

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F41 — The main video in the Studio: Script and Sign</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="crumbs"><a href="../index.html">specs</a> / F41</nav>
+<h1>F41 — The main video in the Studio: Script and Sign</h1>
+<p class="subtitle">A steward of a settled problem opens its explanation video in the Studio, reads it part by part,
+changes the words of a row or asks in words for a change to a part, watches what the change made, and signs and
+publishes the new version in one step (decisions v3.58; the owner's report of 2026-12-07 that in the Studio
+&ldquo;I can not open different sections. I can't alter the video&rdquo;, and his three calls the same day: Script and
+Sign on the existing video, one-step publishing, words only with no paper column). The design is the
+<strong>Script</strong> and <strong>Sign</strong> steps of <code>site/docs/design_handoff_2026-11-explainer/</code>
+README §4 and <code>mockups/R3-Studio.html</code>, adjusted as F40-Q3 adjusted it: explanations no longer follow the
+Lean line by line.</p>
+
+<h2>1. Summary</h2>
+<p>F40 built the Studio for answer clips and listed the main video's parts read-only. F41 makes the main video a draft
+like an answer is: <em>opening</em> it copies the current explanation (the head of the target's chain, F38) into a
+<em>video draft</em> whose version 1 is that record, rendered already. Each change is one job in the studio
+repository, of a new kind <code>video</code>, scoped to one part: it voices and renders only that part and reuses every
+other part's render, so a change costs a part's minute, not the video's ten. The steward plays each changed part,
+keeps or clears the renderer's warnings, and publishes: one pull request appending the new <code>explanation/v1</code>
+record, superseding the head, and the steward's signature on it, which the gate admits together (v3.58).</p>
+
+<h2>2. User stories</h2>
+<ul>
+<li>As a steward, I open the Studio, choose a part of the video, and read its rows: what is said and what is drawn.</li>
+<li>As a steward, I change a sentence a row says, or ask for a part to be slowed down, explained more or cut, and
+  watch the part again when the job is done.</li>
+<li>As a steward, I undo a change that made it worse, by restoring an earlier version.</li>
+<li>As a steward, I see what is left before I may sign, and then sign and publish the new video in one step.</li>
+</ul>
+
+<h2>3. Scope</h2>
+<p><strong>In:</strong> video drafts in the service; the <code>video</code> job kind in the studio repository and the
+per-part sources it needs; the Script and Sign steps of the Studio for the main video; publishing a version and its
+signature in one pull request, and the gate rule that admits them together.
+<strong>Out</strong> (the owner's call): the Parts step &mdash; reordering, merging or dropping parts, adding a part in
+the steward's own words &mdash; and drafting a new video from nothing; the paper's passage beside a row; attached
+images; the detailed screen editor (&ldquo;You don't build screens&rdquo;: a screen changes by a request in words);
+a conversation with memory (each request is one job, as F40-Q4).</p>
+
+<h2>4. Requirements</h2>
+<table>
+<tr><th>ID</th><th>Requirement (EARS)</th></tr>
+<tr><td colspan="2"><em>The video draft</em></td></tr>
+<tr><td>F41-R1</td><td>When a steward of the target or a curator opens the main video, the service shall make a video
+draft whose version 1 is the head explanation as merged (its parts, rows and media), with no job; a target has at most
+one video draft that is not published or discarded, and opening it again returns that draft.</td></tr>
+<tr><td>F41-R2</td><td>A video draft shall be changed only by a job on one part: a request in words, or rows whose
+narration or screen the steward changed, or both, for that part; the job shall voice and render that part alone and
+reuse every other part's render, and its result shall be the next version, with what changed in one sentence.</td></tr>
+<tr><td>F41-R3</td><td>A video job shall keep every part but the one it was asked about exactly as it was: the same
+ids, titles, says, statements and rows, byte for byte; a result that changes another part shall fail.</td></tr>
+<tr><td>F41-R4</td><td>The service shall bound video jobs by the same daily count and monthly ceiling as answer drafts
+(F40-R1), counted together.</td></tr>
+<tr><td>F41-R5</td><td>A version shall be restorable, kept warnings shall carry their reason, and a draft may be
+discarded, as for answers (F40-R12 to R14).</td></tr>
+<tr><td colspan="2"><em>The sources a job reuses</em></td></tr>
+<tr><td>F41-R6</td><td>When the studio publishes an explanation's media, it shall also write to the media store, under
+its SHA-256, a <code>studio-sources/v1</code> file naming for each part the SHA-256 of its scene code and of its
+rendered part, and each of those files under its own SHA-256; a video job shall read the head's sources by the
+manifest's hash, and shall fail with a sentence of its own, spending nothing, when they are not in the store.</td></tr>
+<tr><td>F41-R7</td><td>The sources of erdos-753's current head shall be put in the store once, from the studio's
+working store where the head was rendered, each file checked against the manifest's render keys.</td></tr>
+<tr><td colspan="2"><em>Publishing</em></td></tr>
+<tr><td>F41-R8</td><td>When a steward publishes a video draft, the service shall open one pull request appending the
+new <code>explanation/v1</code> record, superseding the head the draft was opened from and authored by that steward,
+and that steward's <code>explanation-signature/v1</code> on it; it shall refuse with 409 <code>head-moved</code> when
+the head has changed since the draft was opened.</td></tr>
+<tr><td>F41-R9</td><td>The gate shall admit an explanation signature whose explanation arrives in the same pull request
+when that explanation supersedes the head of the chain in the tree (D-3 v3.58), and refuse it otherwise as
+today.</td></tr>
+<tr><td colspan="2"><em>The Studio</em></td></tr>
+<tr><td>F41-R10</td><td>The Studio shall list the main video's parts as controls; choosing one shall show that part's
+rows &mdash; what is said, editable, and what is drawn, in words &mdash; and play that part of the current version
+from its start.</td></tr>
+<tr><td>F41-R11</td><td>The Studio shall offer, for the part in view, the four one-tap requests of F40 and a request in
+words, and a control that sends the rows changed by hand; while a job runs it shall say which part is being made
+again and refuse a second.</td></tr>
+<tr><td>F41-R12</td><td>The Sign step shall say what the signature stands for, list what is left before signing
+&mdash; a job running, each changed part not yet played to its end, a warning neither gone nor kept &mdash; and keep
+the control that signs and publishes disabled until nothing is left.</td></tr>
+<tr><td>F41-R13</td><td>Nothing of the video draft shall appear outside the Studio before it is published; the problem
+page shows the merged head and its signers, as now.</td></tr>
+</table>
+
+<h2>5. The contracts</h2>
+<p><strong>The job's input</strong> (<code>studio-job/v1</code>, as F40 §5) gains the kind <code>video</code> and one
+field:</p>
+<pre>"kind": "draft" | "revise" | "write" | "video",
+"video": null | {"explanation": "&lt;64 hex&gt;",      the head the draft was opened from
+                 "manifest": "&lt;64 hex&gt;",         of the version being changed (its sources are read by it)
+                 "script": SCRIPT,                  the version being changed
+                 "part": "p4"}                      the one part to change
+A video job has "question": null, "answered_here": [], "draft": null, "written": null, and
+"request": {"ask": "…" | null, "rows": [{"id", "narration", "screen"}] | null}, rows only of that part.</pre>
+<p>SCRIPT is an explanation's script without its media: <code>{"title", "voice", "row_pause", "parts": [{"id",
+"title", "says", "kind", "statements": [{"id", "hash"}], "rows": [{"id", "narration", "screen", "context",
+"speaks_formula"}]}]}</code>, as <code>explanation/v1</code> holds it.</p>
+<p><strong>The job's result</strong> (<code>studio-result/v1</code>) for <code>video</code>: <code>status</code> ready or
+failed, <code>reason</code>, <code>what</code>, <code>script</code>: SCRIPT, and <code>record</code>: the
+<code>explanation/v1</code> record without <code>schema</code>, <code>target</code>, <code>supersedes</code>,
+<code>author</code> and <code>date</code>, which the service adds at publishing; <code>answer</code>,
+<code>scene</code> and <code>same_as</code> are null; <code>report</code> as F40, its warnings' <code>row</code> naming
+rows of the changed part only.</p>
+<p><strong>The sources</strong> (media store, <code>media/&lt;sha256&gt;</code>):
+<code>{"schema": "studio-sources/v1", "manifest": "&lt;64 hex&gt;", "parts": {"p1": {"scene": "&lt;64 hex&gt;",
+"render": "&lt;64 hex&gt;", "render_key": "…"}, …}}</code>, found by the store key
+<code>sources/&lt;manifest sha256&gt;.json</code>, the one name in the store that is not a content hash, written once
+and never overwritten.</p>
+<p><strong>A video draft</strong>, as the Studio reads it (<code>GET /studio/draft</code>, ids
+<code>v-…</code>):</p>
+<pre>{"id": "v-…", "target_id", "kind": "video", "question": null,
+ "state": "ready" | "rendering" | "failed" | "published" | "discarded",
+ "reason": null | "…",
+ "head": "&lt;64 hex&gt;",                         the explanation it was opened from
+ "version": 3,
+ "versions": [{"n", "by": "&lt;login&gt;" | "drafter", "at", "kind": "open" | "video" | "restore", "part": null | "p4",
+               "ask": null | "…", "what": "…", "rendered": true}],
+ "script": SCRIPT, "media": {"video", "manifest", "captions", "seconds"},
+ "changed": ["p4", …],                        parts that differ from the head, in the current version
+ "warnings": [{"part", "row", "kind", "text", "kept": null | "…"}],
+ "pending": null | {"kind": "video", "part": "p4", "since", "ask": null | "…", "run": null | "&lt;url&gt;"},
+ "published": null | {"hash", "pr_number", "pr_url", "by", "at"}}</pre>
+<p><strong>The routes</strong> (F40's, with F40's refusals):</p>
+<pre>GET  /studio                     gains "video": {"draft": &lt;id | null&gt;, "state": &lt;state | null&gt;}
+POST /studio/video   {"target_id"}                              201 {"draft": DRAFT} (an existing open draft: 200)
+     404 no-explanation
+POST /studio/drafts/revise  {"target_id", "id", "part"?, "ask"?, "rows"?}
+     part: required for a video draft and refused (400 draft-invalid) for an answer draft
+POST /studio/drafts/keep, /restore, /discard, /publish   take a video draft's id as an answer's
+     publish: 201 {"draft", "pr_number", "pr_url", "hash"} · 409 head-moved · 409 draft-not-ready ·
+     and every refusal of POST /explanations, with its own code</pre>
+<p>No route reads or writes a viewer's question for a video draft, and no MCP operation reads or writes a video
+draft.</p>
+
+<h2>6. Acceptance criteria</h2>
+<table>
+<tr><th>ID</th><th>Criterion</th><th>Test</th></tr>
+<tr><td>F41-AC1</td><td>Given a target with an explanation, when a steward opens the video, then a draft is returned
+whose version 1 is the head, no job is started, and opening again returns the same draft.</td>
+<td><code>api/tests/test_f41_video_drafts.py</code></td></tr>
+<tr><td>F41-AC2</td><td>Given a video draft, when a steward asks for a change to <code>p4</code>, then one
+<code>video</code> job starts whose input names the head, the current manifest, the script and <code>p4</code>,
+and carries no question; on its result the draft's version 2 differs from version 1 only in <code>p4</code> and its
+media.</td><td><code>api/tests/test_f41_video_drafts.py</code></td></tr>
+<tr><td>F41-AC3</td><td>Given a result that changes a part it was not asked about, then the job fails in the studio
+and the service refuses the result.</td><td><code>tests/test_video.py</code> (opn-studio),
+<code>api/tests/test_f41_video_drafts.py</code></td></tr>
+<tr><td>F41-AC4</td><td>Given a video job, then only the asked part is voiced and rendered, every other part's render
+is the one its sources name, and the assembled video's manifest names all parts.</td>
+<td><code>tests/test_video.py</code> (opn-studio)</td></tr>
+<tr><td>F41-AC5</td><td>Given a head whose sources are not in the store, then the job fails with its own sentence and
+spends nothing.</td><td><code>tests/test_video.py</code> (opn-studio)</td></tr>
+<tr><td>F41-AC6</td><td>Given a pull request holding a new explanation that supersedes the head and a steward's
+signature on it, then the gate passes it; with the signature on a version that is not the new head, or by someone
+neither a steward nor a curator, it refuses.</td><td><code>gate/tests/test_f41_signature_with_version.py</code></td></tr>
+<tr><td>F41-AC7</td><td>Given a ready video draft whose head has not moved, when the steward publishes, then one pull
+request holds the record (superseding the head, authored by them) and their signature, and the gate's own classify
+and check pass it; when the head has moved, 409 <code>head-moved</code>.</td>
+<td><code>api/tests/test_f41_video_drafts.py</code></td></tr>
+<tr><td>F41-AC8</td><td>Given the Studio, when a steward chooses a part, then its rows show, editable, and the player
+plays from that part's start; a request sends <code>part</code>; the Sign step lists what is left and its control is
+disabled until nothing is.</td><td><code>site/tests/test_f41_studio_video_browser.py</code></td></tr>
+<tr><td>F41-AC9</td><td>Live: the owner opens erdos-753's video in the Studio, changes a part, watches it, signs and
+publishes, and the problem page plays the new version with their name as signer.</td><td>the live page;
+<code>engineering/evidence/F41/</code></td></tr>
+</table>
+
+<h2>7. Budgets / limits</h2>
+<p>A video job: model and voice budgets as F40's job (4.0 and 0.5 dollars), a part's render inside the job's 30
+minutes. Rows per part as <code>explanation/v1</code> allows (1 to 5); a request in words at most 500 characters.</p>
+
+<h2>8. Security &amp; privacy notes</h2>
+<p>The job reads the record and the steward's request; no viewer's text reaches it. Model-written scene code runs only
+in the sealed container. The sources and renders are written under their hashes and never overwritten; the one named
+key, <code>sources/&lt;manifest&gt;.json</code>, is written only if absent. Publishing signs with the approval key on
+the steward's behalf, as F40.</p>
+
+<h2>9. Dependencies</h2>
+<p>F40 (drafts, jobs, the Studio), F38 (explanations and their signatures), F23 (sign-in, the approval key).</p>
+
+<h2>10. Open questions / judgment calls</h2>
+<table>
+<tr><td>F41-Q1</td><td><strong>Drafts share F40's routes.</strong> A video draft is read, kept, restored, discarded and
+published through the answer routes by its id; only opening it is a new route. One more surface would have been a
+second copy of the same state machine.</td></tr>
+<tr><td>F41-Q2</td><td><strong>A change is one part.</strong> The job is scoped to one part so that the rest of the
+video is byte for byte what the steward already watched, which is what lets the Sign step ask only that changed parts
+be played to their end.</td></tr>
+<tr><td>F41-Q3</td><td><strong>The sources are published beside the media</strong>, since scene code is not on the
+graph and a hosted runner keeps no store; until a head's sources are in the store, its video cannot be changed in the
+Studio.</td></tr>
+<tr><td>F41-Q4</td><td><strong>A pull request files one version.</strong> F38-Q6 said so and nothing enforced it: two arriving versions that each supersede the head both passed the chain check, which leaves the pull request's own files out, so an unsigned pull request would have merged a fork. Found by T1; the gate now refuses <code>explanation-one-per-pull-request</code>.</td></tr>
+<tr><td>F41-Q5</td><td><strong>What the board's <code>video</code> names.</strong> The newest video draft not discarded: the open one, otherwise the last published one, so the Studio can say &ldquo;published, PR #n&rdquo;.</td></tr>
+<tr><td>F41-Q6</td><td><strong><code>rendering</code> is never stored.</strong> The draft stays <code>ready</code> while a job runs, as an answer draft does during a revise, and reads <code>rendering</code> while one is pending; a failed or refused job leaves the draft at its previous version with the reason, so <code>failed</code> is never a video draft's state.</td></tr>
+<tr><td>F41-Q7</td><td><strong>A video result's keys are an answer result's plus <code>script</code>,</strong> strict as F40's check, <code>script</code> null when the job failed.</td></tr>
+<tr><td>F41-Q8</td><td><strong>A video job's input carries <code>written: null</code></strong> as §5 lists it, where F40-T11 omits <code>written</code> from jobs that have no words.</td></tr>
+<tr><td>F41-Q9</td><td><strong>R3 covers the video's settings too:</strong> the result keeps <code>title</code>, <code>voice</code> and <code>row_pause</code>, since a change there would change every part; within the asked part only its id and place are held.</td></tr>
+<tr><td>F41-Q10</td><td><strong><code>changed</code> counts parts made again,</strong> with any whose words differ from the head, in script order: a part rendered again with the same words still has a new render to watch.</td></tr>
+<tr><td>F41-Q11</td><td><strong>Warnings carry over:</strong> a job's version keeps the warnings of the parts it did not touch, with their kept reasons; each new warning names the job's part.</td></tr>
+<tr><td>F41-Q12</td><td><strong>Who a version is by:</strong> a job's version is by &ldquo;drafter&rdquo;, as F40's revise versions are; the opening version and a restore are by the signed-in login.</td></tr>
+<tr><td>F41-Q13</td><td><strong>The record's author is the publisher's pseudonym,</strong> as F40 and <code>POST /explanations</code> (<code>author-not-bearer</code>) require; the signature names the login.</td></tr>
+<tr><td>F41-Q14</td><td><strong>Nothing changed, nothing to publish:</strong> publishing version 1, or a restore back to it, is 409 <code>draft-not-ready</code>; 409 <code>head-moved</code> carries <code>{"opened_from", "head"}</code>.</td></tr>
+<tr><td>F41-Q15</td><td><strong>One open draft per target</strong> is a named store entry; of two opened at once the earlier stands and the other is discarded.</td></tr>
+<tr><td>F41-Q16</td><td><strong>A part counts as played by its render:</strong> a part played to 90% of its span counts in any later version whose manifest names the same render for it, Q2 applied in the page; a jump to the end does not count.</td></tr>
+<tr><td>F41-Q17</td><td><strong>The page reads <code>rendering</code> as ready with a job running:</strong> the version stays readable, the Sign step lists the job, and a second request is refused (Q6).</td></tr>
+<tr><td>F41-Q18</td><td><strong>One player for the whole video,</strong> stopped at the end of the part in view; choosing a part, or &ldquo;Play this part&rdquo;, plays from its start. Screens are shown in words and read-only: a screen changes by a request.</td></tr>
+</table>
+
+<h2>11. Status</h2>
+<p><strong>status:</strong> in progress · <strong>Tasks:</strong> T0 ✓ (this spec, decisions v3.58, <code>PROTOCOL_VERSION</code> 3.58; <code>task-0.txt</code>) · T1 ✓ (gate: the version a signature must name is the base's head, or the one arriving version that supersedes it; the classifier already took the pair as one append; and a pull request files one version, Q4; 14 tests, red 4 then 1 on behaviour, 6 mutants killed; <code>task-1.txt</code>) · T3 ✓ (service: <code>POST /studio/video</code>, video drafts through F40's routes, <code>part</code> on revise, one-part jobs held to R3, shared caps, publishing the version and its signature in one pull request that the gate's own classify and check pass in both file orders; 75 tests, red 75 on behaviour, api fast tier 3273 green; Q5–Q15; <code>task-3.txt</code>) · T4 ✓ (site: the parts are controls, a part's rows with what is said editable and what is drawn in words, one player stopped at the part's end, requests that send <code>part</code>, versions, the Sign step listing what is left part by part, the pull request link; 24 browser tests, red 24 on the missing controls, the F40 browser file 75 green, captures at 1440 and 390 looked at; Q16–Q18; <code>task-4.txt</code>) · T2 ✓ (studio job: the <code>video</code> kind reads a version's sources, makes one part again and holds the rest byte for byte, creating the new sources document; opn-studio S03-T6, b0562da; and the job's role reads <code>media/</code> and <code>sources/</code>, creates under both with If-None-Match, and lists key names so a missing key is 404; role tests red 4 on the missing statements, then 8 green; the change set is the owner's; <code>task-2.txt</code>) · T5–T7 todo</p>
+
+<h2>Tasks</h2>
+<table>
+<tr><th>ID</th><th>Task</th><th>Files</th><th>Depends</th><th>Verification</th></tr>
+<tr><td>F41-T0</td><td>The spec and decisions v3.58.</td><td><code>engineering/specs/features/F41.html</code>,
+<code>docs/architecture_decisions.html</code></td><td>&mdash;</td><td>read</td></tr>
+<tr><td>F41-T1</td><td>Gate: a signature beside the version it names (R9; AC6); <code>PROTOCOL_VERSION</code> 3.58 and
+goldens.</td><td><code>gate/opn_gate/</code>, <code>gate/tests/test_f41_signature_with_version.py</code></td>
+<td>T0</td><td><code>uv run --frozen pytest gate/tests/test_f41_signature_with_version.py</code></td></tr>
+<tr><td>F41-T2</td><td>Studio job: the <code>video</code> kind and the sources (R2, R3, R6; AC3–AC5).</td><td>opn-studio
+<code>studio/video.py</code>, <code>studio/job.py</code>, <code>studio/publish.py</code>,
+<code>tests/test_video.py</code></td><td>T0</td><td><code>make verify</code> in opn-studio</td></tr>
+<tr><td>F41-T3</td><td>Service: video drafts, the part on revise, publishing a version with its signature (R1–R5, R8;
+AC1, AC2, AC7).</td><td><code>api/opn_api/studio.py</code>, <code>api/opn_api/studio_drafts.py</code>,
+<code>api/tests/test_f41_video_drafts.py</code></td><td>T0</td>
+<td><code>uv run --frozen pytest api/tests/test_f41_video_drafts.py</code></td></tr>
+<tr><td>F41-T4</td><td>Site: Script and Sign in the Studio (R10–R13; AC8).</td><td><code>site/opn_site/static/studio.js</code>,
+<code>site.css</code>, <code>site/tests/test_f41_studio_video_browser.py</code></td><td>T0</td><td>the Playwright
+file</td></tr>
+<tr><td>F41-T5</td><td>erdos-753's head sources into the media store (R7).</td><td>opn-studio command; evidence</td>
+<td>T2</td><td>the job reads them</td></tr>
+<tr><td>F41-T6</td><td>Carry it live: merge, re-pin the graph (T1), deploy the service and site.</td><td>&mdash;</td>
+<td>T1–T5</td><td>the live service and page</td></tr>
+<tr><td>F41-T7</td><td>Live: AC9 by the owner.</td><td>&mdash;</td><td>T6</td><td>the live page; evidence</td></tr>
+</table>
+</body>
+</html>

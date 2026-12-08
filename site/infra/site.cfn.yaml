@@ -461,8 +461,11 @@ Resources:
   # F40-R9: assumed only by the studio repository's drafting job, which runs on a branch
   # draft/<job id> the service pushed (C8). It may use the synthetic voice and CREATE objects
   # under media/: a write is allowed only when it carries If-None-Match, which S3 refuses for a
-  # key that exists (412), so the job can never replace a file a merged record names. It cannot
-  # read, list or delete, and it cannot upload in parts (a multipart upload takes no such header).
+  # key that exists (412), so the job can never replace a file a merged record names. F41-T2: a
+  # video job also reads the head's scene code and renders (media/, sources/) and creates the new
+  # version's sources document under the same rule. It may list the bucket's key names, without
+  # which S3 answers a missing key 403, indistinguishable from a refusal, rather than 404. It
+  # cannot delete, and it cannot upload in parts (a multipart upload takes no such header).
   StudioJobRole:
     Type: AWS::IAM::Role
     Properties:
@@ -497,10 +500,20 @@ Resources:
                 Resource: "*"
               - Effect: Allow
                 Action: [s3:PutObject]
-                Resource: !Sub "${SiteBucket.Arn}/media/*"
+                Resource:
+                  - !Sub "${SiteBucket.Arn}/media/*"
+                  - !Sub "${SiteBucket.Arn}/sources/*"
                 Condition:
                   "Null":
                     s3:if-none-match: "false"
+              - Effect: Allow
+                Action: [s3:GetObject]
+                Resource:
+                  - !Sub "${SiteBucket.Arn}/media/*"
+                  - !Sub "${SiteBucket.Arn}/sources/*"
+              - Effect: Allow
+                Action: [s3:ListBucket]
+                Resource: !GetAtt SiteBucket.Arn
 
 Outputs:
   StudioJobRoleArn:

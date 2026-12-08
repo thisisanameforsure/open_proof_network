@@ -710,6 +710,7 @@ def test_the_board_lists_the_questions_with_their_drafts_and_the_merged_answers(
                     "signed_by": [],
                 }
             ],
+            "video": {"draft": None, "state": None},  # F41 §5: no video draft opened
         }
         refused(board(h, alice, target="no-such-target"), 404, "target-unknown")
 
@@ -1010,9 +1011,10 @@ def test_a_question_reaches_only_the_drafting_job(  # noqa: PLR0915 — two live
 
 
 def test_no_studio_route_is_a_bearer_route_or_an_mcp_row() -> None:
-    """R3, R4: the nine routes are the site's own (``web``), none authenticated by token."""
+    """R3, R4: the nine routes, and F41's ``POST /studio/video``, are the site's own (``web``),
+    none authenticated by token."""
     from opn_api import routes  # noqa: PLC0415
 
     found = [r for r in routes.ROUTES if r.path.startswith("/studio")]
-    assert len(found) == 9
+    assert len(found) == 10
     assert all(r.web and not r.authenticated for r in found)

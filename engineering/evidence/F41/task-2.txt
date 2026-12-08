@@ -1,0 +1,37 @@
+F41-T2 — the studio job's video kind (opn-studio S03-T6, b0562da) and the role it runs under
+
+## opn-studio
+Built in ../opn-studio-write, branch video-kind, commit b0562da (S03-T6); its evidence is
+evidence/S03/task-6.txt there. The job reads sources/<manifest>.json and the media it names,
+changes one part, holds every other part, title, voice and row_pause byte for byte (R3), renders
+that part alone and creates the new version's sources (put_new, If-None-Match: *).
+
+## The role (site/infra/site.cfn.yaml StudioJobRole)
+The job's S3 calls, read from studio/sources.py and studio/publish.py: get_object on media/ and
+sources/, put_object with IfNoneMatch on both. Red first: the four new role tests failed on the
+missing statements (4 failed, 4 passed), before the template changed.
+ListBucket is on the bucket without an s3:prefix condition: AWS documents that a missing key
+answers 404 only with ListBucket and 403 without, and does not document that the existence
+check carries a prefix; the site bucket's key names are public pages. To check after the
+change set runs: a GetObject of a missing sources key under the role answers 404.
+
+$ uv run --frozen pytest site/tests/test_f40_studio_role.py -v
+site/tests/test_f40_studio_role.py::test_only_a_draft_branch_of_the_studio_repository_assumes_the_role PASSED [ 12%]
+site/tests/test_f40_studio_role.py::test_the_role_can_voice_read_and_create_media_and_nothing_else PASSED [ 25%]
+site/tests/test_f40_studio_role.py::test_a_write_is_allowed_only_as_a_create_under_media_and_sources PASSED [ 37%]
+site/tests/test_f40_studio_role.py::test_the_role_reads_only_media_and_sources PASSED [ 50%]
+site/tests/test_f40_studio_role.py::test_the_role_may_list_key_names_so_a_missing_key_is_404 PASSED [ 62%]
+site/tests/test_f40_studio_role.py::test_the_role_cannot_delete_upload_in_parts_or_widen PASSED [ 75%]
+site/tests/test_f40_studio_role.py::test_the_stack_names_the_role_for_the_studio_repository PASSED [ 87%]
+site/tests/test_f40_studio_role.py::test_the_service_reads_its_studio_settings_from_stack_parameters PASSED [100%]
+============================== 8 passed in 1.04s ===============================
+
+## The full suite on the merged branch (make verify, OPN_GRAPH_CHECKOUT at graph origin/main)
+FAILED gate/tests/test_lifecycle_f15.py::test_the_whole_life - AssertionError...
+FAILED site/tests/test_f40_studio_role.py::test_the_role_can_voice_and_create_media_and_nothing_else
+FAILED site/tests/test_f40_studio_role.py::test_a_media_write_is_allowed_only_as_a_create
+FAILED site/tests/test_f40_studio_role.py::test_the_role_cannot_read_list_delete_or_upload_in_parts
+= 4 failed, 9560 passed, 103 skipped, 295 deselected, 2 warnings in 2360.08s (0:39:20) =
+The three role failures are the old role tests reading this task's template edit mid-run (they
+were replaced by the tests above); the lifecycle failure is its 10 s budget at load average ~13.
+Rerun alone: test_lifecycle_f15.py + test_f40_studio_role.py: 9 passed.

@@ -1,0 +1,7 @@
+F41-T0: the spec and decisions v3.58 (D-3, D-35, D-36); PROTOCOL_VERSION 3.58 and the three info.json goldens.
+Run 2026-12-07 in worktree opn-f41.
+
+$ uv run --frozen pytest gate/tests/test_finding_protocol_version.py gate/tests/test_products.py api/tests/test_routes.py api/tests/test_mcp_surface.py gate/tests/test_finding_carried_proof_contracts.py
+69 passed
+
+POST /studio/video is named in D-35 v3.58; its route is registered with the service (F41-T3).

@@ -1,0 +1,78 @@
+F41-T4 — the Studio opens the main video part by part, and signs it (R10–R13; AC8)
+==================================================================================
+
+Verification: uv run --frozen --with 'playwright==1.58.0' python -m pytest site/tests/test_f41_studio_video_browser.py
+(the stub service answers F41 §5 and refuses any field the contract does not name: revise takes
+target_id, id, part, ask, rows; POST /studio/video takes target_id.)
+
+RED — the final test file run against the code before this task (a detached worktree at b7d3547e):
+24 failed, 2 skipped in 225.34s (0:03:45)
+every failure waits for the part control that did not exist:
+   8 E             - waiting for locator(".studio-parts > li[data-part=\"p1\"] .studio-part-open")
+  15 E             - waiting for locator(".studio-parts > li[data-part=\"p2\"] .studio-part-open")
+   1 E       AssertionError: assert 0 == 2
+
+GREEN — the same file on this commit:
+test_each_part_is_a_control_a_keyboard_reaches PASSED [  3%]
+test_choosing_a_part_opens_the_video_and_shows_its_rows PASSED [  7%]
+test_an_open_video_draft_is_read_not_opened_again PASSED [ 11%]
+test_choosing_another_part_moves_the_player_to_its_start PASSED [ 15%]
+test_a_part_played_from_its_start_stops_at_its_end PASSED [ 19%]
+test_a_refused_open_is_said_in_the_service_s_words PASSED [ 23%]
+test_a_request_in_words_sends_the_part PASSED [ 26%]
+test_a_one_tap_request_names_the_part_and_the_row PASSED [ 30%]
+test_rows_changed_by_hand_are_sent_with_their_part_and_only_its_rows PASSED [ 34%]
+test_while_a_job_runs_the_page_says_which_part_and_refuses_a_second PASSED [ 38%]
+test_a_finished_job_is_the_next_version_and_its_part_is_to_be_played PASSED [ 42%]
+test_the_versions_say_which_part_and_what_changed_and_one_is_restored PASSED [ 46%]
+test_a_warning_is_kept_only_with_a_reason PASSED [ 50%]
+test_discard_asks_once_more_and_closes_the_draft PASSED [ 53%]
+test_the_sign_step_says_what_the_video_signature_stands_for PASSED [ 57%]
+test_the_head_unchanged_leaves_nothing_but_nothing_to_publish PASSED [ 61%]
+test_a_changed_part_is_left_until_it_is_played_to_its_end PASSED [ 65%]
+test_a_part_played_in_one_version_counts_where_its_render_is_reused PASSED [ 69%]
+test_rows_changed_and_not_sent_are_left PASSED [ 73%]
+test_publishing_signs_and_names_the_pull_request PASSED [ 76%]
+test_a_moved_head_is_said_and_the_draft_stays PASSED [ 80%]
+test_an_answer_draft_still_opens_and_asks_without_a_part PASSED [ 84%]
+test_at_390_nothing_scrolls_sideways_and_every_control_can_be_touched PASSED [ 88%]
+test_at_1440_the_part_stands_beside_the_parts_and_the_assistant PASSED [ 92%]
+test_screenshots[1440] SKIPPED [ 96%]
+test_screenshots[390] SKIPPED [100%]
+SKIPPED [2] site/tests/test_f41_studio_video_browser.py:884: set OPN_SHOTS=<dir> to capture
+======================== 24 passed, 2 skipped in 56.48s ========================
+(test_while_a_job_runs_… restated for mypy after this run, then re-run alone: 1 passed)
+
+Answers unchanged — site/tests/test_f40_studio_browser.py on this commit's page and script:
+75 passed, 6 skipped in 76.59s (0:01:16)
+
+Site fast tests touching the studio (uv run --frozen pytest site/tests -k studio -m "not lean and not docker"):
+29 passed, 12 skipped, 1431 deselected in 18.69s
+
+make lint: pass · make types: Success: no issues found in 216 source files
+
+SCREENSHOTS (OPN_SHOTS, test_screenshots): a video draft at version 2, a job having made part 2
+again, with one renderer warning, part 2 chosen, row 2 selected, versions open.
+
+task-4-1440.png — three columns. Left: "Parts", the two parts as controls; part 2 "The two
+lemmas" is the current one (ink bar, white ground, bold title) and carries "Changed · to play" in
+red under its title; the viewer's question stays listed under part 2 with "Draft to read". Centre:
+"Draft to read · version 2", "Part 2 · The two lemmas", the part's `says` (the fixture's
+`<script>alert('says')</script>`, shown as text), its span "0:01–0:04", the video paused at 0:02
+with captions, "Play this part", the warning "Runs over. In part 2, row 2: …" with Keep-because,
+the two rows (time button, "What is said · edit here" textarea, "What is drawn, in words" as a
+grey read-only panel), "Make this part again with these words" (disabled: nothing changed), and
+Versions · 2: "v2 Part 2 · Row p2r2 now waits…  you are here", "v1 The video as it is on the
+problem page.  Restore". Right: the assistant with the change "Part 2: Slow down here" and its
+result, Play the result / Undo, the four taps, "About part 2, row 2 of 2: “Both are proved.”".
+Sign band: the explanation signature's sentence "I watched this video, and it says what the
+record proves.", "It does not make the video checked by the network.", left before signing:
+"Play part 2, “The two lemmas”, to its end." and "1 warning to clear, or to keep with a reason.";
+Sign and publish disabled.
+
+task-4-390.png — one column, in order: parts (each control a full-width 44 px row), the part,
+the video at full width, Play this part, the warning (input and Keep wrap), rows stacked with
+their captions, versions (each version wraps onto two lines), the assistant, the sign band with
+a full-width disabled Sign and publish. Checked for overflow: nothing runs past the right edge in
+the capture, and test_at_390_… asserts scrollWidth <= innerWidth and every visible control
+>= 44 px with the part open, versions open and discard asked.
