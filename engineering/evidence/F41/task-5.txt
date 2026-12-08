@@ -1,0 +1,30 @@
+F41-T5 — R7: the head's sources put in the media store (owner's word 2026-12-08), and the role applied
+
+## The role (opn-site change set f41-t2-studio-role, executed on the owner's word)
+Change set: one resource, StudioJobRole, Modify, Replacement False, Policies/0/PolicyDocument only.
+Stack: UPDATE_COMPLETE. iam simulate-principal-policy on the live role (with If-None-Match: *):
+  GetObject sources/ media/: allowed; index.html: implicitDeny
+  PutObject sources/ media/: allowed; index.html: implicitDeny; sources/ without the header: implicitDeny
+  DeleteObject anywhere: implicitDeny; ListBucket on the bucket: allowed
+The role is assumable only from a studio draft/* branch, so the 404 a job sees is shown at its first run (T7).
+
+## Dry run
+$ python -m studio.sources --bundle <erdos-753 r2 bundle> --store <local store> --bucket <site bucket> --dry-run
+p1: scene 7247569951211dee871436f59235914811d9feeca5aa442c5a48f02b4dd82839 render 9026aa73161515b000fa73fc73676604730ecb65b342cb5a229da6695d2c515c key 3191856dc481
+p2: scene f963d16559dd5164f5028b9207953fd0955e2ffc530fed6fc31d391910b5807c render 9e0d7be4e58960c908730b8107ecacfec6c63117ebdced40b23b2013fc583fa9 key 7370bb7a3ff9
+p3: scene e06d2863907cdb3139eca000fe6face4aae30ed8890f51426c9564af0bc78b98 render 93a10928ea15b2e4f7650396e681dde86fa5f7a0988e99cdfdbd612849143c25 key 796acaa48825
+p4: scene 12f7772234646d62ba1d97fba903e3f011d61d867dfb47c68bb71a7e2d2a38b9 render e991bc95497b232489ea31e510c8e294495001a220e3f491dde8c523f131e37d key a8c43394f9dc
+p5: scene dacb94e2a51b5559bc7064abfcb4cb208e3f5e037bedd1e381ee3263c4ec77d6 render 28ab3867263db730788561100b6c09fecde6afc150df6966204d5ae53a5faf71 key 06d8244eeb75
+p6: scene 7b57e6d5f227ee4dd530aabad18d8c34462ec43e8c123b9f96368b7427249e3b render e6b1f160b37553731d532e202c16543f55d133d848813c5a1265b8dae7898381 key 0ef7cb9c8489
+p7: scene 6934aa85701d558c2aa390c07a7c8c7846d346c6d2115ba4ad7dc3a614fa3498 render 128b2359e696fa4642a9c5c5dd53c58664fcdbfb43b4d838699ee1caed6ef9a4 key 2b20041e70b6
+p8: scene 5693e09d2d2d525fd47f54efccee5ae52fe9dac743190593aa86163b0f566a75 render 7e524d724e11ef53c11045ff1f0b1fd032b18636be5ce479147e6f6f8d1fcef7 key 2cd7425e65cb
+p9: scene 999c83f21626d17a4cd2b61e5aad3e71ac0865df9ff628cc990dab9d0761ba2c render 868acd8bf56fa207ba4d0a626adc48a5dc38777a4d08bf519c9289dc735cff27 key 26f59c603724
+sources/e6b747344ad05e03f8a8c0c61660b1ae15e18403324c7ea7e9da2edea47f5ac9.json: 18 files, 106.3 MB
+
+## The upload (create-only, If-None-Match: *)
+keys written or already present: 29
+sources/e6b747344ad05e03f8a8c0c61660b1ae15e18403324c7ea7e9da2edea47f5ac9.json
+
+## Read back through the job's own fetch (every file checked against the hash its sources name)
+parts ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'] renders 9 schema studio-sources/v1
+missing key -> 404 (owner credentials)
