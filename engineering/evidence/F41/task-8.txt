@@ -1,0 +1,19 @@
+F41-T8 — a site deploy kept the video sources (2026-12-09, the owner's word)
+
+## What happened
+The owner's first video job (draft/01M9D55DS0GSHMNXX8G7TAYJFH, run 48280320487) failed in 0.4 s:
+"This video's parts are not in the store yet". head-object on sources/e6b74734….json answered 404.
+T5 had put it on 2026-12-08 and read it back; site-deploy.yml syncs with --delete and excluded
+media/* only, so the scheduled deploy (run 48014541136, 07:53Z) removed sources/.
+
+## Red
+FAILED site/tests/test_watch.py::test_a_site_deploy_keeps_the_video_sources
+  assert '--exclude "sources/*"' in 'aws s3 sync out ... --exclude "media/*"'
+
+## Green
+10 passed in 1.56s
+
+## The sources put again (create-only, opn-studio 68b7ad1, same bundle and store as T5)
+media/868acd8bf56fa207ba4d0a626adc48a5dc38777a4d08bf519c9289dc735cff27.tar
+sources/e6b747344ad05e03f8a8c0c61660b1ae15e18403324c7ea7e9da2edea47f5ac9.json
+head-object afterwards: LastModified 2026-12-09T10:46:18Z, 2470 bytes

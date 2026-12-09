@@ -97,10 +97,11 @@ jobs:
         run: |
           set -euo pipefail
           # F38-R9: media/ is the media store the studio writes (D-36 v3.54); the --delete sync
-          # must never remove or replace it, and the generator never writes there.
+          # must never remove or replace it, and the generator never writes there. F41-R7: nor
+          # sources/, each video's scenes and renders by manifest, which a video edit reads.
           aws s3 sync out "s3://${{ vars.OPN_SITE_BUCKET }}" --delete \
             --cache-control "public, max-age=60" --exclude "rendered-from.txt" \
-            --exclude "media/*"
+            --exclude "media/*" --exclude "sources/*"
           aws s3 cp out/rendered-from.txt "s3://${{ vars.OPN_SITE_BUCKET }}/rendered-from.txt" \
             --cache-control "no-cache" --content-type "text/plain"
           aws cloudfront create-invalidation \
