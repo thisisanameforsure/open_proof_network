@@ -27,7 +27,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from opn_api import literature, requests, submissions
+from opn_api import appends, literature, requests, submissions
 from opn_api.config import DEFAULT_CLAIM_TTL_MAX_H
 from opn_api.mcp import auth
 from opn_api.mcp.calls import ID_PARAM, RECORD_PARAM, Answer, Call, Tool, ToolError, error, params
@@ -55,6 +55,12 @@ APPROACH_CAPS_TEXT = (
     f"`blocked_on` {_APPROACH['blocked_on']['maxLength']} and "
     f"`model_and_tooling` {_APPROACH['model_and_tooling']['oneOf'][1]['maxLength']} characters"
 )
+
+#: F09-T85 (testers 2026-12-09): the annex's two caps, from where each is enforced, so the tool
+#: says them before an 88 kB annex or a long tooling line is refused.
+ANNEX_TOOLING_MAX = schemas.load_schema("annex/v2")["properties"]["model_and_tooling"]["oneOf"][1][
+    "maxLength"
+]
 
 
 def unauthorized(ctx: Context) -> ToolError:
@@ -828,11 +834,17 @@ TOOLS: tuple[Tool, ...] = (
         params(
             {
                 "node_id": ID_PARAM,
-                "text": {"type": "string", "description": "The informal argument, as Markdown."},
+                "text": {
+                    "type": "string",
+                    "description": "The informal argument, as Markdown: at most "
+                    f"{appends.ANNEX_MAX_BYTES} bytes of UTF-8 (refused field-too-long above "
+                    "it, with no dry run). Split a longer argument into two annexes on the node",
+                },
                 "licence": {"enum": ["CC-BY-4.0", "CDLA-Permissive-2.0", "Apache-2.0"]},
                 "model_and_tooling": {
                     "type": "string",
-                    "description": "The model and tooling that drafted it, if any.",
+                    "description": "The model and tooling that drafted it, if any: at most "
+                    f"{ANNEX_TOOLING_MAX} characters.",
                 },
                 "steps": {
                     "type": "array",
