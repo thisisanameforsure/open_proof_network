@@ -501,9 +501,13 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
     "check-timeout": (
         "api",
         None,
-        "The fast check did not finish within its time budget.",
-        "Retry once first: the first calls in an environment elaborate its imports and the "
-        "target's definitions cold. If it times out again, make the proof cheaper: replace search "
+        "The fast check did not finish within its time budget. details.checker_answered says "
+        "whether the hosted checker ran the file and ran out of time (true) or sent no answer at "
+        "all (false), which a slow or unavailable checker gives as readily as a slow file.",
+        "If checker_answered is false, send a one-line file: if that also gets no answer, the "
+        "checker is down, so wait and retry. Otherwise retry once first: the first calls in an "
+        "environment elaborate its imports and the target's definitions cold. If it times out "
+        "again, make the proof cheaper: replace search "
         "tactics such as exact?, apply? and rw? with the lemma they find. POST /precheck has the "
         "gate's full budget if you need it.",
     ),
