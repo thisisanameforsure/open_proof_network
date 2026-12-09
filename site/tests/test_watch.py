@@ -223,3 +223,16 @@ def test_media_policy() -> None:
     for sync in syncs:
         assert "--delete" in sync
         assert '--exclude "media/*"' in sync, sync
+
+
+def test_a_site_deploy_keeps_the_video_sources() -> None:
+    """F41-R7: sources/ holds each video's scenes and renders by manifest, written by the
+    studio job and the backfill, never by the site build. A ``--delete`` sync that does not
+    exclude it deletes them at the next deploy, and every video edit then fails "not in the
+    store" (2026-12-09: the scheduled deploy at 07:53 removed erdos-753's)."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    syncs = re.findall(r"aws s3 sync(?:[^\n]*\\\n)*[^\n]*", text)
+    assert syncs, "guard: the deploy syncs"
+    for sync in syncs:
+        assert "--delete" in sync
+        assert '--exclude "sources/*"' in sync, sync
