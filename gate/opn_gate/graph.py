@@ -12,7 +12,8 @@ import json
 import logging
 import re
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1194,8 +1195,41 @@ def _current_node(nodes: dict[str, NodeFacts], declared: str) -> str:
     return chain[-1]
 
 
+#: F03-T24: the targets one ``products.generate`` has loaded, by resolved graph root and id;
+#: ``None`` outside a render. A render writes nothing while it runs, so the target loaded first
+#: is the target; outside one, every call reads the files again, as it always has.
+_RENDER_MEMO: dict[tuple[Path, str], TargetGraph] | None = None
+
+
+@contextmanager
+def one_load_per_target() -> Iterator[None]:
+    """F03-T24: within the block each target is loaded once (``qa.root_node`` and the fidelity
+    grades asked for the same target nine times a render, 8,488 loads for 945 targets). Nested
+    blocks share the outer memo; the memo is dropped when the outermost block ends."""
+    global _RENDER_MEMO  # noqa: PLW0603 — the one switch, scoped by this block
+    outer = _RENDER_MEMO
+    if outer is None:
+        _RENDER_MEMO = {}
+    try:
+        yield
+    finally:
+        if outer is None:
+            _RENDER_MEMO = None
+
+
 def load_target(graph_root: Path, target_id: str) -> TargetGraph:
-    """Everything the products need about one target, statuses derived."""
+    """Everything the products need about one target, statuses derived. Within
+    ``one_load_per_target`` (a render) a target already loaded is returned as it was."""
+    memo = _RENDER_MEMO
+    if memo is None:
+        return _load_target(graph_root, target_id)
+    key = (graph_root.resolve(), target_id)
+    if key not in memo:
+        memo[key] = _load_target(graph_root, target_id)
+    return memo[key]
+
+
+def _load_target(graph_root: Path, target_id: str) -> TargetGraph:
     target_dir = graph_root / "targets" / target_id
     spec = schemas.load_json(layout.gate_spec_path(graph_root, target_id), "gate-spec/v1")
     attestations = load_attestations(graph_root)

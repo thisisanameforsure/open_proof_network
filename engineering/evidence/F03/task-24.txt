@@ -1,0 +1,18 @@
+F03-T24 (testers 2026-12-09): one render loads each target once.
+
+Live evidence (graph run history, 2026-12-09):
+  #2936 merged 11:40:34Z; post-merge products step 11:46:24-11:49:13 (2m49s, whole graph); render.yml 48295286760 queued 11:49:26, started 11:54:28 behind the previous render, products 11:55:16-11:58:04.
+  render 48297490519: three whole-graph passes (12:03:22-12:06:55, rejected; 12:10:30, rejected; 12:14:06), 'postmerge: main moved (attempt 1/2); caught up ... (rendered again)'.
+  17 recent successful renders: median 550 s per run.
+
+Profile at the pin (network f8135d30, graph origin/main, 945 targets, cProfile): graph.load_target 8488 calls (9 a target); qa.root_node 7543; qa.subject_hash 28021; fidelity.current_hash 18367.
+
+Red first: test_a_render_loads_each_target_once: 'propositional loaded 2 times in one render' (the fixture carries no QA records; the live graph loads 9).
+
+Green:
+2 passed in 0.61s
+
+Live-graph comparison (same graph commit, same network code origin/main 41e3dfb5 with and without the memo, laptop under load):
+  old: real 1354.09 user 346.52 sys 155.47
+  new: real  371.72 user 136.78 sys  43.00
+  diff -rq of the two written trees (3284 product files changed against the committed ones, identically): no differences.

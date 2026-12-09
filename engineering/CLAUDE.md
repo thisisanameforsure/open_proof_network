@@ -2285,3 +2285,14 @@ The law of the project:
   fixture's pull requests had no service branch and so were not in the queue at all (a red that
   fails on an empty list is not red either); and a function stopped at its limit restarts with
   empty caches, so "it will be warm next time" is false exactly when it matters.
+
+- 2026-12-09 — Two tester runs on erdos-257's walk-calm route. The second ended early by design: three agents
+  closed every line offered within ninety minutes (stopping lines 15–19, annexes #2955–#2959), and the run was
+  stopped there rather than paid for until 23:30Z. The lead fixed the first run's findings, red first. Two things
+  are worth keeping. **Read the call log before believing a timeout**: the half hour of `504 check-timeout` on
+  one-line files carried `axle_request_id: null`, so the checker had never answered, and the message blaming the
+  file cost three agents the half hour (F13-T39). **A cache on one seam leaves the caller's multiplier**:
+  2026-11-24 made each attestation parse once, but `load_target` still ran nine times a target through
+  `qa.root_node` and the fidelity grades. At 945 targets a render was again 3–15 minutes, and render.yml repeats
+  it whenever main moves. Re-profile after any load that multiplies the record; a memo scoped to one
+  `generate` cut CPU from 502 s to 180 s with byte-identical products (F03-T24).
