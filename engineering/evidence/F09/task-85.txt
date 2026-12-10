@@ -1,0 +1,10 @@
+F09-T85 (testers 2026-12-09): the annex tool states its byte cap and its model_and_tooling cap.
+
+Live evidence: #2950/#2951 split after an 88 kB annex was refused field-too-long; #2953's first filing refused for model_and_tooling over 200 characters (R1.md, R2.md 15:46Z of testers-2026-12-09-e257-r1011).
+
+Red first:
+  assert '65536 bytes' in 'The informal argument, as Markdown.'
+  assert '200 characters' in 'The model and tooling that drafted it, if any.'
+
+Green:
+2 passed, 2 warnings in 0.67s

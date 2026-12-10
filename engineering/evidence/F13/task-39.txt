@@ -1,0 +1,13 @@
+F13-T39 (testers 2026-12-09): a checker that never answered is not a file that ran out of time.
+
+Live evidence (get_check, token b, 2026-12-09 ~17:20Z):
+  01M9DQY3ER0YM81E8ZSHBJ2Z7C 15:49:43Z outcome check-timeout axle_request_id null latency_ms 22898
+  01M9DR5VG87D5E1X1RT03JA71R 15:53:57Z outcome check-timeout axle_request_id null latency_ms 21141
+  At the same time a one-line 'theorem t : (1:N)+1 = 2 := rfl' also answered 504 (BOARD lines 688-719 of testers-2026-12-09-e257-r1011).
+
+Red first (before the change):
+  FAILED test_no_answer_says_the_checker_did_not_answer_and_how_to_tell_which  KeyError: 'checker_answered'
+  FAILED test_the_checkers_own_timeout_still_blames_the_file  KeyError: 'checker_answered'
+
+Green:
+7 passed, 2 warnings in 2.72s

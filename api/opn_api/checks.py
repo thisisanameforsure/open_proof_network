@@ -1936,20 +1936,38 @@ PREFLIGHT_PR_HEADROOM_S = 8
 LEAN_TIMEOUT = "LeanTimeout"
 
 
-def timed_out(ctx: Context, request_id: str | None) -> Exception:
-    """F13-T13: the one answer for a check that ran out of time, whether the checker said so or
-    the transport did. Named, with the budget, so a contributor learns what does not fit instead
-    of reading a gateway's 500."""
+def timed_out(ctx: Context, request_id: str | None, *, answered: bool = True) -> Exception:
+    """F13-T13: the one answer for a check that ran out of time. Named, with the budget, so a
+    contributor learns what does not fit instead of reading a gateway's 500.
+
+    F13-T39: ``answered`` says which of two facts it is. The checker's own ``LeanTimeout`` means
+    it ran the file and the file was slow; a transport that heard nothing means only that no
+    answer came, which a slow checker gives as readily as a slow file (2026-12-09, when a
+    one-line file timed out for half an hour)."""
     budget = ctx.settings.check_timeout_s
+    advice = (
+        "search tactics such as exact?, apply? and rw? rarely fit the budget: find the lemma "
+        "another way and name it. The precheck (POST /precheck) has the gate's full budget"
+    )
+    if answered:
+        message = (
+            f"the check did not finish within the fast check's {budget} s budget. The first "
+            "calls in an environment elaborate its imports and the target's definitions cold, so "
+            f"retry once before changing anything; if it times out again, {advice}"
+        )
+    else:
+        message = (
+            f"the hosted checker sent no answer within the fast check's {budget} s budget, so "
+            "this does not say whether your file or the checker is slow. Send a one-line file "
+            "(theorem t : (1 : Nat) + 1 = 2 := rfl): if that also gets no answer the checker "
+            "is slow or down, so wait a few minutes and retry; if it is answered, your file is "
+            f"the slow one, and {advice}"
+        )
     return api_error(
         504,
         "check-timeout",
-        f"the check did not finish within the fast check's {budget} s budget. The first calls "
-        "in an environment elaborate its imports and the target's definitions cold, so retry "
-        "once before changing anything; if it times out again, search tactics such as exact?, "
-        "apply? and rw? rarely fit the budget: find the lemma another way and name it. The "
-        "precheck (POST /precheck) has the gate's full budget",
-        details={"budget_s": budget, "axle_request_id": request_id},
+        message,
+        details={"budget_s": budget, "axle_request_id": request_id, "checker_answered": answered},
     )
 
 
@@ -3198,7 +3216,7 @@ async def post_check(ctx: Context, request: Request) -> Response:  # noqa: PLR09
                 raise timed_out(ctx, answer.request_id)
         except AxleError as exc:
             if exc.timed_out:
-                raise timed_out(ctx, None) from exc
+                raise timed_out(ctx, None, answered=False) from exc
             raise api_error(
                 502, "upstream-unavailable", str(exc), details={"upstream_status": exc.status}
             ) from exc

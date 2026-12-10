@@ -1513,6 +1513,28 @@ def generate(
     ``signer`` verifies the signed F15 records the index derives from (stewards, explainer
     signatures, write-ups); the default is the platform's ssh-keygen (F15 §7).
     """
+    with graphmod.one_load_per_target():  # F03-T24: one load a target, not nine
+        return _generate(
+            graph_root,
+            rendered_from=rendered_from,
+            commit_time=commit_time,
+            scanner=scanner,
+            previous_frontier=previous_frontier,
+            claims=claims,
+            signer=signer,
+        )
+
+
+def _generate(
+    graph_root: Path,
+    *,
+    rendered_from: str | None,
+    commit_time: str,
+    scanner: Scanner | None,
+    previous_frontier: dict[str, Any] | None,
+    claims: dict[str, dict[str, Any]] | None,
+    signer: Signer | None,
+) -> Products:
     verifier = signer if signer is not None else signed.default_signer()
     policy = policymod.load(graph_root)  # F15-R3: absent means not enforced
     # F03-T8 (R10, D-34): info.json advertises the registry, so the graph must serve every
