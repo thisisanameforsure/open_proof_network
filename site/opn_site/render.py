@@ -7242,10 +7242,20 @@ class Renderer:
         models = ", ".join(
             canonical_model(str(m)) for m in ((entry.get("automation") or {}).get("models") or [])
         ) or str(entry.get("tooling", "undeclared"))  # escaped once, in the cell below
+        # The post-merge job commits a merge's holes and ledger line before the products that list
+        # them, and asks for a deploy of that commit: a node on the record with no page yet is
+        # named, not linked. A node that is not on the record keeps its link, which is refused.
+        tv = self.site.targets.get(target)
+        listed = tv is not None and node in tv.nodes
+        pending = (
+            not listed
+            and (self.site.root / "targets" / target / "nodes" / node / "META.yaml").is_file()
+        )
+        statement = f"<code>{esc(node)}</code>" if pending else self.node_link(target, node)
         return (
             f'<tr data-identity="{esc(identity)}"><td>{esc(str(entry.get("date", ""))[:10])}</td>'
             f"<td>{esc(identity)}</td><td>{line}</td>"
-            f"<td>{self.node_link(target, node)}</td>"
+            f"<td>{statement}</td>"
             f"<td>{self.file_link(path)}</td>"
             f"<td>{esc(models)}</td></tr>"
         )

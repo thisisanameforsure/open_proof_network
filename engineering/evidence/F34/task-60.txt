@@ -1,0 +1,20 @@
+F34-T60 — a ledger entry for a node with no page yet is named, not linked (Q37), 2026-12-28
+
+== the failure: site-deploy on 2026-12-27, network 7e59643c, four of the day's runs ==
+run 52047256098 (02:55Z), 52152024648 (18:24Z), 52153966043 (18:40Z), 52165359995 (20:15Z), each in Render, before any credential is used:
+opn-site: nothing written: rendered site has broken links: contributors/index.html: internal link /nodes/erdos-120/erdos-120--h1/ does not resolve; ...
+Each rendered a `gate: #N pass` commit (graph f4e94551, 73733462, e79c40aa, dd6183be), which holds the new holes and the ledger line; the products list
+the holes only from the `gate: render` commit after it. The next dispatched deploy passed each time.
+
+== red (origin/main's render.py, the new test) ==
+opn_site.model.SiteError: rendered site has broken links: contributors/index.html: internal link /nodes/propositional/propositional--h9/ does not resolve
+1 failed
+
+== green ==
+new test and test_rejection.py: 39 passed. A first version named every unlisted node and broke test_ledger_entry_for_a_node_that_does_not_exist_is_refused;
+the rule is now the node's META.yaml on the record, so an entry for a node that does not exist is still refused.
+site suite, fast tier: 1374 passed, 102 skipped (the browser tests are among the skips), no failures.
+
+== the data that failed ==
+render --graph <graph at dd6183bea> : {"ok": true, "pages": 5835}
+(this render ran with a stand-in for ssh-keygen, so it shows the links resolve, not the signatures)
