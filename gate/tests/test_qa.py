@@ -1430,3 +1430,25 @@ def test_fidelity_command_is_gated_and_cites_what_it_rests_on(
     doc = json.loads(capsys.readouterr().out)
     assert code == cli.EXIT_PASS and doc["attempts"]["counted"] == 1
     assert doc["written"] == ["targets/euclid-primes/attempts.yaml"]
+
+
+@pytest.mark.parametrize(
+    ("prop", "false_form"),
+    [
+        ("∀ (n : Nat), 0 < n → P n", "∀ (n : Nat), 0 < n → False"),
+        ("P", "False"),
+        # An arrow under ∃ is inside the conclusion: beck-fiala-conjecture's shape, which was
+        # cut mid-quantifier and never elaborated.
+        ("∃ C, 0 < C ∧ ∀ n, (P n) → Q n", "False"),
+        ("∀ k, A k → ∃ C, B C → D", "∀ k, A k → False"),
+        ("A → ∀ n, B n → C", "A → ∀ n, B n → False"),
+        ("P ∧ ∀ n, A n → B n", "False"),
+        ("∀ n, A n → B n ↔ C n", "∀ n, False"),
+        ("A → (B ↔ C)", "A → False"),
+        ("A → ∀ n, B n ↔ C n", "A → ∀ n, False"),
+        ("Tendsto (fun n ↦ f n) l → C", "Tendsto (fun n ↦ f n) l → False"),
+    ],
+)
+def test_only_the_hypotheses_of_the_whole_claim_are_kept(prop: str, false_form: str) -> None:
+    """F12-T10: ``False`` stands for the conclusion of the claim, not of a clause inside it."""
+    assert qa.conclusion_to_false(prop) == false_form

@@ -16,4 +16,14 @@ FAILED gate/tests/test_qa.py::test_a_goal_that_does_not_elaborate_is_never_a_pas
 FAILED gate/tests/test_qa.py::test_a_goal_that_does_not_elaborate_is_never_a_pass[True-pass]
 
 == Green ==
-no tests ran in 0.00s
+93 passed in 4.90s
+
+== Live, on the branch ==
+qa screens 52284197156, c6a-upper-bound-improved: clean, so the two "refutations" were the missing header.
+qa screens 52284200505, beck-fiala-conjecture: broken, screen-false "the copied goal does not elaborate:
+unexpected token ')'". The new check found the next defect: conclusion_to_false cut at an arrow inside the
+conclusion's own quantifier. Before, that was recorded as "nothing proved".
+
+== Second red: conclusion_to_false ==
+5 of the 10 new cases failed; then 103 passed, 320 with the review suite that shares the function (17 of its
+tests need ssh-keygen, which this machine lacks). The false form changes for 115 of 945 live roots.

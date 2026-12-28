@@ -920,22 +920,52 @@ def _split_top_level(text: str, token: str) -> list[str]:
     return pieces
 
 
+#: What binds everything to its right, so an arrow after one is inside it.
+_BINDER_RE = re.compile("[∃∀λ]|\\bfun\\b")
+
+
 def conclusion_to_false(prop: str) -> str:
-    """``∀ x, H₁ → H₂ → C`` becomes ``∀ x, H₁ → H₂ → False``; a proposition with no top-level
-    hypothesis becomes ``False`` under its binders. Only the *last* top-level arrow is the
-    conclusion's; anything inside brackets is left alone."""
+    """``∀ x, H₁ → H₂ → C`` becomes ``∀ x, H₁ → H₂ → False``; a proposition with no hypothesis
+    of its own becomes ``False`` under its binders. An arrow in brackets, after a quantifier
+    inside the conclusion (``∃ C, A C → B``), or on one side of a ``↔`` is no hypothesis of the
+    claim, and is left with the conclusion."""
     text = prop.strip()
-    prefix = ""
-    while text.startswith(_FORALL):
+    if text.startswith(_FORALL):
         comma = _split_top_level(text, ",")
-        if len(comma) < 2:
-            break
-        prefix += comma[0] + ","
-        text = ",".join(comma[1:]).strip()
-    arrows = _split_top_level(text, _ARROW)
-    hyps = [h.strip() for h in arrows[:-1]]
-    body = " → ".join([*hyps, "False"]) if hyps else "False"
-    return f"{prefix} {body}".strip() if prefix else body
+        if len(comma) > 1:
+            return f"{comma[0]}, {conclusion_to_false(','.join(comma[1:]))}"
+    pieces = _split_top_level(text, _ARROW)
+    bound = next((n for n, piece in enumerate(pieces) if _binds(piece)), len(pieces) - 1)
+    if any(len(_split_top_level(piece, "↔")) > 1 for piece in pieces[:bound]) or _iff(
+        pieces[bound]
+    ):
+        return "False"
+    hyps = [h.strip() for h in pieces[:bound]]
+    rest = _ARROW.join(pieces[bound:]).strip()
+    last = conclusion_to_false(rest) if rest.startswith(_FORALL) and bound else "False"
+    return " → ".join([*hyps, last])
+
+
+def _outside_brackets(text: str) -> str:
+    """``text`` with every bracket group blanked, position for position."""
+    out: list[str] = []
+    depth = 0
+    for ch in text:
+        depth += ch in _OPENERS
+        out.append(" " if depth else ch)
+        depth -= ch in _CLOSERS
+    return "".join(out)
+
+
+def _binds(piece: str) -> bool:
+    return _BINDER_RE.search(_outside_brackets(piece)) is not None
+
+
+def _iff(piece: str) -> bool:
+    """Whether the piece's own ``↔`` comes before anything it binds."""
+    flat = _outside_brackets(piece)
+    binder = _BINDER_RE.search(flat)
+    return "↔" in (flat[: binder.start()] if binder else flat)
 
 
 @dataclass(frozen=True)
