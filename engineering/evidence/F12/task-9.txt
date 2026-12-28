@@ -35,3 +35,14 @@ FAILED gate/tests/test_watcher.py::test_the_tool_runs_a_dry_run_and_commits_on_a
 
 == Green ==
 21 passed in 3.31s
+
+== Live, on the branch (watch-upstream run 52284193331, a dry run: no secret, nothing written) ==
+Green in 6 min. 315 statuses read, none before: 292 open or "open (Lean)", 6 falsifiable or verifiable, 17
+settled. Six of the 17 are the network's own calibration targets (69, 402, 753, 964, 1050) or already
+resolved here (595). Eleven are listed here as open and claimable: erdos-14, -81, -96, -108, -143, -212,
+-623, -740, -918, -985, -1168. What each settles against our exact statement was not checked.
+418 imported statements have a changed upstream file.
+
+== Second red: a calibration target is a known result ==
+That run would have flagged erdos-402 and erdos-964 for dormancy. The new test failed
+(test_a_calibration_target_is_a_known_result_and_is_never_flagged), then: 22 passed.

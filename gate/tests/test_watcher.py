@@ -318,6 +318,17 @@ def test_a_state_that_is_still_open_is_not_a_resolution(
     assert ("resolved-elsewhere" in report.render()) is flagged
 
 
+def test_a_calibration_target_is_a_known_result_and_is_never_flagged(tmp_path: Path) -> None:
+    """F12-T9: a calibration target is chosen because the literature settled it (F15-R14). The
+    first readable run named erdos-753 and erdos-964; a flag would have made them dormant."""
+    root = imported_target(tmp_path)
+    record = next(root.glob("targets/*/target.yaml"))
+    record.write_text(record.read_text(encoding="utf-8") + "calibration: true\n", encoding="utf-8")
+    report = watch.watch(root, FakeUpstream(db=database("proved")), date=WHEN, dry_run=True)
+    assert "status 'proved'" in report.render(), "the status is still reported"
+    assert "resolved-elsewhere" not in report.render()
+
+
 def test_a_status_that_cannot_be_read_is_never_an_all_clear(tmp_path: Path) -> None:
     """F12-T9, C7: a page with no badge was a note on a green run for two months, so R12 looked at
     nothing and said so to nobody. A database that is down, gone, in another shape, or silent on

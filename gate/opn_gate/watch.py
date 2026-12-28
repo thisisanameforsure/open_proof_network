@@ -577,6 +577,7 @@ def watch(
             state=state,
             date=date,
             dry_run=dry_run,
+            calibration=bool(doc.get("calibration")),
         )
     return report
 
@@ -591,9 +592,11 @@ def _read_statuses(  # noqa: PLR0913 — the facts of the flag a settled status 
     state: DriftState,
     date: str,
     dry_run: bool,
+    calibration: bool,
 ) -> None:
     """R12: each source page's status, from the site's database; a settled one is flagged, and
-    one that cannot be read is a problem, never silence (C7, F12-T9)."""
+    one that cannot be read is a problem, never silence (C7, F12-T9). A calibration target is a
+    known result by definition (F15-R14), so its status is reported and never flagged."""
     for url in urls:
         number = problem_number(url)
         if number is None:
@@ -609,7 +612,7 @@ def _read_statuses(  # noqa: PLR0913 — the facts of the flag a settled status 
             continue
         status = database.rows[number][0]
         item.statuses.append((url, status))
-        if not is_open(status):
+        if not is_open(status) and not calibration:
             _flag_resolved(
                 target_dir,
                 item,
