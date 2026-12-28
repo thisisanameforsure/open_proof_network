@@ -1,0 +1,10 @@
+F04-T64 — a problem settled elsewhere says so (2026-12-28)
+
+Red (site/tests/test_finding_settled_elsewhere.py), before any change to the site: the build itself
+failed, because the record's citation was an outbound link no allowlist carried (F11-Q11). The first
+resolved-elsewhere record ever written would have stopped the site from building:
+E           opn_site.model.SiteError: rendered site has broken links: problems/qa-target/index.html: external link https://github.com/google-deepmind/formal-con
+4 failed, 1 passed
+
+Green: uv run --frozen pytest site/tests/test_finding_settled_elsewhere.py
+6 passed

@@ -484,3 +484,143 @@ def test_the_tool_runs_a_dry_run_and_commits_on_a_branch(
     assert branch == "watcher/test"
     assert watch_upstream.main(["--graph", str(tmp_path / "nowhere")]) == 2
     assert watch_upstream.main(["--graph", str(root), "--date", "yesterday"]) == 2
+
+
+# --- F12-T11: the statement is compared, and the registry's own mark is read ----------------------
+
+
+def root_statement(root: Path) -> str:
+    target = root / "targets" / "erdos-68"
+    path = target / "nodes" / qa.root_node(target) / "Statement.lean"
+    return path.read_text(encoding="utf-8")
+
+
+def registry_file(
+    root: Path,
+    *,
+    category: str = "research open",
+    before: str = "",
+    after: str = "",
+    respell: tuple[str, str] | None = None,
+    doc: str = "",
+    proof: str | None = None,
+) -> bytes:
+    """The registry's file for the fixture's root: the theorem the target was imported from, with
+    its attributes, whatever stands beside it, and one respelling of it."""
+    statement = root_statement(root)
+    theorem = statement[statement.index("theorem ") :]
+    if respell is not None:
+        assert respell[0] in theorem
+        theorem = theorem.replace(respell[0], respell[1], 1)
+    link = f', formal_proof using lean4 at\n  "{proof}"' if proof else ""
+    note = f"/-- {doc} -/\n" if doc else ""
+    return (
+        f"import Util\n\nnamespace Erdos68\n{before}\n{note}@[{'category ' + category}, "
+        f"AMS 11{link}]\n{theorem}\n{after}\nend Erdos68\n"
+    ).encode()
+
+
+def registry(pinned: bytes, head: bytes, **more: Any) -> FakeUpstream:
+    return FakeUpstream(files={(REPO, PINNED, PATH): pinned, (REPO, HEAD, PATH): head}, **more)
+
+
+def root_type(root: Path) -> str:
+    """The fixture root's conclusion, as its Statement.lean writes it."""
+    text = root_statement(root)
+    return text[text.index("theorem ") : text.index(":=")].split(":", 1)[1].strip()
+
+
+def test_a_file_that_moved_around_the_statement_is_not_an_edit_of_it(tmp_path: Path) -> None:
+    """R11, C7: 418 of 938 pinned files had moved by 2026-12-28 and about 350 of them say the same
+    thing of our statement: a reference, an attribute, a theorem added beside it. Flagging each
+    would have closed claiming on a third of the site over nothing."""
+    root = imported_target(tmp_path)
+    head = registry_file(
+        root,
+        doc="See [KK26].",
+        before="/-- unrelated -/\ndef other (n : Nat) : Nat := n + 1\n",
+        after="@[category research open]\ntheorem beside : other 1 = 2 := by\n  sorry\n",
+    )
+    report = watch.watch(root, registry(registry_file(root), head), date=WHEN)
+    item = report.targets[0]
+    assert item.written == [] and item.problems == []
+    assert any("the statement reads as it did at the pin" in n for n in item.notes), item.notes
+    assert index_row(root, "erdos-68")["claimable"] is True
+
+
+def test_a_correction_of_the_statement_is_still_flagged(tmp_path: Path) -> None:
+    """R11: the edit the watch exists for freezes compute as before, also when it reaches the
+    statement through a definition of the file rather than its own text."""
+    root = imported_target(tmp_path)
+    conclusion = root_type(root)
+    edited = registry_file(root, respell=(conclusion, f"True ∧ ({conclusion})"))
+    report = watch.watch(root, registry(registry_file(root), edited), date=WHEN)
+    assert next(Path(w).name for w in report.targets[0].written).endswith("upstream-edit.yaml")
+    assert "upstream-drift" in index_row(root, "erdos-68")["not_claimable"]
+
+
+def test_the_registrys_solved_mark_is_resolved_elsewhere(tmp_path: Path) -> None:
+    """R12: Formal Conjectures marks a statement ``research solved`` and links the proof. 87 open
+    targets carried the mark on 2026-12-28 and the watch read only the Erdős database, so nothing
+    here said that a problem was settled. It is a notice: nothing freezes, no status moves."""
+    root = imported_target(tmp_path)
+    link = "https://palomar-registry.org/entry.html?id=PALOMAR-2026-11-27-000033"
+    head = registry_file(
+        root, category="research solved, question", doc="Yes: proved in [KK26].", proof=link
+    )
+    host = registry(registry_file(root), head)
+    report = watch.watch(root, host, date=WHEN)
+    (written,) = report.targets[0].written
+    record = schemas.load_yaml(root / written, watch.DRIFT_SCHEMA)
+    assert record["kind"] == "resolved-elsewhere"
+    citation = record["citation"]
+    assert citation["url"] == f"https://github.com/{REPO}/blob/{HEAD}/{PATH}"
+    assert citation["status"] == "research solved"
+    assert link in citation["text"] and "Yes: proved in [KK26]." in citation["text"]
+    row = index_row(root, "erdos-68")
+    assert row["claimable"] is True and row["status"] == "listed"
+    # The same mark at a later head is not a second notice.
+    host.heads[REPO] = "e" * 40
+    host.files[(REPO, "e" * 40, PATH)] = head
+    assert watch.watch(root, host, date="2026-09-13T04:17:00Z").targets[0].written == []
+
+
+def test_a_statement_the_registry_now_denies_is_settled_and_not_an_edit(tmp_path: Path) -> None:
+    """R11, R12: where the answer turned out to be no, the registry restates the theorem as its
+    negation. That is an answer, not a correction: the network's statement stays the question as
+    it was asked, refuted by a variant (D-12), so no revision is requested and nothing freezes."""
+    root = imported_target(tmp_path)
+    conclusion = root_type(root)
+    head = registry_file(
+        root, category="research solved", respell=(conclusion, f"¬ ({conclusion})")
+    )
+    report = watch.watch(root, registry(registry_file(root), head), date=WHEN)
+    (written,) = report.targets[0].written
+    citation = schemas.load_yaml(root / written, watch.DRIFT_SCHEMA)["citation"]
+    assert citation["status"] == "research solved: the answer is no"
+    assert "states the negation" in citation["text"]
+    assert index_row(root, "erdos-68")["claimable"] is True
+
+
+def test_the_registry_and_the_database_leave_one_notice(tmp_path: Path) -> None:
+    """R12: a problem both sources settle gets one notice, the registry's, since it speaks of our
+    statement and the database of the whole problem. Two would flag each other's every morning."""
+    root = imported_target(tmp_path)
+    host = registry(
+        registry_file(root),
+        registry_file(root, category="research solved"),
+        db=database("proved (Lean)"),
+    )
+    (written,) = watch.watch(root, host, date=WHEN).targets[0].written
+    record = schemas.load_yaml(root / written, watch.DRIFT_SCHEMA)
+    assert record["citation"]["url"].startswith("https://github.com/")
+    assert "proved (Lean)" in record["citation"]["text"], "the database's word rides along"
+    assert watch.watch(root, host, date="2026-09-13T04:17:00Z").targets[0].written == []
+
+
+def test_a_calibration_target_the_registry_marks_solved_is_not_flagged(tmp_path: Path) -> None:
+    root = imported_target(tmp_path)
+    record = root / "targets/erdos-68/target.yaml"
+    record.write_text(record.read_text(encoding="utf-8") + "calibration: true\n", encoding="utf-8")
+    host = registry(registry_file(root), registry_file(root, category="research solved"))
+    assert watch.watch(root, host, date=WHEN).targets[0].written == []

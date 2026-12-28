@@ -880,6 +880,25 @@ PROBLEM_STATUS_DEFS: dict[str, str] = {
     "dormant": "Set aside: its source lists it as resolved elsewhere, or a curator paused it.",
     "known result": "Found in the literature after listing, so it is a known result, not open.",
 }
+#: F04-T64: the mark on a problem its own source lists as settled, and what the mark means.
+SETTLED_MARK = "settled elsewhere"
+SETTLED_WORDS = (
+    "Settled elsewhere: the source this problem came from now lists it as settled. That is the "
+    "source's word. The status here changes only when something that settles it merges here."
+)
+#: The Erdős site's words for a problem the usual axioms were shown not to prove, not to refute, or
+#: neither: no proof or counterexample is on offer, so "settled" would say more than is known.
+AXIOM_STATES: frozenset[str] = frozenset({"independent", "not provable", "not disprovable"})
+AXIOMS_MARK = "limited by the axioms"
+AXIOMS_WORDS = (
+    "Limited by the axioms: work elsewhere shows that the usual axioms of set theory cannot prove "
+    "this statement, cannot refute it, or can do neither. The source's word says which."
+)
+#: The sources a notice can cite, by the start of the url it cites (``opn_gate.watch``).
+NOTICE_SOURCES: tuple[tuple[str, str], ...] = (
+    ("https://github.com/google-deepmind/formal-conjectures/", "Formal Conjectures"),
+    ("https://www.erdosproblems.com/", "The Erdős problems site"),
+)
 #: The fidelity grades the index publishes, as the site's tag words (Vocabulary).
 FIDELITY_KEYS: dict[str, str] = {
     "mechanical-only": "unchecked",
@@ -2789,7 +2808,7 @@ class Renderer:
             f'<article class="prow" {self.row_attrs(tv)}>'
             '<div class="prow-main"><div class="prow-head">'
             f'<a class="id" href="{esc(self.target_path(tid))}">{esc(tid)}</a>'
-            f"{self.status_tag(tv)}{self.imported_mark(tv)}"
+            f"{self.status_tag(tv)}{self.imported_mark(tv)}{self.settled_mark(tv)}"
             f'<span class="area">{esc(topic_words(topic_of(tv.record)))}</span>{coll}'
             f'</div><p class="prow-stmt">{self.statement_line(tv)}</p></div>'
             '<div class="prow-bar">'
@@ -2813,7 +2832,7 @@ class Renderer:
         return (
             f"<tr {self.row_attrs(tv)}>"
             f'<td class="wid"><a href="{esc(self.target_path(tid))}">{esc(tid)}</a>'
-            f"{self.status_tag(tv)}</td>"
+            f"{self.status_tag(tv)}{self.settled_mark(tv)}</td>"
             f'<td class="wstmt"><span class="clamp">{self.statement_line(tv)}</span></td>'
             f'<td class="warea">{esc(topic_words(topic_of(tv.record)))}{coll}</td>'
             f'<td class="wact">{action}{self.words_line(tv)}</td></tr>'
@@ -2833,7 +2852,7 @@ class Renderer:
             topic=esc(topic_of(tv.record)),
             collection=f'<span class="collection">{esc(collection)}</span>' if collection else "",
             open_count=self.open_count(tv),
-            status_tag=self.status_tag(tv),
+            status_tag=self.status_tag(tv) + self.settled_mark(tv),
             fidelity_tag=self.fidelity_tag(tv),
             informal=self.informal_words(tv),
             source=self.source_line(tv),
@@ -3635,6 +3654,7 @@ class Renderer:
             digestion_heading=esc(self.resolution(tv).capitalize() if resolved else "Proved"),
             target_id=esc(tid),
             status_head=self.status_head(tv),  # F34-T29
+            settled_note=self.settled_note(tv),  # F04-T64
             review_note=self.review_note(tv),  # F34-T29: the check and the review, one note
             informal=self.informal_words(tv),
             # F34-T52 (ROUND-2 D6): the note keeps the id and the source; the statement is the
@@ -3813,6 +3833,48 @@ class Renderer:
             return ""
         return self.hover("imported", esc(IMPORTED_WORDS), classes="tag tag-outline imported-mark")
 
+    @staticmethod
+    def settled_elsewhere(tv: TargetView) -> dict[str, Any] | None:
+        """F04-T64 (D-10 v3.12): the watcher's notice that the source lists the problem as
+        settled, for a problem that is not resolved here."""
+        drift = tv.index_entry.get("drift") or {}
+        if drift.get("kind") != "resolved-elsewhere":
+            return None
+        if str(tv.index_entry["status"]) in ("resolved", "known-result"):
+            return None
+        return dict(drift)
+
+    @staticmethod
+    def notice_word(drift: dict[str, Any]) -> str:
+        """The source's own word for the problem, without the registry's ``research``."""
+        status = str((drift.get("citation") or {}).get("status"))
+        return re.sub(r"\s*\(lean\)$", "", status.removeprefix("research "), flags=re.I)
+
+    def settled_mark(self, tv: TargetView) -> str:
+        drift = self.settled_elsewhere(tv)
+        if drift is None:
+            return ""
+        axioms = self.notice_word(drift) in AXIOM_STATES
+        mark, words = (AXIOMS_MARK, AXIOMS_WORDS) if axioms else (SETTLED_MARK, SETTLED_WORDS)
+        return self.hover(mark, esc(words), classes="tag tag-outline settled-mark")
+
+    def settled_note(self, tv: TargetView) -> str:
+        """The head's one sentence for it: who says so, in the source's words, and since when."""
+        drift = self.settled_elsewhere(tv)
+        if drift is None:
+            return ""
+        cite = drift.get("citation") or {}
+        url = str(cite.get("url"))
+        source = next((name for at, name in NOTICE_SOURCES if url.startswith(at)), "Its source")
+        word = self.notice_word(drift)
+        lead = AXIOMS_MARK if word in AXIOM_STATES else SETTLED_MARK
+        return (
+            f'<p class="settled-note"><strong>{esc(lead.capitalize())}.</strong> '
+            f'<a href="{esc(url)}">{esc(source)}</a> lists it as &ldquo;{esc(word)}&rdquo; '
+            f"(seen {esc(str(drift.get('date'))[:10])}). "
+            "Nothing that settles it has merged here yet.</p>"
+        )
+
     # -- F36-T5 (D-37): the proof beside its paper ---------------------------------------------
 
     def paper_reading(self, tv: TargetView) -> paper_view.Reading | None:
@@ -3873,7 +3935,7 @@ class Renderer:
         return (
             f'<span class="status-head">{self.dot(dot)}'
             f'<span class="term" tabindex="0">{esc(status)}{body}</span></span>'
-            f"{self.imported_mark(tv)}"
+            f"{self.imported_mark(tv)}{self.settled_mark(tv)}"
         )
 
     def review_note(self, tv: TargetView) -> str:
@@ -9355,6 +9417,10 @@ def cited_urls(site: Site) -> frozenset[str]:
         # loader held to its schema and its hash; no other grouping's urls, and none invented.
         if tv.groupings is not None and tv.groupings.shown is not None:
             urls.update(str(d["url"]) for d in tv.groupings.shown["documents"])
+        # F04-T64: the page a validated drift record cites for a problem settled elsewhere
+        # (drift/v1, F12-R12). Until the first notice was written nothing had needed it.
+        cited = (tv.index_entry.get("drift") or {}).get("citation") or {}
+        urls.update(str(cited[key]) for key in ("url",) if cited.get(key))
         if tv.record is None:
             continue
         urls.update(str(s["url"]) for s in tv.record.get("sources") or [])

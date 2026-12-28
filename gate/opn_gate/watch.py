@@ -6,13 +6,16 @@ somewhere else while the frontier works on it. Two checks, each with one consequ
 neither with authority over a grade:
 
 - **Upstream edit.** For each target whose provenance names an upstream path and commit, the
-  path at the pinned commit is compared with the path at upstream head. A difference opens a
+  statement in the path at the pinned commit is compared with the one at upstream head
+  (``registry_text``, F12-T11): a registry's file moves for a reference or an attribute far more
+  often than its statement does. A statement that differs, or cannot be found, opens a
   D-8 revision request carrying the diff, writes a ``drift/v1`` record that flags the target,
   and freezes proving compute: the products derive ``claimable: false`` while the flag stands
   (``drift_state``). The fidelity grade does not move — D-9 downgrades on a *confirmed* defect,
   and an upstream edit is a signal.
 - **Resolved elsewhere.** For each source that publishes the problem's status, a flip away
-  from open writes a ``resolved-elsewhere`` record with the citation attached. It never changes
+  from open writes a ``resolved-elsewhere`` record with the citation attached: the registry's own
+  ``research solved`` mark on our statement, or the Erdős site's database. It never changes
   the target's status: dormancy is a curator's declaration (D-33), and this is the notice.
 
 The flag is scoped to the root's statement hash at the time: a D-8 revision changes the hash
@@ -45,7 +48,7 @@ from typing import Any, Protocol
 
 import yaml
 
-from opn_gate import config, intake, layout, qa, schemas
+from opn_gate import config, intake, layout, qa, registry_text, schemas
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +80,9 @@ ERDOS_DB_PATH = "data/problems.yaml"
 OPEN_STATES: frozenset[str] = frozenset({"open", "falsifiable", "verifiable", "decidable"})
 _LEAN_SUFFIX_RE = re.compile(r"\s*\(lean\)\s*$", re.I)
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+_SHA_IN_URL_RE = re.compile(r"/[0-9a-f]{40}/")
+#: Added to the registry's category where it now states the negation of what was imported.
+ANSWER_NO = ": the answer is no"
 
 
 class UpstreamError(RuntimeError):
@@ -537,6 +543,7 @@ def watch(
             item.problems.append(f"the root cannot be read: {exc}")
             continue
         state = drift_state(target_dir, root_hash)
+        notices: list[Notice] = []
         if pin is not None:
             try:
                 if pin.repo not in heads:
@@ -555,7 +562,11 @@ def watch(
                 )
                 continue
             item.changed = pinned != current
-            if item.changed:
+            reading = _read_registry(target_dir, pin, head, pinned, current)
+            notices += [reading.notice] if reading.notice else []
+            if item.changed and reading.verdict == registry_text.SAME:
+                item.notes.append("path changed; the statement reads as it did at the pin")
+            elif item.changed and not reading.solved:
                 _flag_edit(
                     target_dir,
                     item,
@@ -568,35 +579,91 @@ def watch(
                     date=date,
                     dry_run=dry_run,
                 )
-        _read_statuses(
-            target_dir,
-            item,
-            status_pages(doc),
-            statuses,
-            root_hash=root_hash,
-            state=state,
-            date=date,
-            dry_run=dry_run,
-            calibration=bool(doc.get("calibration")),
-        )
+        notices += _read_statuses(item, status_pages(doc), statuses)
+        if notices and not doc.get("calibration"):
+            _flag_resolved(
+                target_dir,
+                item,
+                Notice.of(notices),
+                root_hash=root_hash,
+                state=state,
+                date=date,
+                dry_run=dry_run,
+            )
     return report
 
 
-def _read_statuses(  # noqa: PLR0913 — the facts of the flag a settled status writes
-    target_dir: Path,
-    item: TargetReport,
-    urls: list[str],
-    statuses: _Statuses,
-    *,
-    root_hash: str,
-    state: DriftState,
-    date: str,
-    dry_run: bool,
-    calibration: bool,
-) -> None:
-    """R12: each source page's status, from the site's database; a settled one is flagged, and
+@dataclass(frozen=True)
+class Notice:
+    """What a source says of a problem it lists as settled (R12): one per target and run. The
+    registry's comes first, since it speaks of our statement and a database of the whole problem;
+    another source's words ride along in its text."""
+
+    url: str
+    status: str
+    text: str
+
+    @classmethod
+    def of(cls, notices: list[Notice]) -> Notice:
+        text = "\n".join(n.text for n in notices)
+        return cls(notices[0].url, notices[0].status, text[:EVIDENCE_CAP])
+
+    def repeats(self, record: DriftRecord | None) -> bool:
+        """Whether ``record`` already says this. The commit in a registry's url moves every day
+        and says nothing new."""
+        citation = (record.citation if record else None) or {}
+        return citation.get("status") == self.status and _SHA_IN_URL_RE.sub(
+            "/", str(citation.get("url"))
+        ) == _SHA_IN_URL_RE.sub("/", self.url)
+
+
+@dataclass(frozen=True)
+class RegistryReading:
+    """One target's statement in the registry's file: how it compares with the pin, and the
+    notice its ``solved`` mark makes."""
+
+    verdict: str | None  # None: the statement could not be found in the pinned file
+    notice: Notice | None = None
+
+    @property
+    def solved(self) -> bool:
+        return self.notice is not None
+
+
+def _read_registry(
+    target_dir: Path, pin: Pin, head: str, pinned: bytes, current: bytes | None
+) -> RegistryReading:
+    """R11, R12 (F12-T11): the imported statement at the pin and at head, read as text. A file
+    that is not Lean, or a statement not found in it, is compared by its bytes as before."""
+    if current is None or not pin.path.endswith(".lean"):
+        return RegistryReading(None)
+    statement = target_dir / "nodes" / qa.root_node(target_dir) / "Statement.lean"
+    before, after = registry_text.read(pinned), registry_text.read(current)
+    declaration = registry_text.locate(before, statement.read_bytes())
+    if declaration is None:
+        return RegistryReading(None)
+    verdict = registry_text.compare(before, after, declaration)
+    now = registry_text.find(declaration, after)
+    if now is None or not now.solved:
+        return RegistryReading(verdict)
+    says = {
+        registry_text.SAME: "The statement reads as it was imported.",
+        registry_text.NEGATED: "It now states the negation of the imported statement.",
+    }.get(verdict, "It now reads differently from the imported statement: compare the two.")
+    lines = [f"{now.name} is marked {now.category!r} ({pin.repo}@{head[:12]} {pin.path}). {says}"]
+    lines += [f"Formal proof: {url}" for url in now.formal_proofs]
+    if now.doc:
+        lines.append(f"The registry's note: {now.doc}")
+    status = str(now.category) + (ANSWER_NO if verdict == registry_text.NEGATED else "")
+    url = f"https://github.com/{pin.repo}/blob/{head}/{pin.path}"
+    return RegistryReading(verdict, Notice(url, status[:100], "\n".join(lines)[:EVIDENCE_CAP]))
+
+
+def _read_statuses(item: TargetReport, urls: list[str], statuses: _Statuses) -> list[Notice]:
+    """R12: each source page's status, from the site's database; a settled one is a notice, and
     one that cannot be read is a problem, never silence (C7, F12-T9). A calibration target is a
-    known result by definition (F15-R14), so its status is reported and never flagged."""
+    known result by definition (F15-R14): the caller reports its status and flags nothing."""
+    notices: list[Notice] = []
     for url in urls:
         number = problem_number(url)
         if number is None:
@@ -612,18 +679,9 @@ def _read_statuses(  # noqa: PLR0913 — the facts of the flag a settled status 
             continue
         status = database.rows[number][0]
         item.statuses.append((url, status))
-        if not is_open(status) and not calibration:
-            _flag_resolved(
-                target_dir,
-                item,
-                url=url,
-                status=status,
-                line=database.citation(number),
-                root_hash=root_hash,
-                state=state,
-                date=date,
-                dry_run=dry_run,
-            )
+        if not is_open(status):
+            notices.append(Notice(url, status, database.citation(number)))
+    return notices
 
 
 def _flag_edit(  # noqa: PLR0913 — the facts of one flag
@@ -708,16 +766,15 @@ def _revision_request(target_dir: Path, pin: Pin, head: str, diff: str, *, date:
 def _flag_resolved(  # noqa: PLR0913 — the facts of one flag
     target_dir: Path,
     item: TargetReport,
+    notice: Notice,
     *,
-    url: str,
-    status: str,
-    line: str,
     root_hash: str,
     state: DriftState,
     date: str,
     dry_run: bool,
 ) -> None:
-    if state.resolved is not None and (state.resolved.citation or {}).get("status") == status:
+    url, status = notice.url, notice.status
+    if state.resolved is not None and notice.repeats(state.resolved):
         item.notes.append(f"already flagged by {state.resolved.name}")
         return
     if dry_run:
@@ -729,7 +786,7 @@ def _flag_resolved(  # noqa: PLR0913 — the facts of one flag
         statement_hash=root_hash,
         date=date,
         author=WATCHER,
-        citation={"url": url, "status": status[:100], "text": line},
+        citation={"url": url, "status": status[:100], "text": notice.text},
         note="flagged for D-33 dormancy: the curator decides; the status is untouched (R12)",
     )
     written = write_drift(target_dir, record)

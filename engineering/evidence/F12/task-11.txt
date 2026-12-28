@@ -1,0 +1,35 @@
+F12-T11 — the statement is compared, and the registry's solved mark is read (2026-12-28)
+
+Why. The watch compared files. At google-deepmind/formal-conjectures@056f89f59485, 419 of 938
+pinned files had moved, and it would have frozen claiming on every one of those targets. Read
+statement by statement, one had been corrected (erdos-472, whose index range was one too wide).
+
+Red (gate/tests/test_watcher.py, the module written but not used by the watch):
+FAILED gate/tests/test_watcher.py::test_a_file_that_moved_around_the_statement_is_not_an_edit_of_it
+FAILED gate/tests/test_watcher.py::test_the_registrys_solved_mark_is_resolved_elsewhere
+FAILED gate/tests/test_watcher.py::test_a_statement_the_registry_now_denies_is_settled_and_not_an_edit
+FAILED gate/tests/test_watcher.py::test_the_registry_and_the_database_leave_one_notice
+FAILED gate/tests/test_watcher.py::test_a_calibration_target_the_registry_marks_solved_is_not_flagged
+5 failed, 23 passed
+
+Green: uv run --frozen pytest gate/tests/test_registry_text.py gate/tests/test_watcher.py
+45 passed
+
+Live dry run over the graph at 33d81ec61a7 (938 pinned targets, 49 s with the files fetched):
+  371 path changed, statement as at the pin (some of them also marked solved)
+   15 upstream-edit
+   95 resolved-elsewhere: 87 by the registry's mark (29 of them restated as the negation: the
+      answer is no) and 8 by the Erdős database alone
+Before: 418 upstream-edit, 11 resolved-elsewhere.
+
+The 15 edits, read by hand:
+  corrected      erdos-472 (revised on the graph as erdos-472-v2)
+  same meaning   colton-conjecture, elliott-halberstam, erdos-1057, erdos-288, erdos-597, green-28,
+                 pebbling-number-conjecture (a definition renamed, moved to the library or given an
+                 unused argument); oeis-159829-conjecture2, oeis-182126-conjecture3 (binders moved
+                 behind the colon); greens-open-problems-27-green-27-upper and -38-green-38-upper
+                 (attributes and additions only; our statement was rewritten at import, so the text
+                 is not found and the bytes are compared, as before)
+  gone           n-p-ne-co-n-p, p-eq-b-p-p (removed upstream), riemann-hypothesis (its folder was
+                 renamed)
+Not run here: tests that need ssh-keygen (no binary in this container) and the Lean tier; CI has both.
