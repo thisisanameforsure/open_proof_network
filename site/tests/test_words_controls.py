@@ -19,6 +19,7 @@ from harness import TARGET
 
 from opn_site import model, render
 
+NAME = 'swapping "and", <both> ways'
 REPO = "https://github.com/example/graph"
 API = "https://api.example.invalid"
 NODE_PAGE = f"nodes/{TARGET}/{gf.TUTORIAL}/index.html"
@@ -88,6 +89,19 @@ def test_the_states_read_draft_pending_final(pages: dict[str, str]) -> None:
         page,
     )
     assert '<span class="words-word">Pending</span> · <strong>Awaiting review</strong>' in page
+
+
+def test_a_statements_edit_slot_carries_its_short_name(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """F29-T13: the slot of a statement whose words name it carries that name, which words.js
+    sends back with the edit; an explainer has none and carries an empty one."""
+    root, _ = gf.sectioned_tree(tmp_path_factory.mktemp("words-controls-label"))
+    gf.name_statement(root, NAME)
+    files = render.render_site(model.load_site(root, gf.COMMIT), repo_url=REPO, api_url=API)
+    slots = {s["data-kind"]: s for s in (attrs(m) for m in CTL.findall(files[NODE_PAGE]))}
+    assert slots["gloss"]["data-label"] == NAME
+    assert slots["explainer"]["data-label"] == ""
 
 
 def test_no_service_no_slot(tmp_path_factory: pytest.TempPathFactory) -> None:

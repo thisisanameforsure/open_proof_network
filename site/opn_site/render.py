@@ -8661,7 +8661,12 @@ class Renderer:
                         ctl, "", v.hash, "verified" if v.signers else "written"
                     )
                 edit = self.edit_slot(
-                    ctl, gloss_subject, head=chain.current or v.hash, path=v.path, text=v.body
+                    ctl,
+                    gloss_subject,
+                    head=chain.current or v.hash,
+                    path=v.path,
+                    text=v.body,
+                    label=v.label or "",
                 )
                 parts.append(self.gloss_block(v, kind, root=is_root, state=state, ctl=edit))
             # F21-R14: each edit awaiting review sits beneath the words it would change.
@@ -8762,16 +8767,19 @@ class Renderer:
         )
 
     @staticmethod
-    def edit_slot(attrs: str, subject: dict[str, Any], *, head: str, path: str, text: str) -> str:
+    def edit_slot(  # noqa: PLR0913 — one attribute of the slot per argument (F29-T13)
+        attrs: str, subject: dict[str, Any], *, head: str, path: str, text: str, label: str = ""
+    ) -> str:
         """An empty, hidden slot where words.js draws Edit (anyone signed in) and Withdraw (a
         curator): the subject ``POST /glosses`` takes, the head a new version supersedes, the
-        version's graph path a withdrawal names, and the current words to start from."""
+        version's graph path a withdrawal names, the current words to start from and, for a
+        statement, the short name they carry (F29-T13), which an edit must send back."""
         if not attrs:
             return ""
         return (
             f'<div class="words-ctl" {attrs} data-subject="{esc(json.dumps(subject))}" '
             f'data-head="{esc(head)}" data-path="{esc(path)}" data-text="{esc(text)}" '
-            "hidden></div>"
+            f'data-label="{esc(label)}" hidden></div>'
         )
 
     def gloss_line(self, tv: TargetView, node: str) -> str:

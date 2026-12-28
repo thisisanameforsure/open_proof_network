@@ -1,0 +1,33 @@
+F29-T13 — editing a statement's words on the site keeps its short name (found 2026-12-28)
+
+Finding: the site's word editor (static/words.js) posted subject, text, supersedes, licence and
+drafted_with, never `label`. The service files what it is sent, so the new head version of a
+statement gloss had `label: null`, and F29-R1 reads the label from the head: one edit on the page
+took the short name off the page title and the graph pill. Read in the code; no live edit was made.
+
+Red (edit_slot has the argument, the caller does not pass the version's label):
+E       assert '' == 'swapping "and", <both> ways'
+E         
+E         - swapping "and", <both> ways
+FAILED site/tests/test_words_controls.py::test_a_statements_edit_slot_carries_its_short_name
+1 failed, 5 passed in 2.52s
+
+Green: uv run --frozen pytest -q site/tests/test_words_controls.py
+6 passed in 2.40s
+
+words.js driven in jsdom (the body each version posts on Submit):
+before:
+statement {"subject":{"kind":"statement","node_id":"n"},"text":"new","supersedes":"h","licence":"CC-BY-4.0","dry_run":false}
+statement {"subject":{"kind":"statement","node_id":"n"},"text":"new","supersedes":"h","licence":"CC-BY-4.0","dry_run":false}
+witness {"subject":{"kind":"witness","node_id":"n"},"text":"new","supersedes":"h","licence":"CC-BY-4.0","dry_run":false}
+after:
+statement {"subject":{"kind":"statement","node_id":"n"},"text":"new","supersedes":"h","licence":"CC-BY-4.0","dry_run":false,"label":"short name"}
+statement {"subject":{"kind":"statement","node_id":"n"},"text":"new","supersedes":"h","licence":"CC-BY-4.0","dry_run":false}
+witness {"subject":{"kind":"witness","node_id":"n"},"text":"new","supersedes":"h","licence":"CC-BY-4.0","dry_run":false}
+
+Full site suite: 1375 passed, 102 skipped (every skip a Playwright test: no browser could be
+downloaded here). NOT RUN: test_web_flows.py's browser half, which now asserts the label in the
+posted body (test_a_stranger_sees_edit_and_no_approve).
+
+The hook's suite, run in parts: ruff check and format clean; mypy site clean; gate fast tier 4924 passed;
+api fast tier 3277 passed; site 1375 passed, 102 skipped.
