@@ -1452,3 +1452,46 @@ def test_fidelity_command_is_gated_and_cites_what_it_rests_on(
 def test_only_the_hypotheses_of_the_whole_claim_are_kept(prop: str, false_form: str) -> None:
     """F12-T10: ``False`` stands for the conclusion of the claim, not of a clause inside it."""
     assert qa.conclusion_to_false(prop) == false_form
+
+
+def test_a_binder_only_the_conclusion_types_keeps_it_there() -> None:
+    """F12-T10: ``∀ n, b n ≥ 0`` cut to ``∀ n, False`` leaves ``n`` with no type, so the live
+    antihydra root's hypotheses were never tested. The second form keeps the conclusion beside
+    ``False``: as hard to prove, and it elaborates whenever the statement does."""
+    assert qa.conclusion_to_false("∀ n, b n ≥ 0", typed=True) == "∀ n, False ∧ (b n ≥ 0)"
+    assert (
+        qa.conclusion_to_false("A → ∀ n, B n → ∃ C, D C → E", typed=True)
+        == "A → ∀ n, B n → False ∧ (∃ C, D C → E)"
+    )
+    assert qa.conclusion_to_false("A → B ↔ C", typed=True) == "False ∧ (A → B ↔ C)"
+
+
+class _UntypedFalse(ScriptedToolchain):
+    """``screen-false`` reads only with its conclusion kept, and proves then (or does not)."""
+
+    def __init__(self, *, proves: bool) -> None:
+        super().__init__(failing_modules=NOTHING_PROVES - {SCREEN_MODULES["screen-false"]})
+        self.proves = proves
+        self.sources: list[str] = []
+
+    def elaborate(self, *args: Any, **kwargs: Any) -> ElabResult:
+        source, module = args[1], args[2]
+        if module == SCREEN_MODULES["screen-false"]:
+            text = source.read_text(encoding="utf-8")
+            self.sources.append(text)
+            if "False ∧ (" not in text or not self.proves:
+                line = 1 if "False ∧ (" not in text else len(text.split("\n"))
+                return ElabResult(False, (Message(str(source), line, 0, "error", "no type"),))
+        return super().elaborate(*args, **kwargs)
+
+
+@pytest.mark.parametrize(("proves", "verdict"), [(False, "pass"), (True, "fail")])
+def test_the_false_screen_is_tried_again_with_its_conclusion(
+    target: Path, proves: bool, verdict: str
+) -> None:
+    tc = _UntypedFalse(proves=proves)
+    run = run_screen(target, tc)
+    assert verdicts(run)["screen-false"] == verdict
+    assert len(tc.sources) == 2 and "(intros; exfalso; omega)" in tc.sources[1]
+    if proves:  # the exhibit is the file that proved, not the one that could not be read
+        assert (target.parents[1] / run.exhibits[0]).read_text("utf-8") == tc.sources[1]

@@ -27,3 +27,14 @@ conclusion's own quantifier. Before, that was recorded as "nothing proved".
 == Second red: conclusion_to_false ==
 5 of the 10 new cases failed; then 103 passed, 320 with the review suite that shares the function (17 of its
 tests need ssh-keygen, which this machine lacks). The false form changes for 115 of 945 live roots.
+
+== Live again ==
+beck-fiala-conjecture (52285578002) and babai-seress-conjecture (52285580633): clean.
+slice 3 of 28 (52284204037, before the second fix): 33 statements in 16 min 30 s, 30 clean, 3 broken: erdos-653
+(the second fix), beaver-math-olympiad-problem-2-antihydra and oeis-160324-conjecture5, whose "forall n, False"
+leaves n with no type because only the conclusion gave it one.
+
+== Third red: the false form a second time, with its conclusion ==
+test_a_binder_only_the_conclusion_types_keeps_it_there and test_the_false_screen_is_tried_again_with_its_
+conclusion failed on the commit before; then 106 passed. The second form is tried only where the first does not
+elaborate, so no other screen changes.

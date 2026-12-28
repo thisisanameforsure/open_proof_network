@@ -35,7 +35,7 @@ import re
 import subprocess
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -819,6 +819,12 @@ class Signature:
         becomes ``False`` itself, which is an honest attempt rather than a vacuous pass."""
         return conclusion_to_false(self.prop)
 
+    @property
+    def typed_false_form(self) -> str:
+        """The same with the conclusion kept beside ``False``, for when that form has a binder
+        nothing else gives a type."""
+        return conclusion_to_false(self.prop, typed=True)
+
 
 def _balanced_end(text: str, start: int) -> int:
     """The index just past the group that opens at ``start``; ``-1`` when it never closes."""
@@ -924,26 +930,31 @@ def _split_top_level(text: str, token: str) -> list[str]:
 _BINDER_RE = re.compile("[∃∀λ]|\\bfun\\b")
 
 
-def conclusion_to_false(prop: str) -> str:
+def conclusion_to_false(prop: str, *, typed: bool = False) -> str:
     """``∀ x, H₁ → H₂ → C`` becomes ``∀ x, H₁ → H₂ → False``; a proposition with no hypothesis
     of its own becomes ``False`` under its binders. An arrow in brackets, after a quantifier
     inside the conclusion (``∃ C, A C → B``), or on one side of a ``↔`` is no hypothesis of the
-    claim, and is left with the conclusion."""
+    claim, and is left with the conclusion.
+
+    ``typed`` keeps the conclusion beside it, ``False ∧ (C)``: the same proposition, for a binder
+    whose type only the conclusion says (``∀ n, b n ≥ 0``)."""
     text = prop.strip()
     if text.startswith(_FORALL):
         comma = _split_top_level(text, ",")
         if len(comma) > 1:
-            return f"{comma[0]}, {conclusion_to_false(','.join(comma[1:]))}"
+            return f"{comma[0]}, {conclusion_to_false(','.join(comma[1:]), typed=typed)}"
     pieces = _split_top_level(text, _ARROW)
     bound = next((n for n, piece in enumerate(pieces) if _binds(piece)), len(pieces) - 1)
     if any(len(_split_top_level(piece, "↔")) > 1 for piece in pieces[:bound]) or _iff(
         pieces[bound]
     ):
-        return "False"
-    hyps = [h.strip() for h in pieces[:bound]]
+        bound = 0
     rest = _ARROW.join(pieces[bound:]).strip()
-    last = conclusion_to_false(rest) if rest.startswith(_FORALL) and bound else "False"
-    return " → ".join([*hyps, last])
+    if rest.startswith(_FORALL) and bound:
+        last = conclusion_to_false(rest, typed=typed)
+    else:
+        last = f"False ∧ ({rest})" if typed else "False"
+    return " → ".join([*(h.strip() for h in pieces[:bound]), last])
 
 
 def _outside_brackets(text: str) -> str:
@@ -982,6 +993,8 @@ class Attempt:
     extra_imports: tuple[str, ...] = ()
     header: str = ""
     lead: str = ""
+    again: str | None = None  # the goal to try when ``goal`` does not elaborate (F12-T10)
+    exfalso: bool = False  # prove ``False`` from what is in scope, whatever the goal says
 
 
 def consequences(target_dir: Path) -> list[tuple[str, layout.Statement]] | Diagnostic:
@@ -1034,6 +1047,7 @@ def attempts_for(
             binders=signature.binders,
             header=signature.header,
             lead=signature.lead,
+            again=signature.typed_false_form,
         ),
     ]
     for name, statement in declared:
@@ -1073,6 +1087,8 @@ def scratch_source(attempt: Attempt, *, imports: list[str], mathlib: bool) -> st
     ``goal_line``, leaves the screen inconclusive (F12-T10, C7). ``autoImplicit`` is off, or a
     name the header should have opened becomes a variable and the goal elaborates as another one."""
     tactics = [*SCREEN_TACTICS_CORE, *(SCREEN_TACTICS_MATHLIB if mathlib else ())]
+    if attempt.exfalso:
+        tactics = [t.replace("(intros; ", "(intros; exfalso; ") for t in tactics if "intros" in t]
     lines = [f"import {m}" for m in imports]
     lines += [
         "",
@@ -1344,7 +1360,8 @@ def _run_attempt(  # noqa: PLR0913 — the run, the seam, the attempt and its in
         return
     src = ctx.workdir / "src"
     module_imports = [*imports, *(m for m in attempt.extra_imports if m not in imports)]
-    source = scratch_source(attempt, imports=module_imports, mathlib=tc.mathlib_sha is not None)
+    mathlib = tc.mathlib_sha is not None
+    source = scratch_source(attempt, imports=module_imports, mathlib=mathlib)
     scratch = src / SCREEN_NAMESPACE / f"{attempt.stem}.lean"
     scratch.parent.mkdir(parents=True, exist_ok=True)
     scratch.write_text(source, encoding="utf-8")
@@ -1352,6 +1369,12 @@ def _run_attempt(  # noqa: PLR0913 — the run, the seam, the attempt and its in
     decl = f"{SCREEN_NAMESPACE}.{attempt.decl}"
     try:
         outcome = _attempt(ctx, tc, scratch, module, decl, timeout_s=budget)
+        unread = isinstance(outcome, Diagnostic) and outcome.code == "goal-not-elaborated"
+        if unread and attempt.again is not None:
+            attempt = replace(attempt, goal=attempt.again, again=None, exfalso=True)
+            source = scratch_source(attempt, imports=module_imports, mathlib=mathlib)
+            scratch.write_text(source, encoding="utf-8")
+            outcome = _attempt(ctx, tc, scratch, module, decl, timeout_s=budget)
     except subprocess.TimeoutExpired:
         s.record(
             attempt.check,
