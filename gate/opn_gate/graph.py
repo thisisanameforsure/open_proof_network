@@ -1229,17 +1229,36 @@ def load_target(graph_root: Path, target_id: str) -> TargetGraph:
     return memo[key]
 
 
-def _load_target(graph_root: Path, target_id: str) -> TargetGraph:
-    target_dir = graph_root / "targets" / target_id
-    spec = schemas.load_json(layout.gate_spec_path(graph_root, target_id), "gate-spec/v1")
-    attestations = load_attestations(graph_root)
-    nodes = load_nodes(graph_root, target_id, attestations)
+def root_of(graph_root: Path, target_id: str) -> str:
+    """The target's root, as ``load_target`` finds it and without deriving a status (F28-T14).
+
+    Whether a root closed by the sweep reads settled asks what vouches for its statement, and
+    every record that can (a certificate, catalog evidence) is pinned to the root: asking
+    ``load_target`` for the root there asked it from inside itself, without end."""
+    memo = _RENDER_MEMO
+    loaded = memo.get((graph_root.resolve(), target_id)) if memo is not None else None
+    if loaded is not None:
+        return loaded.root
+    return _load_nodes_and_root(graph_root, target_id)[2]
+
+
+def _load_nodes_and_root(
+    graph_root: Path, target_id: str
+) -> tuple[dict[str, NodeFacts], records.StatusRecord | None, str]:
+    """The target's nodes as the tree gives them, its status declaration, and its root."""
+    nodes = load_nodes(graph_root, target_id, load_attestations(graph_root))
     if not nodes:
         msg = f"target {target_id!r} has no nodes"
         raise GraphError(msg)
-    declaration = records.load_target_status(target_dir)
+    declaration = records.load_target_status(graph_root / "targets" / target_id)
     check_dag(nodes)  # a cycle is reported as one before the root is looked for
-    root = find_root(nodes, declaration)
+    return nodes, declaration, find_root(nodes, declaration)
+
+
+def _load_target(graph_root: Path, target_id: str) -> TargetGraph:
+    target_dir = graph_root / "targets" / target_id
+    spec = schemas.load_json(layout.gate_spec_path(graph_root, target_id), "gate-spec/v1")
+    nodes, declaration, root = _load_nodes_and_root(graph_root, target_id)
     # F28-T8: a root proved by closure also needs its statement vouched, by step 9's own rules;
     # asked only when the root carries a closure record, since only then can it matter.
     vouched = False

@@ -72,11 +72,18 @@ def generated_context(deps: list[str]) -> str:
 
 
 def stage(  # noqa: PLR0915 — one walk, every kind of staged node in it
-    node: layout.Node, workdir: Path, *, proof_override: Path | None = None
+    node: layout.Node,
+    workdir: Path,
+    *,
+    proof_override: Path | None = None,
+    uses: tuple[str, ...] = (),
 ) -> Staged:
     """Copy the node and its dependency closure into the build layout. ``proof_override`` is a
     partial's assembly (F07-R5): it is staged as the node's own ``Proof.lean``, since it declares
-    the statement's theorem and is built and replayed exactly as a proof is."""
+    the statement's theorem and is built and replayed exactly as a proof is. ``uses`` (F28-T14)
+    names nodes it imports that its text does not show as use lines: those are read only from a
+    text that is the statement with its ``sorry`` replaced, and a composed refutation declares the
+    statement's negation instead."""
     root = workdir / "src"
     build = workdir / "build"
     problems: list[Diagnostic] = []
@@ -147,7 +154,8 @@ def stage(  # noqa: PLR0915 — one walk, every kind of staged node in it
         deps.extend(lemmas)
         # The proof's uses are built before it, as its deps are; they reach it through its own
         # import lines, never through the generated Context.
-        for dep in (*deps, *(u for u in uses_of(node_id) if u not in deps)):
+        used = (*uses_of(node_id), *(uses if node_id == node.node_id else ()))
+        for dep in (*deps, *(u for u in used if u not in deps)):
             visit(dep, (*chain, node_id))
         if node_id != node.node_id and not graphmod.has_proof(nodes_dir, node_id):
             problems.append(

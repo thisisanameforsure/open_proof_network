@@ -57,12 +57,15 @@ class BuildError(RuntimeError):
 
 @dataclass(frozen=True)
 class Found:
-    """One merged proof artifact of a node, and the children of its holes (a partial's only)."""
+    """One merged proof artifact of a node, and the children of its holes (a partial's only).
+    ``uses`` names nodes whose proofs the artifact imports beyond the use lines the staging reads
+    off it: a composed refutation's (F28-T14)."""
 
     target: str
     node: str
     artifact: outline.Artifact
     holes: Mapping[str, str | None] = field(default_factory=dict)
+    uses: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -187,7 +190,9 @@ def build(  # noqa: PLR0913 — one argument per fact the build needs
     loaded = layout.load_node(node_dir, found.target)
     if isinstance(loaded, list):
         raise BuildError("; ".join(d.message for d in loaded))
-    staged = staging.stage(loaded, workdir, proof_override=node_dir / found.artifact.path)
+    staged = staging.stage(
+        loaded, workdir, proof_override=node_dir / found.artifact.path, uses=found.uses
+    )
     if staged.problems:
         raise BuildError("; ".join(p.message for p in staged.problems))
     target_dir = layout.gate_spec_path(tree, found.target).parent

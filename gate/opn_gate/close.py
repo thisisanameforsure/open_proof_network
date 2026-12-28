@@ -35,8 +35,10 @@ BUILD_FAILED = "build-failed"
 JOIN_FAILED = "join-failed"
 
 _DETAIL_CAP = 2000
-#: Where a link's composed file is written in the (scratch) tree, to be staged as the node's proof.
-LINK_FILE = ".opn-closing.lean"
+#: Where a link's composed file is written in the (scratch) tree, to be staged as the node's proof:
+#: under ``attempts/``, the one place the build's own layout check takes a file of any name
+#: (F28-T14; beside the statement it refused the whole directory).
+LINK_FILE = "attempts/opn-closing.lean"
 
 
 @dataclass(frozen=True)
@@ -113,7 +115,10 @@ LINK_HELPER = "opn_closing_link"
 #: The implication's own name in the file it comes from: a variant's ``Relation.lean`` declares
 #: ``relation`` (D-30). The circularity claim's ``circular`` went with the claim link (F28-Q11).
 LINK_DECLS: Mapping[str, str] = {"variant": "relation"}
-_HEADER_LINE_RE = re.compile(r"^(?:import\s+\S+|open\s.*|\s*)$")
+_HEADER_LINE_RE = re.compile(r"\s*(?:import\s+\S+|open\s.*|universe\s.*|)\s*")
+#: An ``open`` line of plain names: no ``in``, no renaming, hiding or selection.
+_OPEN_RE = re.compile(r"\s*open(?P<scoped>\s+scoped)?(?P<names>(?:\s+[^\s():]+)+)\s*")
+_OPEN_WORDS = frozenset({"in", "hiding", "renaming", "scoped"})
 _DECL_RE = re.compile(
     r"^(?P<mods>(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable)\s+)*)"
     r"(?P<kind>theorem|lemma|def|abbrev)\s+(?P<name>[^\s:({\[]+)",
@@ -131,40 +136,92 @@ def implication_source(tree: Path, target_id: str, link: closing.Link) -> str:
     return (nodes_dir / link.id / "Relation.lean").read_text(encoding="utf-8")
 
 
-def as_helper(source: str, kind: str, statement_prefix: str) -> str:
-    """``source`` made a helper block: its header (imports, ``open`` lines, blanks) dropped, the
-    implication renamed ``LINK_HELPER``, every declaration private. An ``open`` the statement does
-    not itself carry cannot go into a helper block (``helper-forbidden``), so it is refused."""
+def _opens(line: str) -> tuple[bool, frozenset[str]] | None:
+    """Whether an ``open`` line is ``scoped`` and the names it opens; ``None`` for any form but a
+    plain list of names, which only the statement's identical line can stand for."""
+    m = _OPEN_RE.fullmatch(line)
+    names = frozenset(m.group("names").split()) if m else frozenset()
+    if m is None or names & _OPEN_WORDS:
+        return None
+    return m.group("scoped") is not None, names
+
+
+def _opened_by(statement_prefix: str, line: str) -> bool:
+    """Whether the statement's own ``open`` lines put in scope all that ``line`` does: the same
+    line, or every name of it opened (a scoped name by a plain ``open`` as well, which activates
+    the scoped notation too)."""
+    own = [
+        ln for ln in layout.strip_comments(statement_prefix).splitlines() if ln.startswith("open ")
+    ]
+    if line.strip() in {ln.strip() for ln in own}:
+        return True
+    wanted = _opens(line)
+    if wanted is None:
+        return False
+    scoped, names = wanted
+    have: set[str] = set()
+    for ln in own:
+        got = _opens(ln)
+        if got is not None and (scoped or not got[0]):
+            have |= got[1]
+    return names <= have
+
+
+def _header(source: str, statement_prefix: str) -> tuple[str, tuple[str, ...]]:
+    """``source`` without its header's commands, and the universes the header declared.
+
+    The header is every line before the first that is neither blank, a comment nor an ``import``,
+    ``open`` or ``universe`` line, read with the comments blanked: a licence, a module comment or
+    the ``-- relation:`` line stands before the opens in most files a contributor writes (F28-T14).
+    Only the commands go. The comments stay, since they are where a file names its authors."""
     lines = source.splitlines()
+    kept: list[str] = []
+    universes: list[str] = []
+    code = layout.strip_comments(source).splitlines()
     i = 0
-    while i < len(lines) and _HEADER_LINE_RE.fullmatch(lines[i]):
-        line = lines[i].strip()
-        if line.startswith("open ") and line not in {
-            s.strip() for s in statement_prefix.splitlines()
-        }:
-            msg = f"the implication needs `{line}`, which the statement does not open"
+    while i < len(lines) and _HEADER_LINE_RE.fullmatch(code[i]):
+        command = code[i].strip()
+        if command.startswith("open ") and not _opened_by(statement_prefix, command):
+            msg = f"the implication needs `{command}`, which the statement does not open"
             raise LinkError(msg)
+        if command.startswith("universe "):
+            universes += command.split()[1:]
+        kept.append(lines[i] if not command else "")
         i += 1
-    body = "\n".join(lines[i:]).strip("\n")
+    return "\n".join([*kept, *lines[i:]]).strip("\n"), tuple(universes)
+
+
+def as_helper(source: str, kind: str, statement_prefix: str) -> str:
+    """``source`` made a helper block: its header's commands (``_header``) dropped, the
+    implication renamed ``LINK_HELPER``, every declaration private. An ``open`` the statement does
+    not itself carry cannot go into a helper block (``helper-forbidden``), so it is refused; a
+    ``universe`` line cannot either, so a declaration that names one takes it as its own
+    (``theorem t.{u} : …``) unless it already lists its own."""
+    body, universes = _header(source, statement_prefix)
     name = LINK_DECLS[kind]
+    lines = body.splitlines()
+    code = layout.strip_comments(body).splitlines()
+    starts = [i for i, line in enumerate(code) if _DECL_RE.match(line)]
     found = False
-
-    def fix(m: re.Match[str]) -> str:
-        nonlocal found
-        mods = m.group("mods")
-        if "private" not in mods:
-            mods = mods + "private "
-        new = m.group("name")
-        if new == name:
+    for i, end in zip(starts, [*starts[1:], len(code)], strict=True):
+        m = _DECL_RE.match(lines[i])
+        if m is None:  # a comment stands before the keyword on its line
+            continue
+        mods, new = m.group("mods"), m.group("name")
+        listed = new.endswith(".")  # ``relation.{u}``: the pattern's name stops at the brace
+        if new.removesuffix(".") == name:
             found = True
-            new = LINK_HELPER
-        return f"{mods}{m.group('kind')} {new}"
-
-    body = _DECL_RE.sub(fix, body)
+            new = f"{LINK_HELPER}." if listed else LINK_HELPER
+        if universes and not listed:
+            text = "\n".join(code[i:end])
+            used = [u for u in universes if re.search(rf"(?<![\w.]){re.escape(u)}(?![\w'])", text)]
+            new += f".{{{', '.join(used)}}}" if used else ""
+        private = "" if "private" in mods else "private "
+        lines[i] = f"{mods}{private}{m.group('kind')} {new}{lines[i][m.end() :]}"
     if not found:
         msg = f"the implication declares no `{name}`"
         raise LinkError(msg)
-    return body + "\n\n"
+    return "\n".join(lines) + "\n\n"
 
 
 def link_text(
@@ -303,6 +360,7 @@ def join_link(  # noqa: PLR0913, PLR0917 — the run's seam, the record, the lin
                 target_id,
                 node_id,
                 outline.Artifact(LINK_FILE, schemas.content_hash(text.encode()), "proof"),
+                uses=() if use is None else (source_node,),
             ),
             workdir,
             timeout_s=timeout_s,

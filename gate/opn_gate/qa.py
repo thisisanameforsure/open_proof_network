@@ -367,7 +367,7 @@ def spec_of(target_dir: Path) -> dict[str, Any]:
 def root_node(target_dir: Path) -> str:
     """The target's root node id, derived the way the products derive it (F03-Q5, F08-Q19)."""
     graph_root = graph_root_of(target_dir)
-    return graphmod.load_target(graph_root, target_dir.name).root
+    return graphmod.root_of(graph_root, target_dir.name)
 
 
 def subject_hash(target_dir: Path, subject: str) -> str:
