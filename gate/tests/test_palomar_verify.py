@@ -119,6 +119,46 @@ def test_a_hash_the_record_does_not_know_fails_before_any_build(tmp_path: Path) 
     assert all(a[0] == "git" for a, _ in runner.calls)  # nothing built
 
 
+def test_an_entry_whose_lean_has_no_comparator_is_judged_by_the_networks_checkers(
+    tmp_path: Path,
+) -> None:
+    """F25-T17: the oldest entry is on Lean 4.33.0, whose Lake has no ``comparator --config``. It
+    stopped there every week, and the network's own check failed after it for want of the Challenge
+    that Comparator would have built. The corpus says so of that entry alone; the Challenge is
+    built by name, and the two checkers still decide."""
+    pin, files = pin_and_files()
+    pin["comparator_unavailable"] = "Lean 4.33.0 has none"
+    runner = ClonedRunner(files)
+    result = pv.verify(
+        pin, work=tmp_path, runner=runner, prefix_for=lambda _t: tmp_path, checkers=checkers_ok
+    )
+    argvs = [argv for argv, *_ in runner.calls]
+    assert not any(a[:2] == ("lake", "comparator") for a in argvs)
+    assert ("lake", "build", "+Challenge") in argvs
+    said = {c.name: c for c in result.checks}
+    assert result.ok and result.comparator_exit is None and "comparator" not in said
+    assert "Lean 4.33.0 has none" in said["comparator not run"].detail
+
+    def unequal(*_a: object) -> tuple[list[str], bool, str]:
+        return ["propext"], False, "the types differ"
+
+    refused = pv.verify(
+        pin,
+        work=tmp_path / "again",
+        runner=ClonedRunner(files),
+        prefix_for=lambda _t: tmp_path,
+        checkers=unequal,
+    )
+    assert not refused.ok
+
+
+def test_only_the_entry_on_the_old_lean_goes_without_comparator() -> None:
+    without = {
+        c["id"]: c["lean_toolchain"] for c in palomar.corpus() if "comparator_unavailable" in c
+    }
+    assert without == {"PALOMAR-2026-09-05-000007": "leanprover/lean4:v4.33.0"}
+
+
 def test_comparator_and_the_networks_checkers_can_each_fail_the_entry(tmp_path: Path) -> None:
     pin, files = pin_and_files()
     runner = ClonedRunner(

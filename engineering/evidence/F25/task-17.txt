@@ -11,3 +11,15 @@ FAILED gate/tests/test_palomar_corpus.py::test_a_failed_check_says_why_in_the_lo
 
 == Green ==
 49 passed in 0.49s
+
+== The reason (run 52284028405, this branch, the one entry) ==
+comparator said: error: unknown long option '--config'
+opn-statement-meaning said: (nothing)
+The entry is the only one on Lean 4.33.0, whose Lake does not take the option; the other six are on 4.35. So
+the comparison never ran, and the network's own check failed after it: Comparator builds the Challenge, which
+is no default target of that project, and the check reads its olean (inferred from the lakefile and the empty
+answer; the run below says). Nothing in eleven weeks said the proof or its statement is wrong.
+
+== Second red ==
+test_an_entry_whose_lean_has_no_comparator_is_judged_by_the_networks_checkers and
+test_only_the_entry_on_the_old_lean_goes_without_comparator failed; then 60 passed.

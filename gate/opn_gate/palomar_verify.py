@@ -175,22 +175,26 @@ def verify(  # noqa: PLR0913 — one argument per seam
     result.record(
         "toolchain", tc == str(pin["lean_toolchain"]), f"{tc} (record: {pin['lean_toolchain']})"
     )
+    config_rel = _config_path(pin)
+    comparator = palomar.read_comparator((project / config_rel).read_text(encoding="utf-8"))
     steps = [("cache", ["lake", "exe", "cache", "get"]), ("build", ["lake", "build"])]
+    unavailable = pin.get("comparator_unavailable")
+    if unavailable:  # Comparator would have built the Challenge; its olean is read below (F25-T17)
+        steps.append(("build challenge", ["lake", "build", f"+{comparator.challenge_module}"]))
     for name, argv in steps:
         r = runner.run(argv, cwd=project, timeout_s=timeout_s)
         result.record(name, r.exit_code == 0, r.output)
         if r.exit_code != 0:
             return result
-    config_rel = Path(pin["comparator_config_path"])
-    if pin.get("project_path"):
-        config_rel = config_rel.relative_to(pin["project_path"])
-    config = _kernels_config(project, config_rel, prefix_for(tc))
-    r = runner.run(
-        ["lake", "comparator", "--config", str(config)], cwd=project, timeout_s=timeout_s
-    )
-    result.comparator_exit = r.exit_code
-    result.record("comparator", r.exit_code == 0, r.output)
-    comparator = palomar.read_comparator((project / config_rel).read_text(encoding="utf-8"))
+    if unavailable:
+        result.record("comparator not run", True, str(unavailable))
+    else:
+        config = _kernels_config(project, config_rel, prefix_for(tc))
+        r = runner.run(
+            ["lake", "comparator", "--config", str(config)], cwd=project, timeout_s=timeout_s
+        )
+        result.comparator_exit = r.exit_code
+        result.record("comparator", r.exit_code == 0, r.output)
     if checkers is None:
         result.record(
             "network-checkers",
@@ -218,6 +222,12 @@ def verify(  # noqa: PLR0913 — one argument per seam
         else:
             result.record(f"opn-statement-meaning {decl}", matches, detail)
     return result
+
+
+def _config_path(pin: dict[str, Any]) -> Path:
+    """The comparator config's path from the project's directory."""
+    path = Path(pin["comparator_config_path"])
+    return path.relative_to(pin["project_path"]) if pin.get("project_path") else path
 
 
 def _kernels_config(project: Path, config_rel: Path, prefix: Path) -> Path:
