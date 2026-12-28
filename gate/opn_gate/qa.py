@@ -781,7 +781,13 @@ NOTE_BUDGET = "budget-exhausted: the per-subject budget was spent before this at
 NOTE_TIMEOUT = "timed out: the attempt exceeded the per-attempt budget"
 NOTE_NO_CONSEQUENCES = "no consequence lemma is declared under qa/consequences/; nothing to derive"
 
-_THEOREM_HEAD_RE = re.compile(r"(?:theorem|lemma)\s+[^\s:({\[⦃]+")
+
+#: The declaration's keyword at the start of its line, as ``layout.parse_statement`` counts it, so
+#: a title that says "theorem and conjecture" in the file's comment is not read as one (F12-T10).
+_THEOREM_HEAD_RE = re.compile(r"^(?:theorem|lemma)\s+[^\s:({\[⦃]+", re.M)
+_IMPORT_LINE_RE = re.compile(r"^import\s+\S+[^\n]*$", re.M)
+_NAMESPACE_LINE_RE = re.compile(r"^(?:namespace|end)\b")
+_MODIFIER_LINE_RE = re.compile(r"\bin$")
 _OPENERS = "({[⦃⟨"
 _CLOSERS = ")}]⦄⟩"
 _ARROW = "→"
@@ -794,6 +800,8 @@ class Signature:
 
     binders: str  # ``(n : Nat) {m : Nat}``, or ``""``
     prop: str
+    header: str = ""  # the commands the proposition is read under (``open``, ``variable`` ...)
+    lead: str = ""  # ``open X in`` lines, which cover one declaration and not the file
 
     @property
     def closed(self) -> str:
@@ -853,7 +861,40 @@ def signature_of(statement: layout.Statement) -> Signature | Diagnostic:
     prop = rest[1:].strip()
     if not prop:
         return Diagnostic("statement-shape", "the statement has an empty proposition")
-    return Signature(" ".join(binders), prop)
+    header, lead = _header_of(statement)
+    return Signature(" ".join(binders), prop, header, lead)
+
+
+def _header_of(statement: layout.Statement) -> tuple[str, str]:
+    """The commands between a statement's imports and its theorem, and the ``... in`` lines that
+    cover the theorem alone (F12-T10). A goal copied without them is another goal: ``C6a``
+    without its ``open`` was bound as a new natural number, and the screen proved a triviality
+    about it; most copies did not elaborate at all, and that read as "nothing proved".
+
+    The theorem's own namespaces are opened, since a declaration named ``Opn.x`` is read inside
+    ``Opn``; ``namespace`` and ``end`` lines are dropped with them. Comments stay behind."""
+    prefix = statement.prefix
+    masked = layout.code_mask(prefix)
+    theorem = None
+    for theorem in _THEOREM_HEAD_RE.finditer(masked):  # noqa: B007 — the last one is wanted
+        pass
+    end = theorem.start() if theorem else len(prefix)
+    start = max((m.end() for m in _IMPORT_LINE_RE.finditer(masked[:end])), default=0)
+    lines = [
+        # a block comment that opens after code on its line continues below: keep the code alone
+        (code if "/-" in line and "-/" not in line else line).rstrip()
+        for line, code in zip(
+            prefix[start:end].split("\n"), masked[start:end].split("\n"), strict=True
+        )
+        if code.strip() and not _NAMESPACE_LINE_RE.match(code) and not code.startswith("@[")
+    ]
+    cut = len(lines)
+    while cut and _MODIFIER_LINE_RE.search(lines[cut - 1].rstrip()):
+        cut -= 1
+    parts = statement.decl_name.split(".")[:-1]
+    spaces = [".".join(parts[: i + 1]) for i in range(len(parts))]
+    opened = [line for ns in spaces for line in (f"namespace {ns}", f"end {ns}", f"open {ns}")]
+    return "\n".join([*opened, *lines[:cut]]), "\n".join(lines[cut:])
 
 
 def _split_top_level(text: str, token: str) -> list[str]:
@@ -909,6 +950,8 @@ class Attempt:
     hypothesis: str | None = None  # the subject, introduced as an explicit hypothesis
     note: str | None = None
     extra_imports: tuple[str, ...] = ()
+    header: str = ""
+    lead: str = ""
 
 
 def consequences(target_dir: Path) -> list[tuple[str, layout.Statement]] | Diagnostic:
@@ -942,14 +985,25 @@ def attempts_for(
             "screen_statement",
             signature.prop,
             binders=signature.binders,
+            header=signature.header,
+            lead=signature.lead,
         ),
-        Attempt("screen-negation", "ScreenNegation", "screen_negation", signature.negation),
+        Attempt(
+            "screen-negation",
+            "ScreenNegation",
+            "screen_negation",
+            signature.negation,
+            header=signature.header,
+            lead=signature.lead,
+        ),
         Attempt(
             "screen-false",
             "ScreenFalse",
             "screen_false",
             signature.false_form,
             binders=signature.binders,
+            header=signature.header,
+            lead=signature.lead,
         ),
     ]
     for name, statement in declared:
@@ -970,13 +1024,24 @@ def attempts_for(
                     for m in layout.imports_of(statement.text)
                     if layout.module_origin(m)[0] in ("library", "defs")
                 ),
+                # one file reads both propositions, so it opens what either of them opens
+                header="\n".join(
+                    dict.fromkeys([*signature.header.split("\n"), *shape.header.split("\n")])
+                ).strip("\n"),
+                lead="\n".join(x for x in (signature.lead, shape.lead) if x),
             )
         )
     return out
 
 
 def scratch_source(attempt: Attempt, *, imports: list[str], mathlib: bool) -> str:
-    """The scratch file: the statement's own imports, the goal, the bounded tactic script."""
+    """The scratch file: the statement's own imports and header, the goal alone, then the goal
+    under the bounded tactic script.
+
+    The goal alone (an ``example`` that takes it as a hypothesis, so it proves nothing) is what
+    tells "the tactics did not prove it" from "it never was the statement": an error there, above
+    ``goal_line``, leaves the screen inconclusive (F12-T10, C7). ``autoImplicit`` is off, or a
+    name the header should have opened becomes a variable and the goal elaborates as another one."""
     tactics = [*SCREEN_TACTICS_CORE, *(SCREEN_TACTICS_MATHLIB if mathlib else ())]
     lines = [f"import {m}" for m in imports]
     lines += [
@@ -985,18 +1050,31 @@ def scratch_source(attempt: Attempt, *, imports: list[str], mathlib: bool) -> st
         "hypothesis, never as a sorry in a graph file (F12-R3; D-9 v3.12). A proof here is a",
         "finding a person routes (R4): a misformalization (D-8) or a refutation (D-12). -/",
         "",
-        f"set_option maxHeartbeats {SCREEN_HEARTBEATS} in",
+        "set_option autoImplicit false",
     ]
+    if attempt.header:
+        lines += [attempt.header]
     binders = attempt.binders
     if attempt.hypothesis is not None:
         binders = (binders + " " if binders else "") + f"(opn_subject : {attempt.hypothesis})"
-    head = f"theorem {SCREEN_NAMESPACE}.{attempt.decl}"
-    if binders:
-        head += f" {binders}"
-    lines.append(f"{head} : {attempt.goal} := by")
+    given = f" {binders}" if binders else ""
+    lead = [attempt.lead] if attempt.lead else []
+    lines += ["", *lead, f"example{given} (_ : {attempt.goal}) : True := trivial", "", *lead]
+    lines.append(f"{_TACTICS_BELOW}{SCREEN_HEARTBEATS} in")
+    lines.append(f"theorem {SCREEN_NAMESPACE}.{attempt.decl}{given} : {attempt.goal} := by")
     lines.append("  first")
     lines.extend(f"    | {t}" for t in tactics)
     return "\n".join(lines) + "\n"
+
+
+#: The line the attempt itself starts at; everything above it is the statement's.
+_TACTICS_BELOW = "set_option maxHeartbeats "
+
+
+def goal_line(source: str) -> int:
+    """The 1-based line where a scratch file's tactic attempt starts: an error above it is about
+    the goal, not about proving it."""
+    return source[: source.rindex("\n" + _TACTICS_BELOW) + 1].count("\n") + 1
 
 
 @dataclass
@@ -1267,7 +1345,7 @@ def _run_attempt(  # noqa: PLR0913 — the run, the seam, the attempt and its in
     if outcome is None:  # nothing proved within the budget: the screen found nothing
         s.record(attempt.check, "pass", elapsed_s=elapsed, budget_s=budget, note=attempt.note)
         return
-    if isinstance(outcome, Diagnostic):  # it elaborated but the kernel would not have it
+    if isinstance(outcome, Diagnostic):  # the goal was unreadable, or the kernel refused the proof
         s.record(
             attempt.check,
             "inconclusive",
@@ -1311,9 +1389,10 @@ def _attempt(  # noqa: PLR0913 — the seam's inputs
     *,
     timeout_s: float,
 ) -> frozenset[str] | Diagnostic | None:
-    """Elaborate one scratch theorem. ``None``: it did not prove (a clean screen). A set of
-    axioms: it proved and the kernel replayed it under the graph's allowlist (a finding). A
-    ``Diagnostic``: it elaborated but replay or the axiom check refused it (inconclusive)."""
+    """Elaborate one scratch theorem. ``None``: the goal elaborated and was not proved (a clean
+    screen). A set of axioms: it proved and the kernel replayed it under the graph's allowlist (a
+    finding). A ``Diagnostic``: the goal itself did not elaborate (F12-T10), or it proved but
+    replay or the axiom check refused it (inconclusive)."""
     from opn_gate.steps.replay import replay as kernel_replay  # noqa: PLC0415 — an import cycle
 
     src = ctx.workdir / "src"
@@ -1321,6 +1400,14 @@ def _attempt(  # noqa: PLR0913 — the seam's inputs
         tc, scratch, module, ctx.build_dir, root=src, timeout_s=timeout_s
     )
     if not elab.ok:
+        above = goal_line(scratch.read_text(encoding="utf-8"))
+        unread = [m for m in elab.errors if m.line < above]
+        if unread:
+            return Diagnostic(
+                "goal-not-elaborated",
+                f"the copied goal does not elaborate: {unread[0].text[:500]}",
+                unread[0].as_dict(),
+            )
         return None
     mode, _, replay = kernel_replay(
         ctx.toolchain, tc, ctx.spec, module, ctx.build_dir, timeout_s=timeout_s

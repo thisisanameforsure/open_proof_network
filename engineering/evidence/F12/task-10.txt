@@ -1,0 +1,19 @@
+F12-T10: a screen judges the statement it was given
+2026-12-28, branch claude/proof-network-failing-jobs-fcupqd
+
+== The record (qa-screens logs, graph origin/main 00b27560136) ==
+943 live root statements; 800 have open lines the scratch file did not carry. A scratch file that failed for
+any reason was "nothing proved", a pass. c6a-upper-bound-improved was reported as refuted on 2026-12-07 and
+2026-12-14: its constant's name, unknown without the open line, was bound as a variable (inferred; the live
+run below says). beck-fiala-conjecture was inconclusive every week because "theorem" in its doc comment was
+read as the theorem: 5 roots, 12 nodes. No qa/v1 record on the graph rests on a screen.
+
+== Red (the new tests against 7e59643c) ==
+FAILED gate/tests/test_qa.py::test_a_title_that_says_theorem_is_not_the_theorem
+FAILED gate/tests/test_qa.py::test_the_goal_is_read_under_the_statements_own_header
+FAILED gate/tests/test_qa.py::test_a_modifier_covers_each_declaration_and_a_namespace_is_reopened
+FAILED gate/tests/test_qa.py::test_a_goal_that_does_not_elaborate_is_never_a_pass[False-inconclusive]
+FAILED gate/tests/test_qa.py::test_a_goal_that_does_not_elaborate_is_never_a_pass[True-pass]
+
+== Green ==
+no tests ran in 0.00s

@@ -1326,6 +1326,13 @@ _ROWS: dict[str, tuple[Source, int | None, str, str]] = {
         "Report it to the curator: the products need re-rendering by the pinned gate. The raw "
         "files under the node's gloss/ and explainer/ are still readable through the plain path.",
     ),
+    "goal-not-elaborated": (
+        "gate",
+        None,
+        "A soundness screen's own copy of the statement does not elaborate, so it decided nothing.",
+        "The row stays inconclusive; it says nothing against the statement, which compiled on its "
+        "own. The curator reads the note and mends the screen (opn-gate qa screen).",
+    ),
     "graph-unreachable": (
         "api",
         None,
