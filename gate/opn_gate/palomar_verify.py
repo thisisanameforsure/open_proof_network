@@ -177,24 +177,16 @@ def verify(  # noqa: PLR0913 — one argument per seam
     )
     config_rel = _config_path(pin)
     comparator = palomar.read_comparator((project / config_rel).read_text(encoding="utf-8"))
-    steps = [("cache", ["lake", "exe", "cache", "get"]), ("build", ["lake", "build"])]
     unavailable = pin.get("comparator_unavailable")
-    if unavailable:  # Comparator would have built the Challenge; its olean is read below (F25-T17)
-        steps.append(("build challenge", ["lake", "build", f"+{comparator.challenge_module}"]))
-    for name, argv in steps:
-        r = runner.run(argv, cwd=project, timeout_s=timeout_s)
-        result.record(name, r.exit_code == 0, r.output)
-        if r.exit_code != 0:
-            return result
+    challenge = comparator.challenge_module if unavailable else None
+    if not _build(result, project, challenge, runner, timeout_s):
+        return result
     if unavailable:
         result.record("comparator not run", True, str(unavailable))
     else:
-        config = _kernels_config(project, config_rel, prefix_for(tc))
-        r = runner.run(
-            ["lake", "comparator", "--config", str(config)], cwd=project, timeout_s=timeout_s
+        _compare(
+            result, project, _kernels_config(project, config_rel, prefix_for(tc)), runner, timeout_s
         )
-        result.comparator_exit = r.exit_code
-        result.record("comparator", r.exit_code == 0, r.output)
     if checkers is None:
         result.record(
             "network-checkers",
@@ -222,6 +214,33 @@ def verify(  # noqa: PLR0913 — one argument per seam
         else:
             result.record(f"opn-statement-meaning {decl}", matches, detail)
     return result
+
+
+def _build(
+    result: Conformance, project: Path, challenge: str | None, runner: Runner, timeout_s: float
+) -> bool:
+    """The Mathlib cache and the project. ``challenge`` is named where Comparator, which would
+    have built that module, is not run: the network's checkers read its olean (F25-T17)."""
+    steps = [("cache", ["lake", "exe", "cache", "get"]), ("build", ["lake", "build"])]
+    if challenge:
+        steps.append(("build challenge", ["lake", "build", f"+{challenge}"]))
+    for name, argv in steps:
+        r = runner.run(argv, cwd=project, timeout_s=timeout_s)
+        result.record(name, r.exit_code == 0, r.output)
+        if r.exit_code != 0:
+            return False
+    return True
+
+
+def _compare(
+    result: Conformance, project: Path, config: Path, runner: Runner, timeout_s: float
+) -> None:
+    """Comparator's own verdict on the entry."""
+    r = runner.run(
+        ["lake", "comparator", "--config", str(config)], cwd=project, timeout_s=timeout_s
+    )
+    result.comparator_exit = r.exit_code
+    result.record("comparator", r.exit_code == 0, r.output)
 
 
 def _config_path(pin: dict[str, Any]) -> Path:
