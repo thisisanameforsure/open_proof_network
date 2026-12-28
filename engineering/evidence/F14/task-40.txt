@@ -13,3 +13,8 @@ FAILED gate/tests/test_qa_screens_tool.py::test_the_job_outlives_the_budget_it_g
 
 == Green ==
 17 passed in 0.17s
+
+== Live, on the branch (contents: read; the runs keep their output as an artifact and write nothing) ==
+slice 3 of 28 (52288253157): 33 statements, 33 clean, 15 min 39 s of screening on two workers.
+slice 5 of 28 (52288256445): 36 statements, 36 clean, 22 min 33 s.
+The first run of slice 3 (52284204037) was red for three statements the screen could not read; F12-T10 fixed them.

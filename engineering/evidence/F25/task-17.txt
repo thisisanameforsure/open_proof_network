@@ -23,3 +23,14 @@ answer; the run below says). Nothing in eleven weeks said the proof or its state
 == Second red ==
 test_an_entry_whose_lean_has_no_comparator_is_judged_by_the_networks_checkers and
 test_only_the_entry_on_the_old_lean_goes_without_comparator failed; then 60 passed.
+
+== Live (run 52289376981, this branch) ==
+PALOMAR-2026-09-05-000007 ok=True: clone, hashes, toolchain, cache, build, build challenge, opn-axioms and
+opn-statement-meaning all ok; comparator not run. The proof is what the registry says it is, by the network's
+two checkers. The other six entries were ok on 2026-12-21 and were not run again.
+
+== The registry's toolchain list moved this week ==
+The same run was red for pins_drift: toolchains.json (no drift on 2026-12-21). The minimum is unchanged
+(v4.35.0-rc2); the list now excludes one release, v4.38.0-rc1, whose comparator cannot start its sandbox. The
+vendored copy and its pin are refreshed; pins_drift against the live files answers [] from here. The port does
+not read the exclusion: it would matter only for a wrapper on that one release.
