@@ -265,6 +265,8 @@ class VersionView:
     #: F21-R6: the model and tooling a contributor says drafted this version (``gloss/v2``,
     #: ``explainer/v2``); contributor text, escaped and demarcated wherever shown (C9).
     drafted_with: str | None = None
+    #: F29-R1: a statement gloss's label, the statement's short name; ``None`` on every other.
+    label: str | None = None
     #: F21-R13: each valid signature's signer and the section keys it approves (``None``: every
     #: section of the version, a v1 signature), re-verified at render like ``signers``.
     approvals: tuple[tuple[str, frozenset[str] | None], ...] = ()
@@ -1655,6 +1657,7 @@ def _version(
         body=body,
         sections=found,
         drafted_with=str(v["drafted_with"]) if v.get("drafted_with") else None,
+        label=str(v["label"]) if v.get("label") else None,
         approvals=tuple((s, k) for s, _d, _p, k in signatures),
         parts=_parts(record, text, body, found),
     )

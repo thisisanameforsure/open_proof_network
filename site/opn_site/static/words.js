@@ -59,6 +59,12 @@
     var text = el("textarea", { "class": "input words-text", rows: "10",
       "aria-label": "The words, in Markdown" });
     text.value = ctl.dataset.text || "";
+    // F29-T13: a statement's words carry its short name (the page's title, its pill in the
+    // graph), and a new version that sends none has none, so an edit starts from the current one.
+    var named = !!ctx.subject && ctx.subject.kind === "statement";
+    var label = el("input", { "class": "input words-label", type: "text", maxlength: "60",
+      placeholder: "The statement's short name", "aria-label": "Short name" });
+    label.value = ctl.dataset.label || "";
     var licence = el("select", { "class": "input", "aria-label": "Licence" });
     licence.appendChild(el("option", { value: "" }, "Choose the licence you give these words"));
     LICENCES.forEach(function (l) { licence.appendChild(el("option", { value: l }, l)); });
@@ -74,6 +80,7 @@
       var b = { subject: ctx.subject, text: text.value, supersedes: ctl.dataset.head || null,
         licence: licence.value || null, dry_run: dry };
       if (model.value.trim()) { b.drafted_with = model.value.trim(); }
+      if (named && label.value.trim()) { b.label = label.value.trim(); }
       return b;
     }
     var timer = null;
@@ -92,6 +99,7 @@
     }
     function later() { clearTimeout(timer); timer = setTimeout(refresh, 600); }
     text.addEventListener("input", later);
+    label.addEventListener("input", later);
     licence.addEventListener("change", refresh);
     submit.addEventListener("click", function () {
       if (!licence.value) { out.textContent = "Choose the licence you give these words."; return; }
@@ -107,7 +115,7 @@
       }, function () { out.textContent = O.errorText(null); submit.disabled = false; });
     });
     cancel.addEventListener("click", function () { ctl.removeChild(box); });
-    [text, licence, model, previewHead, preview, out, submit, cancel].forEach(function (n) {
+    (named ? [label] : []).concat([text, licence, model, previewHead, preview, out, submit, cancel]).forEach(function (n) {
       box.appendChild(n);
     });
     return box;

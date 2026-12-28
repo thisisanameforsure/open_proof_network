@@ -45,6 +45,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 REPO = "https://github.com/example/graph"
 NODE = f"/nodes/{TARGET}/{gf.TUTORIAL}/"
+NAMED = "swapping a conjunction"  # F29-T13: the words tree's short name for its statement
 COOKIE = "opn_web"
 WIDTHS = {"desktop": 1440, "phone": 390}
 
@@ -259,6 +260,7 @@ def bench(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Bench]:
 
     stewards_root = build_with_stewards(tmp_path_factory.mktemp("flows-stewards"))
     words_root, _ = gf.sectioned_tree(tmp_path_factory.mktemp("flows-words"))
+    gf.name_statement(words_root, NAMED)
     out: dict[str, str] = {}
     for name, root, commit, api_url in (
         ("stewards", stewards_root, COMMIT, api),
@@ -498,6 +500,7 @@ def test_a_stranger_sees_edit_and_no_approve(bench: Bench, browser: Any) -> None
     page.wait_for_selector('.words-ctl[data-kind="gloss"] .receipt')
     final = bench.fake.posted("/glosses")[-1][1]
     assert final["dry_run"] is False and final["text"].startswith("Swap them")
+    assert final["label"] == NAMED  # F29-T13: the edit keeps the statement's short name
     page.context.close()
 
 

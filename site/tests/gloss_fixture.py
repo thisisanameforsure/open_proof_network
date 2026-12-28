@@ -14,6 +14,7 @@ statement and a steward's gloss.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -393,3 +394,19 @@ def sectioned_tree(tmp_path: Path, *, approve_edit: bool = False) -> tuple[Path,
         )  # fmt: skip
     rf.write_products(root)
     return root, h
+
+
+def name_statement(root: Path, label: str) -> None:
+    """F29-T13: the short name (F29-R1) the products list on every version of the tutorial
+    statement's words, as a ``gloss/v3`` naming it gives them."""
+    path = target_dir(root) / "glosses.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    named = 0
+    for subject in doc["subjects"]:
+        if subject["kind"] == "statement" and subject["node"] == TUTORIAL:
+            for chain in subject["chains"]:
+                for version in chain["versions"]:
+                    version["label"] = label
+                    named += 1
+    assert named
+    path.write_text(json.dumps(doc), encoding="utf-8")
