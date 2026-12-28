@@ -1,0 +1,12 @@
+    route: [oops
+           ^
+expected ',' or ']', but got '<stream end>'
+  in "<unicode string>", line 2, column 1:
+
+    ^
+/tmp/f28/site/tests/test_finding_settled_elsewhere.py:141: AssertionError: assert ('Disproved here' in '')
+=========================== short test summary info ============================
+FAILED site/tests/test_finding_settled_elsewhere.py::test_a_problem_settled_by_a_merged_variant_says_so_and_why_it_reads_open[refutes-Disproved here-a disproof]
+FAILED site/tests/test_finding_settled_elsewhere.py::test_a_problem_settled_by_a_merged_variant_says_so_and_why_it_reads_open[resolves-Proved here-a proof]
+FAILED site/tests/test_finding_settled_elsewhere.py::test_the_note_needs_no_notice_from_elsewhere
+3 failed, 10 passed in 8.52s

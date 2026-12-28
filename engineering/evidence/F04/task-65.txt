@@ -1,0 +1,8 @@
+F04-T65 - a problem whose disproof has merged says so while it still reads open (2026-12-28)
+
+Red: site/tests/test_finding_settled_elsewhere.py, 3 failed, 10 passed (task-65-red.txt): the head
+said nothing of the merged variant, and the T64 note said "Nothing that settles it has merged here
+yet" of a problem whose disproof had merged.
+
+Green: uv run --frozen pytest site/tests/test_finding_settled_elsewhere.py
+13 passed
