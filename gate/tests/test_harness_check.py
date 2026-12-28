@@ -111,6 +111,22 @@ def test_a_connecting_harness_passes(served: Any) -> None:
     assert {"initialize", "tools/list"} <= set(result.rpc_seen)
 
 
+def test_a_failure_carries_the_harness_own_last_words(served: Any) -> None:
+    """F16-T12: two weekly runs read only "the server saw no initialize" while Codex had printed
+    "Not logged in" and stopped; the reason names what the harness said, so a log is enough."""
+    result = run(served, registry("lie", expect="Connected"))
+    assert result.state == runner.FAIL
+    assert result.output_tail.strip().splitlines()[-1] in result.reason
+
+
+def test_codex_exec_gets_the_key_newer_releases_read() -> None:
+    """F16-T12: from 0.176.1 `codex exec` stops with "Not logged in" unless CODEX_API_KEY is set;
+    0.157.0 reads either name. A placeholder is enough: the check needs the connection, which
+    comes before the first model call."""
+    env = clients.load().by_id("codex-cli").list_env
+    assert env.get("CODEX_API_KEY") == env.get("OPENAI_API_KEY") == "not-a-key"
+
+
 def test_a_harness_that_says_connected_and_is_not_fails(served: Any) -> None:
     """The oracle is the server: exit 0 and the word "Connected" are not a connection."""
     result = run(served, registry("lie", expect="Connected"))

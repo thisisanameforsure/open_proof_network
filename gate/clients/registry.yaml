@@ -120,9 +120,11 @@ entries:
     list_check:
       # `codex mcp list` and `codex doctor` never connect; `codex exec` connects every server
       # before its first model call, so a placeholder key gets initialize and tools/list and the
-      # model call then fails, which the check ignores (probed 2026-09-25, F16-Q13).
+      # model call then fails, which the check ignores (probed 2026-09-25, F16-Q13). By 0.176.1
+      # exec stops with "Not logged in" on OPENAI_API_KEY alone and reads CODEX_API_KEY; 0.157.0
+      # takes either (probed 2026-12-28, F16-T12).
       template: codex exec --skip-git-repo-check "list your tools"
-      env: {OPENAI_API_KEY: not-a-key}
+      env: {OPENAI_API_KEY: not-a-key, CODEX_API_KEY: not-a-key}
       timeout_s: 40
       rpc: [initialize, tools/list]
     profile:
