@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +27,7 @@ from typing import Any
 
 from opn_gate import closing, closure, layout, outline, outline_graph, paths, products, schemas
 from opn_gate import graph as graphmod
+from opn_gate.sandbox import MemoryExceeded
 from opn_gate.steps import stage as staging
 from opn_gate.toolchain import CloseRequest, ResolvedToolchain, Toolchain, module_output_path
 
@@ -448,7 +450,8 @@ def sweep(  # noqa: PLR0913 — the run's seam, the tree, the target, where it w
     """Close every node of the target whose inputs are all proved, writing each record into
     ``tree`` (a scratch export) as it goes, and repeat until nothing more is ready: one run climbs
     the whole chain. A node with a record already, or whose join failed in this run, is not tried
-    again; a failure is reported and changes nothing."""
+    again; a failure is reported and changes nothing, and so is a build killed at the memory cap
+    or the clock (F28-T14): the run visits every target, and one of them must not end it."""
     results: list[Result] = []
     tried: set[str] = set()
     nodes_dir = layout.graph_nodes_dir(tree, target_id)
@@ -467,15 +470,21 @@ def sweep(  # noqa: PLR0913 — the run's seam, the tree, the target, where it w
         for found in ready:
             tried.add(found.node)
             work = workdir / found.node
-            if found.link.kind == "route":
-                result = join_route(
-                    toolchain, tc, tree, target_id, found, work,
-                    gdoc=gdoc, facts=facts, timeout_s=timeout_s,
-                )  # fmt: skip
-            else:
-                result = join_link(
-                    toolchain, tc, tree, target_id, found, work, facts=facts, timeout_s=timeout_s
-                )
+            try:
+                if found.link.kind == "route":
+                    result = join_route(
+                        toolchain, tc, tree, target_id, found, work,
+                        gdoc=gdoc, facts=facts, timeout_s=timeout_s,
+                    )  # fmt: skip
+                else:
+                    result = join_link(
+                        toolchain, tc, tree, target_id, found, work,
+                        facts=facts, timeout_s=timeout_s,
+                    )  # fmt: skip
+            except subprocess.TimeoutExpired as exc:
+                reason = outline.MEMORY if isinstance(exc, MemoryExceeded) else outline.TIMEOUT
+                detail = str(exc)[:_DETAIL_CAP]
+                result = Result(target_id, found.node, found.link, reason=reason, detail=detail)
             if result.record is not None:
                 closure.write(nodes_dir / found.node, result.record)
             results.append(result)

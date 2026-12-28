@@ -24,7 +24,9 @@ The real toolchain's half is ``test_finding_refutes_closure_live_lean.py``.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 import samples
@@ -43,9 +45,11 @@ from opn_gate import (
     paths,
     products,
     qa,
+    sandbox,
     scaffold,
     schemas,
 )
+from opn_gate.toolchain import ElabResult
 
 VARIANT = "variant-refutes"
 
@@ -217,6 +221,37 @@ def test_the_sweep_closes_a_live_shaped_root_through_the_real_staging(tmp_path: 
     assert built.index(variant) < built.index(own)
     after = sorted(p.relative_to(node) for p in node.rglob("*") if p.name != closure.FILE)
     assert after == before
+
+
+@pytest.mark.parametrize(
+    ("killed", "reason"),
+    [
+        (sandbox.MemoryExceeded(["lean"], 1.0, 4096), "memory-exceeded"),
+        (subprocess.TimeoutExpired(["lean"], 600.0), "timeout"),
+    ],
+)
+@pytest.mark.parametrize("module", [VARIANT, ROOT_NODE])
+def test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep(
+    tmp_path: Path, killed: Exception, reason: str, module: str
+) -> None:
+    """Found by the dry run over the eleven: erdos-1075's variant was killed at the 4 GiB cap, and
+    the exception left the sweep, which visits every target in one process."""
+
+    class Killed(FakeToolchain):
+        def elaborate(self, *args: Any, **kw: Any) -> ElabResult:
+            if args[2] == layout.node_module(module, "Proof"):
+                raise killed
+            return super().elaborate(*args, **kw)
+
+    root = refuted_root(tmp_path)
+    [result] = close.sweep(
+        Killed(), FAKE_RESOLVED, root, TARGET, tmp_path / "work", facts=FACTS, timeout_s=60
+    )
+    assert (result.ok, result.reason) == (False, reason)
+    assert "lean" in str(result.detail)
+    node = nodes_dir(root) / ROOT_NODE
+    assert closure.load(node) is None
+    assert not (node / close.LINK_FILE).exists()
 
 
 # --- 3. a problem closed by the sweep still loads --------------------------------------------

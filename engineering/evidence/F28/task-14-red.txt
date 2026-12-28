@@ -39,3 +39,11 @@ FAILED gate/tests/test_finding_refutes_closure_live.py::test_the_sweep_closes_a_
 FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_closed_root_nothing_vouches_for_loads_and_waits
 FAILED gate/tests/test_finding_refutes_closure_live.py::test_the_same_root_reads_refuted_once_the_catalog_vouches_for_it
 3 failed, 13 passed in 4.20s
+
+$ after the dry run over the eleven live problems (erdos-1075 killed at 4 GiB)
+FAILED gate/tests/test_close_cli.py::test_a_node_closed_already_and_waiting_for_a_voucher_starts_no_sandbox
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep[variant-refutes-killed0-memory-exceeded]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep[variant-refutes-killed1-timeout]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep[and-swap-reassoc-killed0-memory-exceeded]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep[and-swap-reassoc-killed1-timeout]
+5 failed, 18 passed in 1.41s
