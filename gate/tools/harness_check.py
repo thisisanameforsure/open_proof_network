@@ -314,6 +314,9 @@ def check(  # noqa: PLR0911 — one return per outcome, each with its reason
     missing_rpc = [m for m in entry.list_rpc if m not in mcp_calls]
     if missing_rpc:
         reason = f"the server saw no {', '.join(missing_rpc)} from this run"
+        said = [line.strip() for line in tail.splitlines() if line.strip()]
+        if said:  # F16-T12: the harness's own reason, or a weekly red run says only that it failed
+            reason += f"; its last line: {said[-1][:200]}"
         return Result(entry.id, auth, FAIL, reason, version, mcp_calls, None, tail)
     if expect is not None and expect not in output:
         reason = f"the output does not contain {expect!r}"

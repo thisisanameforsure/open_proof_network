@@ -1,0 +1,20 @@
+F14-T40: the scheduled soundness screens reach every root
+2026-12-28, branch claude/proof-network-failing-jobs-fcupqd
+
+== The record (qa-screens runs) ==
+14 runs since 2026-09-21, none green. 2026-09-28 to 2026-11-16: red for the tutorial, a proved statement.
+2026-11-23 on: cancelled at the 90-minute cap, 126 of 945 roots reached on 2026-12-07 and 80 on 2026-12-21
+(43 to 68 s a root), always from the start of the alphabet. A cancelled run sends no failure mail.
+
+== Red ==
+gate/tools/qa_screens.py did not exist; the workflow test against the old file:
+FAILED gate/tests/test_qa_screens_tool.py::test_the_job_outlives_the_budget_it_gives_the_tool
+1 failed, 13 passed in 0.15s
+
+== Green ==
+17 passed in 0.17s
+
+== Live, on the branch (contents: read; the runs keep their output as an artifact and write nothing) ==
+slice 3 of 28 (52288253157): 33 statements, 33 clean, 15 min 39 s of screening on two workers.
+slice 5 of 28 (52288256445): 36 statements, 36 clean, 22 min 33 s.
+The first run of slice 3 (52284204037) was red for three statements the screen could not read; F12-T10 fixed them.

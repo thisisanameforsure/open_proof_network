@@ -23,8 +23,9 @@ interpolated into a command (F12 §7).
 Upstream is reached through one seam, ``UpstreamHost``, so the fast tier fakes it. A host that
 cannot be reached is a warning and a non-zero exit, and writes nothing: silence must never read
 as an all-clear (AC20, C7). The real host reads public repositories unauthenticated — the head
-commit through ``git ls-remote`` and the file through the raw content host — and a source's page
-through the standard library (F12 §7, C5).
+commit through ``git ls-remote`` and the file through the raw content host, a slow answer tried
+again (F12 §7, C5). An Erdős problem's status comes from the site's own database, one file on a
+public repository, since its pages stopped carrying it (F12-T9).
 """
 
 from __future__ import annotations
@@ -34,8 +35,10 @@ import html
 import logging
 import re
 import subprocess
+import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -57,17 +60,22 @@ FLAGGED = "flagged"
 CLEARED = "cleared"
 DIFF_CAP = 16384  # drift/v1's cap on the diff
 EVIDENCE_CAP = 2000  # revision-request's cap on the evidence text
-OPEN_STATUS = "open"
 SUFFIXES: tuple[str, ...] = (".yaml", ".yml")
 RAW_URL = "https://raw.githubusercontent.com/{repo}/{ref}/{path}"
 FETCH_TIMEOUT_S = 30
+#: F12-T9: the pauses between tries of a read that timed out or found the host busy. A daily run
+#: makes about two thousand reads in a row, and one slow answer is not an outage.
+RETRY_PAUSES_S: tuple[float, ...] = (5.0, 20.0)
 _GITHUB_REPO_RE = re.compile(r"^https?://github\.com/(?P<repo>[^/]+/[^/#?]+)")
-_ERDOS_URL_RE = re.compile(r"^https?://(?:www\.)?erdosproblems\.com/")
-#: The status badge on an erdosproblems.com page, as the seed pass read it
-#: (docs/seed_conjecture_sources_build.py); the site publishes no API.
-_ERDOS_STATUS_RE = re.compile(
-    r'<span class="tooltip">\s*(.*?)\s*<span class="tooltiptext">\s*(.*?)\s*</span>', re.S
-)
+_ERDOS_URL_RE = re.compile(r"^https?://(?:www\.)?erdosproblems\.com/(?P<number>\d+)?")
+#: erdosproblems.com's own status database (F12-T9): what its pages render from. The pages went
+#: client-side in 2026-10 (F14-Q15) and carry no status a fetch can read.
+ERDOS_DB_REPO = "teorth/erdosproblems"
+ERDOS_DB_PATH = "data/problems.yaml"
+#: The states that leave a problem unsettled, the database's "(Lean)" suffix aside: ``falsifiable``,
+#: ``verifiable`` and ``decidable`` say what kind of finite check would settle an open problem.
+OPEN_STATES: frozenset[str] = frozenset({"open", "falsifiable", "verifiable", "decidable"})
+_LEAN_SUFFIX_RE = re.compile(r"\s*\(lean\)\s*$", re.I)
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -84,19 +92,38 @@ class UpstreamHost(Protocol):
     def fetch(self, repo: str, ref: str, path: str) -> bytes | None:
         """The file at ``ref``, or ``None`` when it does not exist there."""
 
-    def page(self, url: str) -> str:
-        """A source's page, as text."""
-
 
 class GitUpstreamHost:
-    """The real seam: ``git ls-remote`` for the head, the raw content host for files, and the
-    standard library for pages. Unauthenticated, read-only, one fetch per call."""
+    """The real seam: ``git ls-remote`` for the head, the raw content host for files.
+    Unauthenticated, read-only. A read that times out or finds the host busy is tried again
+    (``RETRY_PAUSES_S``); an answer, a refusal included, is final."""
 
-    def __init__(self, *, git: str = "git", timeout_s: int = FETCH_TIMEOUT_S) -> None:
+    def __init__(
+        self,
+        *,
+        git: str = "git",
+        timeout_s: int = FETCH_TIMEOUT_S,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self.git = git
         self.timeout_s = timeout_s
+        self.sleep = sleep
 
     def head(self, repo: str) -> str:
+        for pause in (*RETRY_PAUSES_S, None):
+            try:
+                return self._head(repo)
+            except (UpstreamError, subprocess.TimeoutExpired) as exc:
+                if pause is None:
+                    if isinstance(exc, UpstreamError):
+                        raise
+                    msg = f"git ls-remote {repo} timed out"
+                    raise UpstreamError(msg) from exc
+                log.info("watcher: %s: trying again in %s s", repo, pause)
+                self.sleep(pause)
+        raise AssertionError  # unreachable: the last try returns or raises
+
+    def _head(self, repo: str) -> str:
         proc = subprocess.run(
             [self.git, "ls-remote", f"https://github.com/{repo}", "HEAD"],
             capture_output=True,
@@ -116,28 +143,25 @@ class GitUpstreamHost:
 
     def fetch(self, repo: str, ref: str, path: str) -> bytes | None:
         url = RAW_URL.format(repo=repo, ref=ref, path=path)
-        try:
-            request = urllib.request.Request(url, headers={"User-Agent": "opn-watcher"})  # noqa: S310
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as resp:  # noqa: S310
-                body: bytes = resp.read()
-                return body
-        except urllib.error.HTTPError as exc:
-            if exc.code == 404:
-                return None
-            msg = f"fetching {url} answered {exc.code}"
-            raise UpstreamError(msg) from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            msg = f"fetching {url} failed: {exc.__class__.__name__}"
-            raise UpstreamError(msg) from exc
-
-    def page(self, url: str) -> str:
-        try:
-            request = urllib.request.Request(url, headers={"User-Agent": "opn-watcher"})  # noqa: S310
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as resp:  # noqa: S310
-                return str(resp.read().decode("utf-8", errors="replace"))
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            msg = f"fetching {url} failed: {exc.__class__.__name__}"
-            raise UpstreamError(msg) from exc
+        request = urllib.request.Request(url, headers={"User-Agent": "opn-watcher"})  # noqa: S310
+        for pause in (*RETRY_PAUSES_S, None):
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout_s) as resp:  # noqa: S310
+                    body: bytes = resp.read()
+                    return body
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    return None
+                if pause is None or exc.code < 500:
+                    msg = f"fetching {url} answered {exc.code}"
+                    raise UpstreamError(msg) from exc
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                if pause is None:
+                    msg = f"fetching {url} failed: {exc.__class__.__name__}"
+                    raise UpstreamError(msg) from exc
+            log.info("watcher: %s: trying again in %s s", url, pause)
+            self.sleep(pause)
+        raise AssertionError  # unreachable: the last try returns or raises
 
 
 # --- the drift record --------------------------------------------------------------------------
@@ -331,14 +355,63 @@ def status_pages(doc: dict[str, Any]) -> list[str]:
     return urls
 
 
-def parse_status(page: str) -> tuple[str, str] | None:
-    """The status badge and its line, as the seed pass read them; ``None`` when absent."""
-    m = _ERDOS_STATUS_RE.search(page)
-    if not m:
-        return None
-    status = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
-    line = html.unescape(re.sub(r"<[^>]+>", "", m.group(2))).strip()
-    return status, line[:EVIDENCE_CAP]
+def problem_number(url: str) -> str | None:
+    """The problem an erdosproblems.com url names, or ``None`` when it names none."""
+    m = _ERDOS_URL_RE.match(url)
+    return m.group("number") if m else None
+
+
+def is_open(state: str) -> bool:
+    """Whether a database state leaves the problem unsettled (``OPEN_STATES``)."""
+    return _LEAN_SUFFIX_RE.sub("", state).strip().casefold() in OPEN_STATES
+
+
+@dataclass(frozen=True)
+class StatusDatabase:
+    """erdosproblems.com's status database at one commit: problem number to (state, updated)."""
+
+    commit: str
+    rows: dict[str, tuple[str, str]]
+
+    def citation(self, number: str) -> str:
+        """What a resolved-elsewhere record quotes: the row, and where it was read."""
+        state, updated = self.rows[number]
+        line = f"problem {number}: {state}, last updated {updated or 'unknown'}"
+        where = f"{ERDOS_DB_REPO}@{self.commit[:12]} {ERDOS_DB_PATH}"
+        return f"{line} ({where})"[:EVIDENCE_CAP]
+
+
+def parse_database(raw: bytes, commit: str) -> StatusDatabase:
+    """The database's rows; ``UpstreamError`` when it is not the published shape, because a file
+    that reads as no rows would be a run that checked nothing and said all was well (C7)."""
+    try:
+        doc = yaml.safe_load(raw.decode("utf-8", errors="replace"))
+    except yaml.YAMLError as exc:
+        msg = f"{ERDOS_DB_PATH} does not parse: {exc.__class__.__name__}"
+        raise UpstreamError(msg) from exc
+    rows: dict[str, tuple[str, str]] = {}
+    for item in doc if isinstance(doc, list) else []:
+        status = item.get("status") if isinstance(item, dict) else None
+        if isinstance(status, dict) and item.get("number") and status.get("state"):
+            state, updated = (
+                html.unescape(re.sub(r"<[^>]+>", "", str(status.get(key) or ""))).strip()[:100]
+                for key in ("state", "last_update")
+            )
+            rows[str(item["number"])] = (state, updated)
+    if not rows:
+        msg = f"{ERDOS_DB_PATH} holds no problem with a status; its shape has changed"
+        raise UpstreamError(msg)
+    return StatusDatabase(commit, rows)
+
+
+def read_database(host: UpstreamHost) -> StatusDatabase:
+    """The database at its repository's head, through the seam the statements are read by."""
+    commit = host.head(ERDOS_DB_REPO)
+    raw = host.fetch(ERDOS_DB_REPO, commit, ERDOS_DB_PATH)
+    if raw is None:
+        msg = f"{ERDOS_DB_PATH} does not exist in {ERDOS_DB_REPO} at {commit[:12]}"
+        raise UpstreamError(msg)
+    return parse_database(raw, commit)
 
 
 def unified_diff(pinned: bytes | None, head: bytes | None, path: str) -> str:
@@ -409,7 +482,29 @@ class Report:
         return "\n".join(lines) + "\n"
 
 
-def watch(  # noqa: PLR0915 — one statement per fact the report records
+class _Statuses:
+    """The status database, read once a run and only if a target names a problem in it; a
+    failure is kept and answered to every target that asks, so each is reported (AC20)."""
+
+    def __init__(self, host: UpstreamHost) -> None:
+        self.host = host
+        self.database: StatusDatabase | None = None
+        self.error: UpstreamError | None = None
+
+    def read(self) -> StatusDatabase:
+        if self.database is None and self.error is None:
+            try:
+                self.database = read_database(self.host)
+            except UpstreamError as exc:
+                log.warning("watcher: the status database cannot be read: %s", exc)
+                self.error = exc
+        if self.database is None:
+            assert self.error is not None
+            raise self.error
+        return self.database
+
+
+def watch(
     graph_root: Path,
     host: UpstreamHost,
     *,
@@ -421,6 +516,7 @@ def watch(  # noqa: PLR0915 — one statement per fact the report records
     (§6). A target whose upstream cannot be read is reported and left untouched (AC20)."""
     report = Report(date=date, dry_run=dry_run)
     heads: dict[str, str] = {}
+    statuses = _Statuses(host)
     directory = graph_root / "targets"
     ids = targets or (
         sorted(p.name for p in directory.iterdir() if p.is_dir()) if directory.is_dir() else []
@@ -472,32 +568,62 @@ def watch(  # noqa: PLR0915 — one statement per fact the report records
                     date=date,
                     dry_run=dry_run,
                 )
-        for url in status_pages(doc):
-            try:
-                page = host.page(url)
-            except UpstreamError as exc:
-                log.warning("watcher: %s: %s unreachable: %s", target_id, url, exc)
-                item.problems.append(str(exc))
-                continue
-            parsed = parse_status(page)
-            if parsed is None:
-                item.notes.append(f"{url}: no status badge found")
-                continue
-            status, line = parsed
-            item.statuses.append((url, status))
-            if status.casefold() != OPEN_STATUS:
-                _flag_resolved(
-                    target_dir,
-                    item,
-                    url=url,
-                    status=status,
-                    line=line,
-                    root_hash=root_hash,
-                    state=state,
-                    date=date,
-                    dry_run=dry_run,
-                )
+        _read_statuses(
+            target_dir,
+            item,
+            status_pages(doc),
+            statuses,
+            root_hash=root_hash,
+            state=state,
+            date=date,
+            dry_run=dry_run,
+            calibration=bool(doc.get("calibration")),
+        )
     return report
+
+
+def _read_statuses(  # noqa: PLR0913 — the facts of the flag a settled status writes
+    target_dir: Path,
+    item: TargetReport,
+    urls: list[str],
+    statuses: _Statuses,
+    *,
+    root_hash: str,
+    state: DriftState,
+    date: str,
+    dry_run: bool,
+    calibration: bool,
+) -> None:
+    """R12: each source page's status, from the site's database; a settled one is flagged, and
+    one that cannot be read is a problem, never silence (C7, F12-T9). A calibration target is a
+    known result by definition (F15-R14), so its status is reported and never flagged."""
+    for url in urls:
+        number = problem_number(url)
+        if number is None:
+            item.notes.append(f"{url} names no problem number; no status to read")
+            continue
+        try:
+            database = statuses.read()
+        except UpstreamError as exc:
+            item.problems.append(f"no status for {url}: {exc}")
+            continue
+        if number not in database.rows:
+            item.problems.append(f"no status for {url}: the site's database has no such row")
+            continue
+        status = database.rows[number][0]
+        item.statuses.append((url, status))
+        if not is_open(status) and not calibration:
+            _flag_resolved(
+                target_dir,
+                item,
+                url=url,
+                status=status,
+                line=database.citation(number),
+                root_hash=root_hash,
+                state=state,
+                date=date,
+                dry_run=dry_run,
+            )
 
 
 def _flag_edit(  # noqa: PLR0913 — the facts of one flag

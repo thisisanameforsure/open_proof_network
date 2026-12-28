@@ -1,0 +1,36 @@
+F25-T17: a red corpus run says why in its log
+2026-12-28, branch claude/proof-network-failing-jobs-fcupqd
+
+== The record ==
+palomar-corpus has been red on every scheduled run since its first full one (2026-10-12 to 2026-12-21,
+11 runs). Each log names PALOMAR-2026-09-05-000007 (itpplasma/stafford38-formal) with comparator=1 and
+opn-statement-meaning FAIL, the other six entries ok and no pin drift; no log holds a reason.
+
+== Red (the new test against 7e59643c) ==
+FAILED gate/tests/test_palomar_corpus.py::test_a_failed_check_says_why_in_the_log
+
+== Green ==
+49 passed in 0.49s
+
+== The reason (run 52284028405, this branch, the one entry) ==
+comparator said: error: unknown long option '--config'
+opn-statement-meaning said: (nothing)
+The entry is the only one on Lean 4.33.0, whose Lake does not take the option; the other six are on 4.35. So
+the comparison never ran, and the network's own check failed after it: Comparator builds the Challenge, which
+is no default target of that project, and the check reads its olean (inferred from the lakefile and the empty
+answer; the run below says). Nothing in eleven weeks said the proof or its statement is wrong.
+
+== Second red ==
+test_an_entry_whose_lean_has_no_comparator_is_judged_by_the_networks_checkers and
+test_only_the_entry_on_the_old_lean_goes_without_comparator failed; then 60 passed.
+
+== Live (run 52289376981, this branch) ==
+PALOMAR-2026-09-05-000007 ok=True: clone, hashes, toolchain, cache, build, build challenge, opn-axioms and
+opn-statement-meaning all ok; comparator not run. The proof is what the registry says it is, by the network's
+two checkers. The other six entries were ok on 2026-12-21 and were not run again.
+
+== The registry's toolchain list moved this week ==
+The same run was red for pins_drift: toolchains.json (no drift on 2026-12-21). The minimum is unchanged
+(v4.35.0-rc2); the list now excludes one release, v4.38.0-rc1, whose comparator cannot start its sandbox. The
+vendored copy and its pin are refreshed; pins_drift against the live files answers [] from here. The port does
+not read the exclusion: it would matter only for a wrapper on that one release.

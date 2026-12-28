@@ -6,9 +6,10 @@
   "registry_host": "https://palomar-registry.org",
   "toolchains": {
     "source": "https://raw.githubusercontent.com/PalomarRegistry/PalomarSubmission/main/toolchains.json",
-    "schema_version": 2,
+    "observed": "2026-12-28",
+    "schema_version": 3,
     "minimum": "v4.35.0-rc2",
-    "sha256": "fd40347e4b586e7c42233b35f11efb006d25033b9a7ded9565719edf7aa98354"
+    "sha256": "81732acc24d0c61c2d8e3dd59cd71152633d4a91d0b26c5b10a63bf335fc3ce1"
   },
   "formalization_schema": {
     "version": "v0.4",

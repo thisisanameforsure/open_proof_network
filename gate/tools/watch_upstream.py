@@ -18,7 +18,8 @@ request is whoever holds the credentials (C8; F12-Q16). Exit 0 when every upstre
 (AC20, C7), 2 on a usage error.
 
 Upstream is read unauthenticated: the head commit through ``git ls-remote``, the file through
-the raw content host, the page through the standard library (F12 §7).
+the raw content host, and an Erdős problem's status from the site's own database, which is one
+file on a public repository (F12 §7, F12-T9).
 """
 
 from __future__ import annotations

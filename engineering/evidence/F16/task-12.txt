@@ -1,0 +1,21 @@
+F16-T12: a newer Codex is not a drift
+2026-12-28, branch claude/proof-network-failing-jobs-fcupqd
+
+== The record ==
+harness-drift was red on 2026-12-14 (Codex 0.177.4) and 2026-12-21 (0.179.0): codex exec stops with
+"Not logged in. Run codex login or set CODEX_API_KEY". It passed on 2026-12-07 with 0.174.0.
+
+== Reproduced with the real binaries (the local service, no account, no real key) ==
+version   OPENAI_API_KEY only   with CODEX_API_KEY too
+0.157.0   pass                  pass (the pinned version; both token forms)
+0.176.1   fail                  -
+0.178.0   fail                  -
+0.179.0   fail                  -
+0.180.0   fail                  pass (both token forms)
+
+== Red (the new tests against 7e59643c) ==
+FAILED gate/tests/test_harness_check.py::test_a_failure_carries_the_harness_own_last_words
+FAILED gate/tests/test_harness_check.py::test_codex_exec_gets_the_key_newer_releases_read
+
+== Green ==
+37 passed, 2 warnings in 10.02s

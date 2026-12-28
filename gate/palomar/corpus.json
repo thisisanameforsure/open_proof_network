@@ -29,7 +29,8 @@
       "dependency_count": 10,
       "registered_at": "2026-09-05T22:58:11Z",
       "module_system": false,
-      "kernels": []
+      "kernels": [],
+      "comparator_unavailable": "Lean 4.33.0's Lake refuses `lake comparator --config` (unknown long option), and the entry was registered before the registry asked for a newer release"
     },
     {
       "id": "PALOMAR-2026-09-25-000003",

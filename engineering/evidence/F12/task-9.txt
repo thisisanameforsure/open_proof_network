@@ -1,0 +1,48 @@
+F12-T9: resolved elsewhere, read from the site's status database
+2026-12-28, branch claude/proof-network-failing-jobs-fcupqd
+
+== The record (watch-upstream runs) ==
+Red on 2026-12-01, -07, -16, -17 and -22 because one or more of 315 problem pages, read one by one with no
+second try, timed out. In every run since October, red or green, all 315 pages answered "no status badge
+found": the watch read no status at all. The same green runs list 417 of 938 imported statements whose
+upstream file has changed since the import.
+
+== What counts as open ==
+open, falsifiable, verifiable, decidable, each with or without "(Lean)". Every other state is reported.
+
+== Red (the new and restated tests against 7e59643c; those that fail on a missing name fail because the
+fake host no longer serves pages) ==
+FAILED gate/tests/test_watcher.py::test_upstream_drift - AttributeError: 'Fak...
+FAILED gate/tests/test_watcher.py::test_a_second_run_does_not_flag_the_same_head_twice
+FAILED gate/tests/test_watcher.py::test_an_unchanged_path_and_an_unpinned_target_write_nothing
+FAILED gate/tests/test_watcher.py::test_one_head_fetch_per_repository - Attri...
+FAILED gate/tests/test_watcher.py::test_a_revision_lifts_the_flag_and_a_curator_can_clear_it
+FAILED gate/tests/test_watcher.py::test_resolved_elsewhere - AttributeError: ...
+FAILED gate/tests/test_watcher.py::test_statuses_are_read_from_the_site_database_in_one_fetch
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[open-False]
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[open (Lean)-False]
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[falsifiable-False]
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[verifiable-False]
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[decidable-False]
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[proved-True]
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[disproved (Lean)-True]
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[solved-True]
+FAILED gate/tests/test_watcher.py::test_a_state_that_is_still_open_is_not_a_resolution[independent-True]
+FAILED gate/tests/test_watcher.py::test_a_status_that_cannot_be_read_is_never_an_all_clear
+FAILED gate/tests/test_watcher.py::test_a_slow_fetch_is_tried_again_and_a_missing_file_is_not
+FAILED gate/tests/test_watcher.py::test_dry_run_reports_and_writes_nothing - ...
+FAILED gate/tests/test_watcher.py::test_the_tool_runs_a_dry_run_and_commits_on_a_branch
+
+== Green ==
+21 passed in 3.31s
+
+== Live, on the branch (watch-upstream run 52284193331, a dry run: no secret, nothing written) ==
+Green in 6 min. 315 statuses read, none before: 292 open or "open (Lean)", 6 falsifiable or verifiable, 17
+settled. Six of the 17 are the network's own calibration targets (69, 402, 753, 964, 1050) or already
+resolved here (595). Eleven are listed here as open and claimable: erdos-14, -81, -96, -108, -143, -212,
+-623, -740, -918, -985, -1168. What each settles against our exact statement was not checked.
+418 imported statements have a changed upstream file.
+
+== Second red: a calibration target is a known result ==
+That run would have flagged erdos-402 and erdos-964 for dormancy. The new test failed
+(test_a_calibration_target_is_a_known_result_and_is_never_flagged), then: 22 passed.

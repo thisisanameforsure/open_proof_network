@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -490,6 +491,101 @@ def test_scratch_source_names_the_subject_as_hypothesis_or_goal_never_sorry() ->
     source = qa.scratch_source(with_c[-1], imports=[], mathlib=True)
     assert "(opn_subject : ∀ (n : Nat), 0 < n → n ≠ 0)" in source
     assert ": ∀ n : Nat, n = n := by" in source and "aesop" in source
+
+
+C6A = """/- licence -/
+
+import Mathlib
+import Defs.Local
+
+/-! A constant — the union-closed theorem and conjecture, stated as the registry states it. -/
+
+open Finset
+open Constant6a  -- where C6a lives
+
+/-- Can the bound be improved? -/
+theorem Opn.c6a_upper_bound_improved :
+    C6a < 1 / 2 := by
+  sorry
+"""
+
+
+def _signature(text: str) -> qa.Signature:
+    statement = layout.parse_statement(text)
+    assert isinstance(statement, layout.Statement)
+    sig = qa.signature_of(statement)
+    assert isinstance(sig, qa.Signature), sig
+    return sig
+
+
+def _sources(text: str) -> list[str]:
+    plan = qa.attempts_for(_signature(text), [])
+    assert isinstance(plan, list)
+    return [qa.scratch_source(a, imports=["Mathlib"], mathlib=True) for a in plan]
+
+
+def test_a_title_that_says_theorem_is_not_the_theorem() -> None:
+    """F12-T10: beck-fiala-conjecture's comment is titled "theorem and conjecture", and the
+    signature was read from there: inconclusive every week for a statement that is fine."""
+    assert _signature(C6A).prop == "C6a < 1 / 2"
+
+
+def test_the_goal_is_read_under_the_statements_own_header() -> None:
+    """F12-T10: 800 of the 943 live roots open a namespace, and the screens copied the
+    proposition without it. ``C6a < 1 / 2`` without ``open Constant6a`` is about a fresh natural
+    number, and its negation was "proved" twice."""
+    for source in _sources(C6A):
+        head = source.split("example", 1)[0]
+        assert "\nopen Finset\nopen Constant6a" in head and "\nopen Opn\n" in head
+        assert "set_option autoImplicit false\n" in head
+        assert "licence" not in source and "Can the bound" not in source
+
+
+def test_a_modifier_covers_each_declaration_and_a_namespace_is_reopened() -> None:
+    """``open X in`` covers one command, so both the goal alone and the attempt carry it; a
+    ``namespace`` line would move the screen's own name, so the namespace is opened instead."""
+    text = (
+        "import Mathlib\nnamespace A.B\nvariable (k : Nat)\n@[simp]\nopen Nat in\n"
+        "theorem c : k = k := by\n  sorry\nend A.B\n"
+    )
+    sig = _signature(text)
+    assert sig.lead == "open Nat in"
+    assert sig.header == (
+        "namespace A\nend A\nopen A\nnamespace A.B\nend A.B\nopen A.B\nvariable (k : Nat)"
+    )
+    for source in _sources(text):
+        assert source.count("open Nat in\n") == 2 and "@[simp]" not in source
+        assert "open Nat in\nexample" in source and "open Nat in\nset_option max" in source
+
+
+@dataclass
+class _ErrorAt(FakeToolchain):
+    """The screens' scratch files fail with one error at the goal, or below it."""
+
+    below: bool = False
+
+    def elaborate(self, tc: Any, source: Path, module: str, *args: Any, **kw: Any) -> ElabResult:
+        if module not in NOTHING_PROVES:
+            return super().elaborate(tc, source, module, *args, **kw)
+        line = qa.goal_line(source.read_text(encoding="utf-8")) + (1 if self.below else -2)
+        return ElabResult(False, (Message(str(source), line, 0, "error", "unknown C6a"),))
+
+
+@pytest.mark.parametrize(("below", "verdict"), [(False, "inconclusive"), (True, "pass")])
+def test_a_goal_that_does_not_elaborate_is_never_a_pass(
+    target: Path, below: bool, verdict: str
+) -> None:
+    """F12-T10, C7: a scratch file that failed was a clean screen whatever the error, so a goal
+    the screen could not even read counted as "nothing proved". An error above the attempt is
+    about the goal and leaves the screen inconclusive; one in the attempt is what a clean screen
+    looks like."""
+    run = run_screen(target, _ErrorAt(below=below))
+    seen = verdicts(run)
+    for check in ("screen-statement", "screen-negation", "screen-false"):
+        assert seen[check] == verdict
+    if not below:
+        note = next(r for r in run.rows if r.check == "screen-negation").note or ""
+        assert "goal-not-elaborated" in note and "unknown C6a" in note and not run.clean
 
 
 # --- AC2, AC3: a positive screen is a finding with an exhibit and an unrouted claim ---------------
@@ -1334,3 +1430,68 @@ def test_fidelity_command_is_gated_and_cites_what_it_rests_on(
     doc = json.loads(capsys.readouterr().out)
     assert code == cli.EXIT_PASS and doc["attempts"]["counted"] == 1
     assert doc["written"] == ["targets/euclid-primes/attempts.yaml"]
+
+
+@pytest.mark.parametrize(
+    ("prop", "false_form"),
+    [
+        ("∀ (n : Nat), 0 < n → P n", "∀ (n : Nat), 0 < n → False"),
+        ("P", "False"),
+        # An arrow under ∃ is inside the conclusion: beck-fiala-conjecture's shape, which was
+        # cut mid-quantifier and never elaborated.
+        ("∃ C, 0 < C ∧ ∀ n, (P n) → Q n", "False"),
+        ("∀ k, A k → ∃ C, B C → D", "∀ k, A k → False"),
+        ("A → ∀ n, B n → C", "A → ∀ n, B n → False"),
+        ("P ∧ ∀ n, A n → B n", "False"),
+        ("∀ n, A n → B n ↔ C n", "∀ n, False"),
+        ("A → (B ↔ C)", "A → False"),
+        ("A → ∀ n, B n ↔ C n", "A → ∀ n, False"),
+        ("Tendsto (fun n ↦ f n) l → C", "Tendsto (fun n ↦ f n) l → False"),
+    ],
+)
+def test_only_the_hypotheses_of_the_whole_claim_are_kept(prop: str, false_form: str) -> None:
+    """F12-T10: ``False`` stands for the conclusion of the claim, not of a clause inside it."""
+    assert qa.conclusion_to_false(prop) == false_form
+
+
+def test_a_binder_only_the_conclusion_types_keeps_it_there() -> None:
+    """F12-T10: ``∀ n, b n ≥ 0`` cut to ``∀ n, False`` leaves ``n`` with no type, so the live
+    antihydra root's hypotheses were never tested. The second form keeps the conclusion beside
+    ``False``: as hard to prove, and it elaborates whenever the statement does."""
+    assert qa.conclusion_to_false("∀ n, b n ≥ 0", typed=True) == "∀ n, False ∧ (b n ≥ 0)"
+    assert (
+        qa.conclusion_to_false("A → ∀ n, B n → ∃ C, D C → E", typed=True)
+        == "A → ∀ n, B n → False ∧ (∃ C, D C → E)"
+    )
+    assert qa.conclusion_to_false("A → B ↔ C", typed=True) == "False ∧ (A → B ↔ C)"
+
+
+class _UntypedFalse(ScriptedToolchain):
+    """``screen-false`` reads only with its conclusion kept, and proves then (or does not)."""
+
+    def __init__(self, *, proves: bool) -> None:
+        super().__init__(failing_modules=NOTHING_PROVES - {SCREEN_MODULES["screen-false"]})
+        self.proves = proves
+        self.sources: list[str] = []
+
+    def elaborate(self, *args: Any, **kwargs: Any) -> ElabResult:
+        source, module = args[1], args[2]
+        if module == SCREEN_MODULES["screen-false"]:
+            text = source.read_text(encoding="utf-8")
+            self.sources.append(text)
+            if "False ∧ (" not in text or not self.proves:
+                line = 1 if "False ∧ (" not in text else len(text.split("\n"))
+                return ElabResult(False, (Message(str(source), line, 0, "error", "no type"),))
+        return super().elaborate(*args, **kwargs)
+
+
+@pytest.mark.parametrize(("proves", "verdict"), [(False, "pass"), (True, "fail")])
+def test_the_false_screen_is_tried_again_with_its_conclusion(
+    target: Path, proves: bool, verdict: str
+) -> None:
+    tc = _UntypedFalse(proves=proves)
+    run = run_screen(target, tc)
+    assert verdicts(run)["screen-false"] == verdict
+    assert len(tc.sources) == 2 and "(intros; exfalso; omega)" in tc.sources[1]
+    if proves:  # the exhibit is the file that proved, not the one that could not be read
+        assert (target.parents[1] / run.exhibits[0]).read_text("utf-8") == tc.sources[1]

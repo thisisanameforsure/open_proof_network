@@ -11,6 +11,7 @@ how), and ``gate/palomar/corpus.json`` pins what the registry said of each.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -19,7 +20,7 @@ from typing import Any
 import pytest
 import yaml
 
-from opn_gate import intake, palomar
+from opn_gate import intake, palomar, palomar_verify
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "palomar"
 CORPUS = {c["id"]: c for c in palomar.corpus()}
@@ -210,3 +211,22 @@ def test_caps_count_physical_lines() -> None:
     assert palomar.file_problems(b"x\n" * 10001, "Big.lean") == [
         "Big.lean has 10001 lines; the cap is 10000"
     ]
+
+
+def test_a_failed_check_says_why_in_the_log() -> None:
+    """F25-T17: from 2026-10-12 to 2026-12-21 the weekly run named two failed checks of one entry
+    and gave no reason outside its artifact."""
+    path = Path(__file__).resolve().parents[2] / "gate" / "tools" / "palomar_corpus.py"
+    spec = importlib.util.spec_from_file_location("palomar_corpus", path)
+    assert spec is not None and spec.loader is not None
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    result = palomar_verify.Conformance("P-1", "o/r", "c" * 40, "leanprover/lean4:v4.33.0")
+    result.record("hash challenge_path", True, "agrees")
+    result.record("comparator", False, "building\nerror: the reason")
+    result.record("network-checkers", False)
+    report = tool.entry_report(result.as_dict())
+    assert report.splitlines()[0].startswith("P-1 o/r ok=False comparator=None hash challenge_path")
+    assert "  comparator said:\n    building\n    error: the reason" in report
+    assert "  network-checkers said:\n    (nothing)" in report
+    assert "agrees" not in report, "a passing check stays one word"

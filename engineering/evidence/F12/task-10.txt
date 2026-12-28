@@ -1,0 +1,40 @@
+F12-T10: a screen judges the statement it was given
+2026-12-28, branch claude/proof-network-failing-jobs-fcupqd
+
+== The record (qa-screens logs, graph origin/main 00b27560136) ==
+943 live root statements; 800 have open lines the scratch file did not carry. A scratch file that failed for
+any reason was "nothing proved", a pass. c6a-upper-bound-improved was reported as refuted on 2026-12-07 and
+2026-12-14: its constant's name, unknown without the open line, was bound as a variable (inferred; the live
+run below says). beck-fiala-conjecture was inconclusive every week because "theorem" in its doc comment was
+read as the theorem: 5 roots, 12 nodes. No qa/v1 record on the graph rests on a screen.
+
+== Red (the new tests against 7e59643c) ==
+FAILED gate/tests/test_qa.py::test_a_title_that_says_theorem_is_not_the_theorem
+FAILED gate/tests/test_qa.py::test_the_goal_is_read_under_the_statements_own_header
+FAILED gate/tests/test_qa.py::test_a_modifier_covers_each_declaration_and_a_namespace_is_reopened
+FAILED gate/tests/test_qa.py::test_a_goal_that_does_not_elaborate_is_never_a_pass[False-inconclusive]
+FAILED gate/tests/test_qa.py::test_a_goal_that_does_not_elaborate_is_never_a_pass[True-pass]
+
+== Green ==
+93 passed in 4.90s
+
+== Live, on the branch ==
+qa screens 52284197156, c6a-upper-bound-improved: clean, so the two "refutations" were the missing header.
+qa screens 52284200505, beck-fiala-conjecture: broken, screen-false "the copied goal does not elaborate:
+unexpected token ')'". The new check found the next defect: conclusion_to_false cut at an arrow inside the
+conclusion's own quantifier. Before, that was recorded as "nothing proved".
+
+== Second red: conclusion_to_false ==
+5 of the 10 new cases failed; then 103 passed, 320 with the review suite that shares the function (17 of its
+tests need ssh-keygen, which this machine lacks). The false form changes for 115 of 945 live roots.
+
+== Live again ==
+beck-fiala-conjecture (52285578002) and babai-seress-conjecture (52285580633): clean.
+slice 3 of 28 (52284204037, before the second fix): 33 statements in 16 min 30 s, 30 clean, 3 broken: erdos-653
+(the second fix), beaver-math-olympiad-problem-2-antihydra and oeis-160324-conjecture5, whose "forall n, False"
+leaves n with no type because only the conclusion gave it one.
+
+== Third red: the false form a second time, with its conclusion ==
+test_a_binder_only_the_conclusion_types_keeps_it_there and test_the_false_screen_is_tried_again_with_its_
+conclusion failed on the commit before; then 106 passed. The second form is tried only where the first does not
+elaborate, so no other screen changes.

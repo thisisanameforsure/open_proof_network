@@ -8,9 +8,13 @@ silent all-clear is the one answer a watcher must never give.
 
 from __future__ import annotations
 
+import io
 import json
 import subprocess
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
+from email.message import Message
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +32,8 @@ PINNED = "c" * 40
 HEAD = "d" * 40
 SOURCE_URL = f"https://github.com/{REPO}/blob/{PINNED}/{PATH}"
 ERDOS_URL = "https://www.erdosproblems.com/68"
+DB_REPO, DB_PATH = "teorth/erdosproblems", "data/problems.yaml"
+DB_HEAD = "e" * 40
 WHEN = "2026-09-12T04:17:00Z"
 UPSTREAM_TEXT = b"theorem erdos_68 : Irrational (\\sum n, 1 / (n ! - 1)) := by\n  sorry\n"
 EDITED_TEXT = (
@@ -36,47 +42,48 @@ EDITED_TEXT = (
 INJECTION = "<script>alert('drift')</script>"
 
 
-def erdos_page(status: str, line: str = "Erdős [Er68b]") -> str:
-    return (
-        "<html><body><h1>#68</h1>"
-        f'<span class="tooltip">{status}<span class="tooltiptext">{line}</span></span>'
-        '<div id="content">Is the sum irrational?</div></body></html>'
+def database(status: str, number: str = "68", last_update: str = "2025-10-18") -> bytes:
+    """The site's own status database, in its published shape: a list of problems by number."""
+    text: str = yaml.safe_dump(
+        [
+            {"number": "1", "status": {"state": "open", "last_update": "2025-08-31"}},
+            {"number": number, "status": {"state": status, "last_update": last_update}},
+        ]
     )
+    return text.encode()
 
 
 @dataclass
 class FakeUpstream:
     """The seam, scripted: heads per repository, files per (repo, ref, path), pages per url.
-    ``fail`` makes every call raise (an outage or a 401); ``calls`` is what was asked."""
+    ``fail`` makes every call raise (an outage or a 401), ``down`` one repository's; ``calls`` is
+    what was asked."""
 
-    heads: dict[str, str] = field(default_factory=lambda: {REPO: HEAD})
+    heads: dict[str, str] = field(default_factory=lambda: {REPO: HEAD, DB_REPO: DB_HEAD})
     files: dict[tuple[str, str, str], bytes] = field(
         default_factory=lambda: {
             (REPO, PINNED, PATH): UPSTREAM_TEXT,
             (REPO, HEAD, PATH): EDITED_TEXT,
         }
     )
-    pages: dict[str, str] = field(default_factory=lambda: {ERDOS_URL: erdos_page("OPEN")})
+    db: bytes | None = field(default_factory=lambda: database("open"))
     fail: str | None = None
+    down: str | None = None
     calls: list[str] = field(default_factory=list)
 
     def head(self, repo: str) -> str:
         self.calls.append(f"head:{repo}")
-        if self.fail:
-            raise UpstreamError(self.fail)
+        if self.fail or self.down == repo:
+            raise UpstreamError(self.fail or f"{repo} is down")
         return self.heads[repo]
 
     def fetch(self, repo: str, ref: str, path: str) -> bytes | None:
         self.calls.append(f"fetch:{repo}:{ref[:4]}:{path}")
-        if self.fail:
-            raise UpstreamError(self.fail)
+        if self.fail or self.down == repo:
+            raise UpstreamError(self.fail or f"{repo} is down")
+        if (repo, ref, path) == (DB_REPO, DB_HEAD, DB_PATH):
+            return self.db
         return self.files.get((repo, ref, path))
-
-    def page(self, url: str) -> str:
-        self.calls.append(f"page:{url}")
-        if self.fail:
-            raise UpstreamError(self.fail)
-        return self.pages[url]
 
 
 def imported_target(tmp_path: Path, target_id: str = "erdos-68", **overrides: Any) -> Path:
@@ -252,17 +259,18 @@ def test_resolved_elsewhere(tmp_path: Path) -> None:
     target = root / "targets" / "erdos-68"
     host = FakeUpstream(
         files={(REPO, PINNED, PATH): UPSTREAM_TEXT, (REPO, HEAD, PATH): UPSTREAM_TEXT},
-        pages={ERDOS_URL: erdos_page("SOLVED", f"Proved by X {INJECTION}")},
+        db=database("solved", last_update=f"2026-09-10 {INJECTION}"),
     )
     report = watch.watch(root, host, date=WHEN)
     item = report.targets[0]
-    assert item.statuses == [(ERDOS_URL, "SOLVED")] and len(item.written) == 1
+    assert item.statuses == [(ERDOS_URL, "solved")] and len(item.written) == 1
     record = schemas.load_yaml(root / item.written[0], watch.DRIFT_SCHEMA)
     assert record["kind"] == "resolved-elsewhere" and record["upstream"] is None
-    assert record["citation"]["url"] == ERDOS_URL and record["citation"]["status"] == "SOLVED"
-    # The badge line is kept as data with its markup stripped; the site escapes it (R14).
+    assert record["citation"]["url"] == ERDOS_URL and record["citation"]["status"] == "solved"
+    # The database's words are kept as data with any markup stripped; the site escapes it (R14).
     assert "alert('drift')" in record["citation"]["text"]
     assert "<script>" not in record["citation"]["text"]
+    assert f"{DB_REPO}@{DB_HEAD[:12]}" in record["citation"]["text"]
     state = watch.drift_state(target, qa.subject_hash(target, "root"))
     assert state.resolved is not None and not state.frozen, "a notice freezes nothing (R12)"
     row = index_row(root, "erdos-68")
@@ -273,13 +281,115 @@ def test_resolved_elsewhere(tmp_path: Path) -> None:
     assert again.targets[0].written == []
 
 
-def test_parse_status_reads_the_badge_or_nothing() -> None:
-    assert watch.parse_status(erdos_page("OPEN", "Erdős asked")) == ("OPEN", "Erdős asked")
-    assert watch.parse_status(erdos_page("DISPROVED (LEAN)")) == (
-        "DISPROVED (LEAN)",
-        "Erdős [Er68b]",
-    )
-    assert watch.parse_status("<html>no badge</html>") is None
+def test_statuses_are_read_from_the_site_database_in_one_fetch(tmp_path: Path) -> None:
+    """F12-T9: the problem pages lost their status markup in 2026-10, so 315 pages were fetched a
+    day, one at a time, for a status nobody read, and a single slow one turned the run red. The
+    site's database is one file, read once however many targets name a problem in it."""
+    root = imported_target(tmp_path)
+    imported_target(tmp_path, "erdos-68-b")
+    host = FakeUpstream()
+    report = watch.watch(root, host, date=WHEN, dry_run=True)
+    assert [t.statuses for t in report.targets if t.pin] == [[(ERDOS_URL, "open")]] * 2
+    assert host.calls.count(f"head:{DB_REPO}") == 1
+    assert host.calls.count(f"fetch:{DB_REPO}:{DB_HEAD[:4]}:{DB_PATH}") == 1
+
+
+@pytest.mark.parametrize(
+    ("state", "flagged"),
+    [
+        ("open", False),
+        ("open (Lean)", False),
+        ("falsifiable", False),
+        ("verifiable", False),
+        ("decidable", False),
+        ("proved", True),
+        ("disproved (Lean)", True),
+        ("solved", True),
+        ("independent", True),
+    ],
+)
+def test_a_state_that_is_still_open_is_not_a_resolution(
+    tmp_path: Path, state: str, flagged: bool
+) -> None:
+    """F12-T9: the database says of an open problem what would settle it (``falsifiable``: open,
+    a finite counterexample would do); only a settled state is resolved elsewhere (R12)."""
+    root = imported_target(tmp_path)
+    report = watch.watch(root, FakeUpstream(db=database(state)), date=WHEN, dry_run=True)
+    assert ("resolved-elsewhere" in report.render()) is flagged
+
+
+def test_a_calibration_target_is_a_known_result_and_is_never_flagged(tmp_path: Path) -> None:
+    """F12-T9: a calibration target is chosen because the literature settled it (F15-R14). The
+    first readable run named erdos-753 and erdos-964; a flag would have made them dormant."""
+    root = imported_target(tmp_path)
+    record = next(root.glob("targets/*/target.yaml"))
+    record.write_text(record.read_text(encoding="utf-8") + "calibration: true\n", encoding="utf-8")
+    report = watch.watch(root, FakeUpstream(db=database("proved")), date=WHEN, dry_run=True)
+    assert "status 'proved'" in report.render(), "the status is still reported"
+    assert "resolved-elsewhere" not in report.render()
+
+
+def test_a_status_that_cannot_be_read_is_never_an_all_clear(tmp_path: Path) -> None:
+    """F12-T9, C7: a page with no badge was a note on a green run for two months, so R12 looked at
+    nothing and said so to nobody. A database that is down, gone, in another shape, or silent on
+    the problem is a problem, and the run exits 1."""
+    root = imported_target(tmp_path)
+    for host in (
+        FakeUpstream(down=DB_REPO),
+        FakeUpstream(db=None),
+        FakeUpstream(db=b"problems: {}\n"),
+        FakeUpstream(db=b"[unclosed"),
+        FakeUpstream(db=database("solved", number="69")),
+    ):
+        report = watch.watch(root, host, date=WHEN, dry_run=True)
+        assert report.exit_code == 1 and "not an all-clear" in report.render()
+        assert report.targets[0].drift == "drifted", "the upstream comparison still ran"
+
+
+class _Answers:
+    """``urlopen`` scripted: each call raises or answers the next item."""
+
+    def __init__(self, *items: Any) -> None:
+        self.items, self.calls = list(items), 0
+
+    def __call__(self, _request: Any, timeout: float) -> Any:
+        self.calls += 1
+        item = self.items.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        return io.BytesIO(item)
+
+
+def test_a_slow_fetch_is_tried_again_and_a_missing_file_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F12-T9: one timeout among a thousand sequential reads is weather, not an outage: three
+    tries with a pause between them. A 404 is an answer, and a host that never answers is still
+    an error (AC20)."""
+    pauses: list[float] = []
+    host = watch.GitUpstreamHost(sleep=pauses.append)
+
+    def answers(*items: Any) -> _Answers:
+        scripted = _Answers(*items)
+        monkeypatch.setattr(urllib.request, "urlopen", scripted)
+        return scripted
+
+    busy = urllib.error.HTTPError("u", 503, "busy", Message(), None)
+    assert answers(TimeoutError(), busy, b"text") and host.fetch(REPO, HEAD, PATH) == b"text"
+    assert len(pauses) == 2 and pauses == sorted(pauses)
+
+    gone = answers(urllib.error.HTTPError("u", 404, "gone", Message(), None))
+    assert host.fetch(REPO, HEAD, PATH) is None and gone.calls == 1
+
+    refused = answers(urllib.error.HTTPError("u", 401, "no", Message(), None))
+    with pytest.raises(UpstreamError, match="answered 401"):
+        host.fetch(REPO, HEAD, PATH)
+    assert refused.calls == 1, "a refusal is not weather"
+
+    down = answers(*[TimeoutError()] * 3)
+    with pytest.raises(UpstreamError, match="TimeoutError"):
+        host.fetch(REPO, HEAD, PATH)
+    assert down.calls == 3
 
 
 # --- AC20: unreachable is a warning and a non-zero exit, never a false all-clear -----------------
@@ -309,7 +419,7 @@ def test_upstream_unreachable_is_a_warning_not_all_clear(
 def test_dry_run_reports_and_writes_nothing(tmp_path: Path) -> None:
     """AC13's shape: the dry run says what it would do, writes nothing, exits 0."""
     root = imported_target(tmp_path)
-    host = FakeUpstream(pages={ERDOS_URL: erdos_page("SOLVED")})
+    host = FakeUpstream(db=database("solved"))
     report = watch.watch(root, host, date=WHEN, dry_run=True)
     assert report.exit_code == 0
     notes = report.targets[0].notes
@@ -318,7 +428,7 @@ def test_dry_run_reports_and_writes_nothing(tmp_path: Path) -> None:
     assert report.targets[0].written == []
     assert not (root / "targets/erdos-68/drift").exists()
     text = report.render()
-    assert "dry run" in text and "drifted" in text and "SOLVED" in text
+    assert "dry run" in text and "drifted" in text and "solved" in text
 
 
 def test_the_tool_runs_a_dry_run_and_commits_on_a_branch(

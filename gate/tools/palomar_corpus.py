@@ -15,6 +15,7 @@ import subprocess
 import sys
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "gate"))
@@ -61,6 +62,22 @@ def prefix_for_toolchain(elan: Path, name: str) -> Path:
         check=True,
     )
     return Path(proc.stdout.strip())
+
+
+def entry_report(result: dict[str, Any]) -> str:
+    """One entry's line, then what each failed check said. The artifact holds the whole record,
+    but a red run is read in its log: eleven red weeks named the failing checks and no reason."""
+    checks = result["checks"]
+    lines = [
+        f"{result['entry_id']} {result['repository']} ok={result['ok']} "
+        f"comparator={result['comparator_exit']} "
+        + "; ".join(f"{c['name']}={'ok' if c['ok'] else 'FAIL'}" for c in checks)
+    ]
+    for c in checks:
+        if not c["ok"]:
+            lines.append(f"  {c['name']} said:")
+            lines += [f"    {line}" for line in str(c["detail"]).splitlines() or ["(nothing)"]]
+    return "\n".join(lines)
 
 
 def main() -> int:
@@ -110,12 +127,7 @@ def main() -> int:
             json.dumps(result.as_dict(), indent=2) + "\n", encoding="utf-8"
         )
         results.append(result.as_dict())
-        print(
-            f"{pin['id']} {pin['repository']} ok={result.ok} comparator={result.comparator_exit} "
-            + "; ".join(
-                f"{c['name']}={'ok' if c['ok'] else 'FAIL'}" for c in result.as_dict()["checks"]
-            )
-        )
+        print(entry_report(result.as_dict()), flush=True)
         if not args.keep:
             shutil.rmtree(work, ignore_errors=True)
 
