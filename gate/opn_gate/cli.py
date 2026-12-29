@@ -1899,7 +1899,7 @@ def _close_targets(
             ready = [
                 c
                 for c in closing.closable(products.graph_doc(tg, None))
-                if c.ready and tg.nodes[c.node].closure is None  # closed: it waits for a voucher
+                if c.ready and tg.nodes[c.node].closure is None  # closed already
             ]
         except (graphmod.GraphError, schemas.SchemaError) as exc:
             report.append({"target": target_id, "error": str(exc)})

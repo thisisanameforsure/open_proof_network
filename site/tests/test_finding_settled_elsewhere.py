@@ -131,7 +131,8 @@ def test_a_problem_settled_by_a_merged_variant_says_so_and_why_it_reads_open(
     said = note(tmp_path, relation)
     assert f"<strong>{lead}.</strong> Lean has checked {what} of the statement as written" in said
     assert f'href="/nodes/{TARGET}/{VARIANT}/"' in said
-    assert "still reads open" in said and 'href="#statement"' in said
+    assert "The problem reads as settled once the network has joined the two" in said
+    assert "vouch" not in said  # D-12 v3.59: an unchecked statement is a note of its own
     assert "lists it as &ldquo;solved&rdquo;" in said  # the source's word stands beside it
     assert "Nothing that settles it has merged here yet" not in said
 

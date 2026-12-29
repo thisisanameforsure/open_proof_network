@@ -39,12 +39,11 @@ from test_products import ROOT_NODE, attest, nodes_dir
 from opn_gate import (
     close,
     closure,
-    evidence,
     graph,
     layout,
+    modes,
     paths,
     products,
-    qa,
     sandbox,
     scaffold,
     schemas,
@@ -266,23 +265,24 @@ def swept(tmp_path: Path) -> Path:
     return root
 
 
-def test_a_closed_root_nothing_vouches_for_loads_and_waits(tmp_path: Path) -> None:
-    """D-12 v3.42: the root reads settled only with its statement vouched; without that it waits,
-    and the products still render."""
-    root = swept(tmp_path)
-    assert graph.load_target(root, TARGET).statuses[ROOT_NODE] == "ready"
+def published(root: Path) -> dict[str, Any]:
+    """The target's row of ``targets/index.json``, rendered over ``root``."""
     made = products.generate(root, rendered_from="0" * 40, commit_time="2026-12-28T22:00:00Z")
     made.write(root)
     index = schemas.load_json(root / "targets" / "index.json", products.INDEX_SCHEMA)
-    entry = next(t for t in index["targets"] if t["target_id"] == TARGET)
-    assert entry["status"] != "resolved"
+    return next(t for t in index["targets"] if t["target_id"] == TARGET)
 
 
-def test_the_same_root_reads_refuted_once_the_catalog_vouches_for_it(tmp_path: Path) -> None:
+def test_a_closed_root_nothing_vouches_for_loads_and_is_settled(tmp_path: Path) -> None:
+    """D-12 v3.59: the disproof settles the problem, and its unchecked statement stays a fact of
+    its own in the products: the grade does not rise with the status."""
     root = swept(tmp_path)
-    target = root / "targets" / TARGET
-    doc = samples.statement_evidence(statement_hash=qa.subject_hash(target, "root"))
-    evidence.write(target, doc)
     tg = graph.load_target(root, TARGET)
     assert tg.statuses[ROOT_NODE] == "refuted"
     assert tg.root == graph.root_of(root, TARGET) == ROOT_NODE
+    assert modes.root_vouched(root / "targets" / TARGET) is None
+    closed, was = published(root), published(refuted_root(tmp_path / "before"))
+    assert (was["status"], closed["status"]) == ("active", "resolved")
+    assert closed["fidelity"] == was["fidelity"]
+    frontier = schemas.load_json(root / "frontier.json", products.FRONTIER_SCHEMA)
+    assert ROOT_NODE not in {e["node_id"] for e in frontier["entries"]}

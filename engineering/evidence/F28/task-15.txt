@@ -1,0 +1,7 @@
+F28-T15 - a disproof settles its problem (2026-12-29; Q20; decisions v3.59)
+
+Red: task-15-red.txt. Green:
+uv run --frozen pytest gate/tests/test_refutes_closure.py gate/tests/test_closure_status.py \
+  gate/tests/test_finding_refutes_closure_live.py
+45 passed; with test_products.py and the site's test_finding_settled_elsewhere.py 107 passed.
+Fast suite, in four parts: gate 2024 + 2554, api 3277, site 1388 passed; lint and types clean.

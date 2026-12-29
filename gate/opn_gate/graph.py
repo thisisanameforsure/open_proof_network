@@ -808,13 +808,16 @@ def closure_proves(
     root_vouched: bool,
 ) -> bool:
     """F28-T8 (D-12 v3.42): whether the node's closure record settles it now (proved, or refuted
-    by its verdict, F28-T10): the record is for the statement as it stands, every input of its
-    link is a node of the target that derives proved, and, for the root, its statement is vouched
-    as step 9 would have it."""
+    by its verdict, F28-T10): the record is for the statement as it stands and every input of its
+    link is a node of the target that derives proved. A root closed through a route is also vouched
+    for as step 9 would have it, since its holes merged with nobody asked. One closed through a
+    settling variant is not (D-12 v3.59, F28-T15): that variant's own proof was asked step 9 while
+    the root was open, and whether the Lean statement is faithful is the fidelity grade's to say,
+    beside the status and never instead of it."""
     record = node.closure
     if record is None or record.get("statement_hash") != node.statement_hash:
         return False
-    if node.node_id == root and not root_vouched:
+    if node.node_id == root and not root_vouched and record["link"]["kind"] != "variant":
         return False
     inputs = [str(i) for i in record["link"]["inputs"]]
     return bool(inputs) and all(i in nodes and status_of(i) == "proved" for i in inputs)
@@ -1259,7 +1262,7 @@ def _load_target(graph_root: Path, target_id: str) -> TargetGraph:
     target_dir = graph_root / "targets" / target_id
     spec = schemas.load_json(layout.gate_spec_path(graph_root, target_id), "gate-spec/v1")
     nodes, declaration, root = _load_nodes_and_root(graph_root, target_id)
-    # F28-T8: a root proved by closure also needs its statement vouched, by step 9's own rules;
+    # F28-T8: a root proved through a route also needs its statement vouched, by step 9's own rules;
     # asked only when the root carries a closure record, since only then can it matter.
     vouched = False
     if nodes[root].closure is not None:

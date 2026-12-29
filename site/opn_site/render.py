@@ -3866,8 +3866,8 @@ class Renderer:
     @staticmethod
     def settling_variant(tv: TargetView) -> tuple[str, str] | None:
         """F04-T65 (D-30 v3.46): the proved variant that settles a problem which does not read
-        resolved yet, with its relation (``refutes`` or ``resolves``): its root closes by
-        derivation only once the statement is vouched for (D-12 v3.42)."""
+        resolved yet, with its relation (``refutes`` or ``resolves``): between the variant's
+        merge and the closure the post-merge job composes from it (D-12 v3.42, v3.59)."""
         if str(tv.index_entry["status"]) in ("resolved", "known-result"):
             return None
         return next(
@@ -3889,9 +3889,8 @@ class Renderer:
         lead, what = SETTLED_HERE[relation]
         return (
             f'<p class="settled-note"><strong>{lead}.</strong> Lean has checked {what} of the '
-            f"statement as written: {self.node_link(tv.target_id, node_id)}. The problem still "
-            "reads open, because nothing on the record yet vouches that the statement says what "
-            'the problem says (<a href="#statement">its review</a>).</p>'
+            f"statement as written: {self.node_link(tv.target_id, node_id)}. The problem reads "
+            "as settled once the network has joined the two, which it tries at every merge.</p>"
         ) + self.elsewhere_note(tv, "")
 
     def elsewhere_note(self, tv: TargetView, last: str) -> str:
