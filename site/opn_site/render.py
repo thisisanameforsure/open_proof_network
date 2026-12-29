@@ -882,6 +882,11 @@ PROBLEM_STATUS_DEFS: dict[str, str] = {
 }
 #: F04-T64: the mark on a problem its own source lists as settled, and what the mark means.
 SETTLED_MARK = "settled elsewhere"
+#: F04-T65: a variant's relation that settles the problem (D-30), as the head says it.
+SETTLED_HERE = {
+    "refutes": ("Disproved here", "a disproof"),
+    "resolves": ("Proved here", "a proof"),
+}
 SETTLED_WORDS = (
     "Settled elsewhere: the source this problem came from now lists it as settled. That is the "
     "source's word. The status here changes only when something that settles it merges here."
@@ -3858,8 +3863,39 @@ class Renderer:
         mark, words = (AXIOMS_MARK, AXIOMS_WORDS) if axioms else (SETTLED_MARK, SETTLED_WORDS)
         return self.hover(mark, esc(words), classes="tag tag-outline settled-mark")
 
+    @staticmethod
+    def settling_variant(tv: TargetView) -> tuple[str, str] | None:
+        """F04-T65 (D-30 v3.46): the proved variant that settles a problem which does not read
+        resolved yet, with its relation (``refutes`` or ``resolves``): between the variant's
+        merge and the closure the post-merge job composes from it (D-12 v3.42, v3.59)."""
+        if str(tv.index_entry["status"]) in ("resolved", "known-result"):
+            return None
+        return next(
+            (
+                (str(n["node_id"]), str(n["relation"]))
+                for n in tv.graph.get("nodes") or []
+                if n.get("relation") in SETTLED_HERE and n.get("status") == "proved"
+            ),
+            None,
+        )
+
     def settled_note(self, tv: TargetView) -> str:
-        """The head's one sentence for it: who says so, in the source's words, and since when."""
+        """The head's sentences for a problem settled in all but its status: a merged variant
+        that settles it and why it reads open, then the source's word that it is settled."""
+        variant = self.settling_variant(tv)
+        if variant is None:
+            return self.elsewhere_note(tv, " Nothing that settles it has merged here yet.")
+        node_id, relation = variant
+        lead, what = SETTLED_HERE[relation]
+        return (
+            f'<p class="settled-note"><strong>{lead}.</strong> Lean has checked {what} of the '
+            f"statement as written: {self.node_link(tv.target_id, node_id)}. The problem reads "
+            "as settled once the network has joined the two, which it tries at every merge.</p>"
+        ) + self.elsewhere_note(tv, "")
+
+    def elsewhere_note(self, tv: TargetView, last: str) -> str:
+        """The watcher's notice: who says so, in the source's words, and since when; ``last`` is
+        what is said of this network's own record."""
         drift = self.settled_elsewhere(tv)
         if drift is None:
             return ""
@@ -3871,8 +3907,7 @@ class Renderer:
         return (
             f'<p class="settled-note"><strong>{esc(lead.capitalize())}.</strong> '
             f'<a href="{esc(url)}">{esc(source)}</a> lists it as &ldquo;{esc(word)}&rdquo; '
-            f"(seen {esc(str(drift.get('date'))[:10])}). "
-            "Nothing that settles it has merged here yet.</p>"
+            f"(seen {esc(str(drift.get('date'))[:10])}).{last}</p>"
         )
 
     # -- F36-T5 (D-37): the proof beside its paper ---------------------------------------------

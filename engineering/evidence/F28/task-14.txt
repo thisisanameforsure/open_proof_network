@@ -1,0 +1,23 @@
+F28-T14 - a merged disproof closes its problem (2026-12-28; Q19)
+
+Found live: the closure sweep over the graph at 403928a0, eleven roots with a proved refutes variant,
+none closed: ten "link-refused" (an `open` in the helper block), erdos-108 "build-failed"
+(unexpected entry .opn-closing.lean).
+
+Red (task-14-red.txt), base 2f8fa13f: 12 failed, 2 passed. Then each defect behind the first, in turn:
+  link-refused   helper block may not hold `open`          -> close._header
+  build-failed   unexpected entry .opn-closing.lean        -> close.LINK_FILE
+  (ok, but)      Nodes.<variant>.Proof never elaborated    -> outline_graph.Found.uses
+  RecursionError graph.load_target on the closed root      -> graph.root_of
+
+Green: uv run --frozen pytest gate/tests/test_finding_refutes_closure_live.py
+20 passed; test_close_cli.py 3 passed
+Fast suite, in four parts: gate 2021 + 2551, api 3277, site 1388 passed; lint and types clean.
+
+Dry run on a hosted runner over the eleven live problems (graph 564282315ff, this branch at 062ed58c;
+precheck repository, run 52399627639; nothing written to the graph):
+  ok, verdict refuted: conjecture-one erdos-108 erdos-1111 erdos-573 erdos-740 erdos-96
+    mathoverflow-235893 pierce-birkhoff-conjecture second-moment-one-extra-worker
+    tx-graffiti-conjecture-3
+  killed at 4096 MiB building the variant: erdos-1075 (the sweep died with it; now a named failure)
+Each closed root loads and reads "ready": nothing vouches for its statement (D-12 v3.42).

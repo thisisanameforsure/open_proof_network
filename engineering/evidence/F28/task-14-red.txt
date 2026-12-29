@@ -1,0 +1,49 @@
+$ pytest gate/tests/test_finding_refutes_closure_live.py   (before the fix, base 2f8fa13f)
+/tmp/f28/gate/tests/test_finding_refutes_closure_live.py:152: assert Diagnostic(code='helper-forbidden', message="Proof.lean's helper block may not hold `open` (line 9): helpers are priva... environment or changes how the statement parses", details={'line': 9, 'token': 'open', 'got': 'open scoped Function'}) is None
+E   Failed: DID NOT RAISE LinkError
+/tmp/f28/gate/tests/test_finding_refutes_closure_live.py:167: Failed: DID NOT RAISE LinkError
+E   Failed: DID NOT RAISE LinkError
+/tmp/f28/gate/tests/test_finding_refutes_closure_live.py:167: Failed: DID NOT RAISE LinkError
+E   Failed: DID NOT RAISE LinkError
+/tmp/f28/gate/tests/test_finding_refutes_closure_live.py:167: Failed: DID NOT RAISE LinkError
+E   Failed: DID NOT RAISE LinkError
+/tmp/f28/gate/tests/test_finding_refutes_closure_live.py:167: Failed: DID NOT RAISE LinkError
+E   Failed: DID NOT RAISE LinkError
+/tmp/f28/gate/tests/test_finding_refutes_closure_live.py:167: Failed: DID NOT RAISE LinkError
+E   assert [('and-swap-r...ment parses")] == [('and-swap-r...ue, None, '')]
+
+      At index 0 diff: ('and-swap-reassoc', False, 'link-refused', "Proof.lean's helper block may not hold `open` (line 9): helpers are private theorem, lemma, def or abbrev declarations, and nothing that sets an option, adds to the environment or changes how the statement parses") != ('and-swap-reassoc', True, None, '')
+      Use -v to get more diff
+/tmp/f28/gate/tests/test_finding_refutes_closure_live.py:192: assert [('and-swap-r...ment parses")] == [('and-swap-r...ue, None, '')]
+=========================== short test summary info ============================
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_commented_header_leaves_no_command_in_the_helper_block
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_universe_the_file_declares_becomes_the_theorems_own
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_is_the_statements_when_every_name_in_it_is[open Nat]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_is_the_statements_when_every_name_in_it_is[open List Nat]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_is_the_statements_when_every_name_in_it_is[open scoped Nat]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_is_the_statements_when_every_name_in_it_is[open scoped Function]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_the_statement_does_not_carry_is_refused_behind_a_comment_too[open Classical]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_the_statement_does_not_carry_is_refused_behind_a_comment_too[open Nat Classical]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_the_statement_does_not_carry_is_refused_behind_a_comment_too[open Function]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_the_statement_does_not_carry_is_refused_behind_a_comment_too[open Nat hiding succ]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_an_open_the_statement_does_not_carry_is_refused_behind_a_comment_too[open Nat (succ)]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_the_sweep_closes_a_live_shaped_root_through_the_real_staging
+12 failed, 2 passed in 4.48s
+E   RecursionError: maximum recursion depth exceeded
+/home/user/open_proof_network/.venv/lib/python3.13/site-packages/yaml/reader.py:116: RecursionError: maximum recursion depth exceeded
+E   RecursionError: maximum recursion depth exceeded
+/home/user/open_proof_network/.venv/lib/python3.13/site-packages/yaml/reader.py:116: RecursionError: maximum recursion depth exceeded
+E   RecursionError: maximum recursion depth exceeded
+/home/user/open_proof_network/.venv/lib/python3.13/site-packages/yaml/reader.py:116: RecursionError: maximum recursion depth exceeded
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_the_sweep_closes_a_live_shaped_root_through_the_real_staging
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_closed_root_nothing_vouches_for_loads_and_waits
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_the_same_root_reads_refuted_once_the_catalog_vouches_for_it
+3 failed, 13 passed in 4.20s
+
+$ after the dry run over the eleven live problems (erdos-1075 killed at 4 GiB)
+FAILED gate/tests/test_close_cli.py::test_a_node_closed_already_and_waiting_for_a_voucher_starts_no_sandbox
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep[variant-refutes-killed0-memory-exceeded]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep[variant-refutes-killed1-timeout]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep[and-swap-reassoc-killed0-memory-exceeded]
+FAILED gate/tests/test_finding_refutes_closure_live.py::test_a_build_killed_at_a_cap_fails_that_problem_and_not_the_sweep[and-swap-reassoc-killed1-timeout]
+5 failed, 18 passed in 1.41s

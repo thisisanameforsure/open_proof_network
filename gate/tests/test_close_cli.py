@@ -40,6 +40,26 @@ def test_a_target_with_nothing_ready_starts_no_sandbox(
     assert seam.made == [] and seam.docker_log() == []
 
 
+def test_a_node_closed_already_and_waiting_for_a_voucher_starts_no_sandbox(
+    tmp_path: Path, seam: Seam, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F28-T14: a root whose statement nothing vouches for keeps reading open with its record
+    beside it, so it stays closable; the sweep has nothing left to do for it, and pulling the
+    image to find that out was a cost of every later merge."""
+    root, git, _base = git_repo(tmp_path)
+    closure.write(root / "targets" / TARGET / "nodes" / TUTORIAL, record(TUTORIAL))
+    git("add", "-A")
+    git("commit", "-q", "-m", "closed")
+    monkeypatch.setattr(
+        closing, "closable",
+        lambda doc: (closing.Closable(TUTORIAL, closing.Link("route", "x@1", ("x",)), True),),
+    )  # fmt: skip
+    code, out, _err = run(capsys, "close", "--graph", str(root), "--target", TARGET,
+                          "--out", str(tmp_path / "o"))  # fmt: skip
+    assert code == cli.EXIT_PASS and out["results"] == []
+    assert seam.made == [] and seam.docker_log() == []
+
+
 def test_records_the_sweep_wrote_land_beside_their_nodes_in_the_checkout(
     tmp_path: Path, seam: Seam, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

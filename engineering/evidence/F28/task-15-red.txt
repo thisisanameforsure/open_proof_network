@@ -1,0 +1,4 @@
+$ T15 red (D-12 v3.59), before graph.closure_proves changed: 3 failed, 35 passed
+test_a_disproof_settles_the_root_with_its_statement_unvouched: ready != refuted
+test_a_proved_resolves_variant_settles_it_the_same_way: ready != proved
+test_a_closed_root_nothing_vouches_for_loads_and_is_settled: ready != refuted

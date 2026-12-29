@@ -247,9 +247,27 @@ def test_a_refuted_verdict_derives_refuted_and_its_dependents_dep_refuted() -> N
     assert graph.blocked_because(nodes["d"], got.__getitem__) == (True, graph.CAUSE_DEP_REFUTED)
 
 
-def test_an_unvouched_root_is_not_refuted() -> None:
+def test_a_disproof_settles_the_root_with_its_statement_unvouched() -> None:
+    """D-12 v3.59, the owner on 2026-12-29: a disproof is settled, and whether the Lean statement
+    is faithful is a note beside it (its own field), never a reason to keep the problem open."""
     got = graph.derive_statuses(refuted_root(), root="r", root_vouched=False)
-    assert got["r"] == "ready" and got["v"] == "proved"
+    assert got == {"d": "blocked", "r": "refuted", "v": "proved"}
+
+
+def test_a_proved_resolves_variant_settles_it_the_same_way() -> None:
+    nodes = refuted_root(verdict=PROVED)
+    nodes["v"] = facts("v", proved=True, relation="resolves")
+    assert graph.derive_statuses(nodes, root="r", root_vouched=False)["r"] == "proved"
+
+
+def test_a_route_still_waits_for_the_root_to_be_vouched() -> None:
+    """A route's holes merge with nobody asked, so its root's voucher is the only one there is."""
+    nodes = refuted_root()
+    rec = record(PROVED)
+    rec["link"] = {"kind": "route", "id": "r@1", "inputs": ["v"]}
+    nodes["r"] = facts("r", closure_record=rec)
+    assert graph.derive_statuses(nodes, root="r", root_vouched=False)["r"] == "ready"
+    assert graph.derive_statuses(nodes, root="r", root_vouched=True)["r"] == "proved"
 
 
 def test_a_variant_no_longer_proved_reopens_the_root() -> None:
@@ -330,10 +348,12 @@ def test_target_proofs_lists_the_refutation_with_its_relation(refuted: Path) -> 
     }
 
 
-def test_unvouched_the_refuting_variant_is_the_closing_node(
+def test_until_the_sweep_writes_the_record_the_refuting_variant_is_the_closing_node(
     refuted: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(modes, "root_vouched", lambda target_dir, **kw: None)
+    assert graph.load_target(refuted, TARGET).statuses[ROOT_NODE] == "refuted"
+    closure.path_for(nodes_dir(refuted) / ROOT_NODE).unlink()
     tg = graph.load_target(refuted, TARGET)
     assert tg.statuses[ROOT_NODE] == "blocked"  # open: the fixture root's own deps are unproved
     assert products.closing_node(tg) == VARIANT
